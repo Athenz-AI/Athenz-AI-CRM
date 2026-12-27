@@ -1,6 +1,6 @@
 # Engineering handoff · 27 December 2026
 
-Application revision `1077a6ea27cc9ef16d80bfbc8b406d97f4e6cead`. M0 is VERIFIED. M1 is in progress on CRM-003 manual lead intake and tenant authorization tests.
+The latest accepted backend revision is `122bcc8` (M1-003). M0 is VERIFIED and M1 remains in progress; M1-004 has not started. This checkpoint adds a targeted frontend layout remediation for lead cards and duplicate review. Its scope and local verification are recorded in [the UI remediation handoff](docs/audits/UI-LEAD-LAYOUT-REMEDIATION.md). The full frontend browser regression remains blocked by local workspace API failures described there.
 
 - Read both supplied specifications. Initialized a dedicated local Git repository separate from the unrelated parent checkout. That checkpoint preceded the GitHub setup below.
 - M0-001 through M0-012 cover CRM-001, CRM-002, CRM-018 and CRM-019 foundations. Refer to [tasks](TASKS.md), [traceability](docs/product/REQUIREMENTS.md), [architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and [M0 evidence](docs/audits/M0-ACCEPTANCE.md).
@@ -36,3 +36,9 @@ M1-002 lead candidate review passed the combined M0 and M1 suite with 89 tests a
 Explicit lead survivor selection passed `make verify-milestone` with 97 cases and no skips. V7 preserves source data and creation receipts, records the canonical link and merge audit atomically, and removes the retired source from active lists. Merge requires owner/admin permission, two same-workspace leads, explicit confirmation and an idempotency key. See the M1 acceptance report for test coverage and the documented first-run correction.
 
 The next task is M1-004 record lifecycle. Start by defining version preconditions for lead edits and archive, the ordinary lifecycle for accounts and contacts, and how active filters distinguish ordinary archival from V7 merge retirement. Retain original lead receipts and resolve conversion and timeline references through the canonical link. Add authorization, conflicting edit, archive and replay tests before rerunning `make verify-milestone`. M1-004 was not started during this usage checkpoint.
+
+## Lead UI layout checkpoint
+
+Lead intake cards and duplicate review now use component-specific grids with shrinkable `minmax(0, …)` columns, a full-width candidate section below the lead summary, controlled wrapping for long values, truncated survivor action labels with full accessible names, reusable status badges and shared button focus sizing. The global fixed `li` grid was narrowed to team-member rows; responsive navigation labels retain wrapping. No API, authorization, merge confirmation or backend behavior changed.
+
+Frontend lint, 20 unit tests and production build passed. The new browser layout journey passed at 1920, 1440, 1280, 1024, 768 and 390 pixels, including panel bounds, no horizontal page overflow, action label accessibility and keyboard focus. The existing full browser suite had one passing layout test and two failures caused by local workspace API behavior. Before and after captures for every viewport are linked from the [UI remediation report](docs/audits/UI-LEAD-LAYOUT-REMEDIATION.md). No M1-004 work was started.

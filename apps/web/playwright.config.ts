@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const baseURL = "http://localhost:5173";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173";
 export default defineConfig({
 	testDir: "e2e",
 	use: {
@@ -11,6 +11,6 @@ export default defineConfig({
 	webServer: {
 		command: "npm run dev",
 		url: baseURL,
-		reuseExistingServer: false,
+		reuseExistingServer: !process.env.CI,
 	},
 });

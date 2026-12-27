@@ -56,6 +56,12 @@ See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failur
 |M1-017|CRM-019|P0|015|Stable filtered paging|Reject forged and foreign cursors, bound page sizes, verify rate limits and stable ordering|Scope replay|NOT_STARTED|
 |M1-018|CRM-004|P0|002,004|Contact duplicate candidates|Retain original contact values, test contact and cross-record matching without leaking hidden records|False positives and metadata leak|NOT_STARTED|
 
+### Frontend remediation checkpoint
+
+|Task|Scope|Dependency|Deliverable|Acceptance test|State|
+|---|---|---|---|---|---|
+|UI-R01|Lead layout|M1-001 through M1-003 UI|Responsive lead cards, full-width duplicate review, shared button/status/value styles|Lint, unit tests, build, browser geometry/focus checks at six requested widths, before/after screenshots|VERIFIED (frontend slice); full browser suite blocked by local workspace API failures. See [UI report](docs/audits/UI-LEAD-LAYOUT-REMEDIATION.md).|
+
 ## M2
 
 |Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|

@@ -68,6 +68,18 @@ const matchReasons = {
 	SIMILAR_COMPANY: "Similar company name",
 };
 
+function StatusBadge({
+	children,
+	tone = "neutral",
+}: {
+	children: React.ReactNode;
+	tone?: "neutral" | "warning" | "success";
+}) {
+	return (
+		<span className={`status-badge status-badge--${tone}`}>{children}</span>
+	);
+}
+
 function DuplicateReview({
 	workspace,
 	session,
@@ -102,7 +114,7 @@ function DuplicateReview({
 		refetchInterval: open ? 30000 : false,
 	});
 	return (
-		<div>
+		<div className="duplicate-review">
 			<button
 				type="button"
 				aria-expanded={open}
@@ -117,7 +129,7 @@ function DuplicateReview({
 				Review duplicates
 			</button>
 			{open && (
-				<div>
+				<div className="duplicate-panel">
 					{matches.isPending && <p role="status">Checking for matches…</p>}
 					{matches.isError && (
 						<p role="alert">
@@ -130,13 +142,22 @@ function DuplicateReview({
 						(matches.data.length ? (
 							<ul aria-label="Possible matches">
 								{matches.data.map((match) => (
-									<li key={match.id}>
-										<strong>{match.name}</strong>
-										{match.company && ` · ${match.company}`} ·{" "}
-										{matchReasons[match.reason]} · <code>{match.id}</code>
+									<li key={match.id} className="duplicate-candidate">
+										<div className="candidate-summary">
+											<strong title={match.name}>{match.name}</strong>
+											{match.company && (
+												<span title={match.company}>{match.company}</span>
+											)}
+											<StatusBadge tone="warning">
+												{matchReasons[match.reason]}
+											</StatusBadge>
+											<code title={match.id}>{match.id}</code>
+										</div>
 										{canMerge && (
 											<button
 												type="button"
+												className="candidate-action"
+												aria-label={`Keep ${match.name}`}
 												disabled={merge.isPending}
 												onClick={() => {
 													merge.reset();
@@ -150,7 +171,10 @@ function DuplicateReview({
 													});
 												}}
 											>
-												Keep {match.name}
+												Keep{" "}
+												<span className="button-truncate" title={match.name}>
+													{match.name}
+												</span>
 											</button>
 										)}
 									</li>
@@ -346,16 +370,20 @@ export function Leads({
 				) : (
 					<ul className="panel lead-list" aria-label="Lead records">
 						{rows.data.map((lead) => (
-							<li key={lead.id}>
-								<div>
-									<strong>{lead.name}</strong>
-									{lead.company && <p>{lead.company}</p>}
+							<li key={lead.id} className="lead-card">
+								<div className="lead-identity">
+									<strong title={lead.name}>{lead.name}</strong>
+									{lead.company && <p title={lead.company}>{lead.company}</p>}
 								</div>
-								<div>
-									<p>
+								<div className="lead-contact">
+									<p className="lead-contact-values">
 										{[lead.email, lead.phone, lead.domain]
 											.filter(Boolean)
-											.join(" · ")}
+											.map((value) => (
+												<span key={value} title={value}>
+													{value}
+												</span>
+											))}
 									</p>
 									<p>
 										{sources[lead.source]} · {channels[lead.channel]}
@@ -363,9 +391,9 @@ export function Leads({
 								</div>
 								<div>
 									<p>{permissions[lead.permissionBasis]}</p>
-									<p>Unverified</p>
+									<StatusBadge>Unverified</StatusBadge>
 									{lead.possibleDuplicate && (
-										<p className="lead-duplicate">Possible duplicate</p>
+										<StatusBadge tone="warning">Possible duplicate</StatusBadge>
 									)}
 								</div>
 								<DuplicateReview
@@ -390,7 +418,7 @@ export function Leads({
 										]);
 									}}
 								/>
-								<details>
+								<details className="lead-source">
 									<summary>Source details</summary>
 									<p>{lead.provenance}</p>
 								</details>

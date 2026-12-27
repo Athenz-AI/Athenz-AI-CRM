@@ -1,0 +1,36 @@
+# Lead layout remediation · 27 December 2026
+
+## Scope
+
+Fixed the lead-card and duplicate-review layout while preserving the CRM API, tenant authorization, survivor selection, merge confirmation and audit behavior.
+
+- Replaced the broad fixed `li` grid with a team-member-only rule and lead-card grids using shrinkable `minmax(0, …)` tracks.
+- Put duplicate candidates and source details in full-width rows below the lead summary. Candidate rows have their own responsive grid.
+- Standardized action button sizing and keyboard focus. Navigation/workspace labels still wrap; action labels stay on one line.
+- Kept full lead, company and email values available with controlled wrapping and title text. UUIDs wrap without widening cards. Long survivor names truncate visually while the full accessible name and title remain available.
+- Reused status badge styling for lead verification and duplicate state, and existing member status badges.
+- Removed no content by clipping. Lead cards have no fixed height.
+
+## Verification
+
+- `npm run lint`: passed.
+- `npm test`: 20 tests passed.
+- `npm run build`: passed, including strict TypeScript. Vite emitted existing dependency-level `use client` directive warnings.
+- Targeted Playwright layout journey: passed at 1920, 1440, 1280, 1024, 768 and 390px. It checked document horizontal overflow, duplicate-panel/card bounds, candidate action bounds, one-line action text, full accessible survivor name/title and keyboard focus-visible outline.
+- Full Playwright browser suite: the new layout test passed; the two existing workspace journeys failed against the local workspace API. Workspace creation returned the application’s generic failure backed by `UncheckedIOException`; the no-CSRF workspace request did not complete before the 60 second test timeout. These failures are not counted as passing and the full browser regression gate is not green.
+- Backend/security suite was not run for this CSS and frontend-only change.
+
+## Before and after screenshots
+
+These full-page images use the same synthetic layout test. The before set was captured using the committed UI at `122bcc8` on an isolated Vite port. The after set was captured from the working fix on that same port.
+
+| Viewport | Before | After |
+|---:|---|---|
+|1920|[before](ui-screenshots/lead-layout/lead-layout-before-1920.png)|[after](ui-screenshots/lead-layout/lead-layout-after-1920.png)|
+|1440|[before](ui-screenshots/lead-layout/lead-layout-before-1440.png)|[after](ui-screenshots/lead-layout/lead-layout-after-1440.png)|
+|1280|[before](ui-screenshots/lead-layout/lead-layout-before-1280.png)|[after](ui-screenshots/lead-layout/lead-layout-after-1280.png)|
+|1024|[before](ui-screenshots/lead-layout/lead-layout-before-1024.png)|[after](ui-screenshots/lead-layout/lead-layout-after-1024.png)|
+|768|[before](ui-screenshots/lead-layout/lead-layout-before-768.png)|[after](ui-screenshots/lead-layout/lead-layout-after-768.png)|
+|390|[before](ui-screenshots/lead-layout/lead-layout-before-390.png)|[after](ui-screenshots/lead-layout/lead-layout-after-390.png)|
+
+M1 remains in progress. M1-004 has not started. Re-run the workspace browser journeys after restoring a healthy disposable workspace API environment; do not mark the full frontend regression green until then.

@@ -72,12 +72,19 @@ a {
 	justify-content: center;
 	align-items: center;
 	gap: 10px;
+	flex: 0 0 auto;
+	word-break: normal;
+	overflow-wrap: normal;
 	border: none;
 	background: transparent;
 	font-weight: 600;
 	text-decoration: none;
 	cursor: pointer;
 	transition: background 0.15s;
+}
+
+button {
+	white-space: nowrap;
 }
 :where(button:hover) {
 	background: #edf1f8;
@@ -164,6 +171,7 @@ a {
 	display: grid;
 	grid-template-columns: 260px minmax(0, 1fr);
 	min-height: 100dvh;
+	min-width: 0;
 }
 aside {
 	background: white;
@@ -194,6 +202,12 @@ nav button {
 	justify-content: flex-start;
 	text-align: left;
 	overflow-wrap: anywhere;
+	white-space: normal;
+}
+.workspaces button {
+	white-space: normal;
+	text-align: left;
+	overflow-wrap: anywhere;
 }
 nav [aria-current="true"] {
 	color: var(--blue);
@@ -216,6 +230,7 @@ main {
 	max-width: 1120px;
 	margin-inline: auto;
 	width: 100%;
+	min-width: 0;
 	padding: 36px clamp(20px, 5vw, 80px);
 }
 header {
@@ -305,21 +320,27 @@ ul {
 	padding: 0;
 	list-style: none;
 }
-li {
+.shell ul[aria-label="Team members"] > li {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 128px 86px 82px;
+	grid-template-columns: minmax(0, 1fr) minmax(5rem, max-content) minmax(
+			5rem,
+			max-content
+		) max-content;
 	align-items: center;
 	gap: 8px;
 	border-top: 1px solid var(--line);
 	padding: 18px 24px;
 	font-size: 0.9rem;
 }
-li b {
+.shell ul[aria-label="Team members"] b {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	overflow-wrap: anywhere;
+	min-width: 0;
 	font-weight: 600;
+}
+.shell ul[aria-label="Team members"] b:not(.avatar) {
+	overflow-wrap: anywhere;
 }
 .avatar {
 	flex: none;
@@ -331,21 +352,33 @@ li b {
 	width: 36px;
 	height: 36px;
 }
+.status-badge,
 .active,
 .pending {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	width: fit-content;
+	max-width: 100%;
 	padding: 4px 10px;
+	line-height: 1.25;
 	font-weight: 600;
 	font-size: 0.78rem;
 	border-radius: 20px;
 }
-.active {
-	background: #def8ed;
-	color: #126346;
+.status-badge--neutral {
+	background: #edf1f8;
+	color: #46546d;
 }
+.status-badge--warning,
 .pending {
 	background: #fff0d1;
 	color: #824004;
+}
+.status-badge--success,
+.active {
+	background: #def8ed;
+	color: #126346;
 }
 dialog {
 	color: inherit;
@@ -375,17 +408,16 @@ dialog .primary {
 		padding: 24px;
 	}
 	.fields,
-	li {
+	.shell ul[aria-label="Team members"] > li {
 		grid-template-columns: 1fr max-content;
 	}
 	.fields label:first-child,
-	li b {
+	.shell ul[aria-label="Team members"] b {
 		grid-column: 1 / -1;
 	}
-	li button {
+	.shell ul[aria-label="Team members"] button {
 		grid-column: 1;
 		justify-self: start;
-		padding-inline: 0;
 	}
 	.banner > div {
 		max-width: 100%;
@@ -435,10 +467,13 @@ dialog .primary {
 		justify-content: space-between;
 		flex-wrap: wrap;
 	}
+	.shell {
+		grid-template-columns: minmax(0, 1fr);
+	}
 	main,
 	.banner,
 	.panel form,
-	li {
+	.shell ul[aria-label="Team members"] > li {
 		padding: 18px;
 	}
 	.fields {
@@ -525,16 +560,114 @@ dialog .primary {
 .lead-list {
 	list-style: none;
 	padding: 0;
-	overflow-wrap: anywhere;
+	min-width: 0;
 }
-.lead-list > li {
+.lead-list > .lead-card {
+	display: grid;
+	grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.8fr);
+	align-items: start;
+	gap: 0.85rem 1.25rem;
 	padding: 1rem;
 	border-bottom: 1px solid #d9e1ee;
 }
-.lead-list p {
+.lead-card > * {
+	min-width: 0;
+}
+.lead-card p {
 	margin: 0.25rem 0;
 }
-.lead-duplicate {
-	color: #794101;
-	font-weight: 700;
+.lead-identity strong,
+.lead-identity p,
+.candidate-summary > * {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.lead-contact-values {
+	display: grid;
+	gap: 0.2rem;
+}
+.lead-contact-values span,
+.candidate-summary > code,
+.lead-source p,
+.lead-card code {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.duplicate-review,
+.lead-source {
+	grid-column: 1 / -1;
+	min-width: 0;
+}
+.lead-card .duplicate-review > button {
+	max-width: 100%;
+}
+.duplicate-panel {
+	width: 100%;
+	min-width: 0;
+	margin-top: 0.65rem;
+	padding: 0.75rem;
+	border: 1px solid var(--line);
+	border-radius: 0.75rem;
+	background: #fbfcff;
+}
+.duplicate-panel ul {
+	margin: 0.5rem 0;
+}
+.duplicate-candidate {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) max-content;
+	align-items: center;
+	gap: 0.75rem;
+	min-width: 0;
+	padding: 0.75rem 0;
+	border-top: 1px solid var(--line);
+}
+.candidate-summary {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.4rem 0.65rem;
+	min-width: 0;
+}
+.candidate-action {
+	max-width: 100%;
+}
+.button-truncate {
+	display: inline-block;
+	max-width: min(24ch, 36vw);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+	white-space: nowrap;
+}
+.lead-source summary {
+	width: fit-content;
+	cursor: pointer;
+}
+.lead-source[open] p {
+	max-width: 100%;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+	.lead-list > .lead-card {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+	.lead-card > :nth-child(3) {
+		grid-column: 1 / -1;
+	}
+}
+@media (max-width: 740px) {
+	.lead-list > .lead-card {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.lead-card > :nth-child(3) {
+		grid-column: auto;
+	}
+	.duplicate-candidate {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.candidate-action {
+		justify-self: start;
+	}
 }
