@@ -7,7 +7,7 @@ bootstrap:
 	scripts/local-init.sh
 	docker compose up -d --wait --wait-timeout 240
 	scripts/local-check.sh
-	cd apps/web && npm ci && npx --no-install playwright install chromium
+	cd apps/web && npm ci && npx --no-install playwright install --only-shell chromium
 	$(MAKE) migrate seed-demo
 
 migrate:
@@ -52,6 +52,7 @@ contract:
 verify-milestone: contract lint typecheck test-security
 	cd apps/web && npm test && npm run build
 	scripts/app.sh test-e2e
+	python3 scripts/evidence.py
 
 test-ai-eval test-load backup restore-test:
 	@echo "Unavailable at M0. See ROADMAP.md for evaluation, recovery (M3) and representative capacity gates (M5)." >&2

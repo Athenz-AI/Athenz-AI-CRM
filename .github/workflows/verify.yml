@@ -18,10 +18,9 @@ jobs:
         with:
           node-version: '26.14.0'
       - run: make bootstrap
-      - run: cd apps/web && npx --no-install playwright install --with-deps chromium
+      - run: cd apps/web && npx --no-install playwright install --with-deps --only-shell chromium
       - run: make verify-milestone
-      - if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: synthetic-m0-evidence
           path: |

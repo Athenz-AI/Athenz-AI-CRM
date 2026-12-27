@@ -146,6 +146,11 @@ class WorkspaceIT {
             scope();
             db.update("insert into audit_log(tenant_id,actor,operation,member_id,changed_fields,request_id) values (?,actor_id(),'bad',?,'{}',?)",tenant,foreign,randomUUID());
         })).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> tx.executeWithoutResult(s -> {
+            scope();
+            db.queryForObject("select set_config('crm.tenant',?,true)",String.class,other.toString());
+            db.update("insert into audit_log(tenant_id,actor,operation,member_id,changed_fields,request_id) values (?,actor_id(),'bad',?,'{}',?)",other,foreign,randomUUID());
+        })).isInstanceOf(DataAccessException.class).hasRootCauseMessage("ERROR: new row violates row-level security policy for table \"audit_log\"");
         assertThatThrownBy(() -> db.update("delete from audit_log")).isInstanceOf(DataAccessException.class);
     }
 
