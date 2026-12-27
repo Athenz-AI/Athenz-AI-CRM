@@ -90,7 +90,7 @@ function CopyLeadId({ id }: { id: string }) {
 			<button
 				type="button"
 				className="copy-id"
-				aria-label={`Copy full ID ${id}`}
+				aria-label={`Copy ID for full record ${id}`}
 				title={`Copy full ID ${id}`}
 				onClick={async () => {
 					try {
@@ -258,7 +258,7 @@ function DuplicateReview({
 											<button
 												type="button"
 												className="candidate-action"
-												aria-label={`Keep ${match.name} as the survivor`}
+												aria-label={`Keep this lead; keep ${match.name} as the survivor`}
 												disabled={merge.isPending}
 												onClick={() => {
 													merge.reset();

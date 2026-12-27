@@ -64,17 +64,17 @@ test("lead cards and expanded duplicate review fit six viewport widths", async (
 		.filter({ has: review });
 	const duplicatePanel = leadCard.locator(".duplicate-panel");
 	const candidateAction = page.getByRole("button", {
-		name: `Keep ${longName} as the survivor`,
+		name: `Keep this lead; keep ${longName} as the survivor`,
 	});
 	await expect(candidateAction).toBeVisible();
 	await expect(candidateAction).toHaveText("Keep this lead");
 	const leadEmail = leadCard.locator(".lead-email");
 	const candidateIdAction = candidateList.getByRole("button", {
-		name: /^Copy full ID /,
+		name: /^Copy ID for full record /,
 	});
 	const candidateId = (
 		await candidateIdAction.getAttribute("aria-label")
-	)?.replace("Copy full ID ", "");
+	)?.replace("Copy ID for full record ", "");
 	expect(candidateId).toMatch(/^[\da-f-]{36}$/i);
 	await expect(candidateList.locator(".short-id")).toHaveText(
 		`${candidateId?.slice(0, 8)}…${candidateId?.slice(-4)}`,
@@ -176,7 +176,7 @@ test("lead cards and expanded duplicate review fit six viewport widths", async (
 		await expect(candidateAction).toHaveText("Keep this lead");
 		await expect(candidateAction).toHaveAttribute(
 			"aria-label",
-			`Keep ${longName} as the survivor`,
+			`Keep this lead; keep ${longName} as the survivor`,
 		);
 	}
 
@@ -190,22 +190,26 @@ test("lead cards and expanded duplicate review fit six viewport widths", async (
 		name: "Record to archive",
 	});
 	const sourceIdAction = archiveRecord.getByRole("button", {
-		name: /^Copy full ID /,
+		name: /^Copy ID for full record /,
 	});
 	const sourceId = (await sourceIdAction.getAttribute("aria-label"))?.replace(
-		"Copy full ID ",
+		"Copy ID for full record ",
 		"",
 	);
 	expect(sourceId).toMatch(/^[\da-f-]{36}$/i);
 	await expect(keepRecord).toContainText(longName);
 	await expect(keepRecord).toContainText(longCompany);
 	await expect(
-		keepRecord.getByRole("button", { name: `Copy full ID ${candidateId}` }),
+		keepRecord.getByRole("button", {
+			name: `Copy ID for full record ${candidateId}`,
+		}),
 	).toBeVisible();
 	await expect(archiveRecord).toContainText(secondName);
 	await expect(archiveRecord).toContainText(longEmail);
 	await expect(
-		archiveRecord.getByRole("button", { name: `Copy full ID ${sourceId}` }),
+		archiveRecord.getByRole("button", {
+			name: `Copy ID for full record ${sourceId}`,
+		}),
 	).toBeVisible();
 	await page.getByRole("button", { name: "Cancel merge" }).click();
 	await expect(confirmation).toHaveCount(0);

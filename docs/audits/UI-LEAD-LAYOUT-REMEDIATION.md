@@ -17,7 +17,7 @@ Fixed the lead-card and duplicate-review layout while preserving the CRM API, te
 - `npm test`: 20 tests passed.
 - `npm run build`: passed, including strict TypeScript. Vite emitted existing dependency-level `use client` directive warnings.
 - Targeted Playwright layout journey: passed at 1920, 1440, 1280, 1024, 768 and 390px. It checked document horizontal overflow, duplicate-panel/card bounds, candidate action bounds, one-line action text, full accessible survivor name/title and keyboard focus-visible outline.
-- Full Playwright browser suite: the new layout test passed; the two existing workspace journeys failed against the local workspace API. Workspace creation returned the application’s generic failure backed by `UncheckedIOException`; the no-CSRF workspace request did not complete before the 60 second test timeout. These failures are not counted as passing and the full browser regression gate is not green.
+- Initial full Playwright attempt: the layout journey passed but the two existing workspace journeys failed against the long-running local development API. This evidence is superseded below; no assertions were waived.
 - Backend/security suite was not run for this CSS and frontend-only change.
 
 ## Before and after screenshots
@@ -39,7 +39,7 @@ M1 remains in progress. M1-004 has not started. Re-run the workspace browser jou
 
 The follow-up audit covered the implemented sign-in, workspace, team and lead screens. Shared form columns now also use shrinkable tracks, entry layout columns cannot force min-content overflow, compact team rows retain a shrinkable content track, and shared form/modal/row children can shrink within their parent. Existing typography, spacing and Athenz colors remain in place. Lint, all 20 frontend unit tests, production build and the targeted six-width Playwright check passed again after these shared changes.
 
-Unresolved: the existing full browser regression still cannot clear its workspace API journeys in this local environment, so workspace/team modal flows and the full browser regression remain unverified in this follow-up. No backend, database, identity or permission code was changed.
+The first clean full gate resolved the workspace API failures after the stale API/Vite processes were stopped. The workspace/team flows then passed. That run uncovered two Axe label-content violations because the accessible names did not include the visible `Copy ID` and `Keep this lead` text. Those labels and test selectors were corrected while preserving the Axe assertion.
 
 ## Lead identity and merge review refinement
 
@@ -48,6 +48,8 @@ Unresolved: the existing full browser regression still cannot clear its workspac
 - Candidate IDs display a short prefix/suffix. `Copy ID` copies the complete UUID and announces success. The confirmation cards provide the same full-ID copy action for both records.
 - Replaced the merge fieldset with a blue-tinted confirmation panel. Separate `Record to keep` and `Record to archive` cards show full available identity details; the archive card also shows email, phone and domain.
 - Targeted long-value Playwright journey passed at all six viewport sizes. It verified actual mobile email overflow/ellipsis, two-line clamp styles, shortened/copyable IDs, accessible action name, complete identity details, cancellation leaving the source active, and successful confirmation archiving the source.
-- `npm run lint`, 20 frontend unit tests and `npm run build` passed. The full browser regression remains pending on the previously documented workspace API failures.
+- Final `make verify-milestone` exited 0: 39 Java unit, 36 PostgreSQL integration, 20 frontend unit and 3 Playwright tests passed with zero failures or skips. `npm audit --audit-level=high` found zero vulnerabilities. JaCoCo reported 362/371 lines (97.57%) and 169/197 branches (85.79%). Contract drift, local security checks, frontend lint/typecheck/build, all three browser journeys and evidence generation passed.
+- The final browser run includes the long-value journey at all six viewport sizes and both existing workspace journeys with their Axe assertions. Copy, cancellation and confirmation were exercised; the source was active after cancellation and archived after confirmation.
+- No backend source, API contract, authentication/authorization behavior or database schema changed.
 
 No merge request, authorization rule, endpoint, schema or authentication behavior changed.
