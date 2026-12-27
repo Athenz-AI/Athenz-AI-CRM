@@ -47,6 +47,17 @@ const lead = entry.extend({
 	createdAt: z.iso.datetime({ offset: true }),
 	possibleDuplicate: z.boolean(),
 });
+const duplicateCandidate = entry.extend({
+	name: z.string(),
+	company: z.string(),
+	reason: z.enum([
+		"SAME_EMAIL",
+		"SAME_PHONE",
+		"SAME_DOMAIN",
+		"SAME_COMPANY",
+		"SIMILAR_COMPANY",
+	]),
+});
 export type LeadInput = Omit<
 	z.infer<typeof lead>,
 	"id" | "verification" | "createdAt" | "possibleDuplicate"
@@ -113,6 +124,13 @@ function query(cursor: Cursor) {
 	return cursor ? `?${new URLSearchParams(cursor)}` : "";
 }
 export const api = {
+	leadCandidates: (workspace: string, lead: string, signal: AbortSignal) =>
+		request(
+			`/v1/workspaces/${workspace}/leads/${lead}/candidates`,
+			z.array(duplicateCandidate).max(10),
+			{ signal },
+		),
+
 	leads: (id: string, after: string | undefined, signal: AbortSignal) =>
 		request(
 			`/v1/workspaces/${id}/leads${query(after ? { after } : undefined)}`,
@@ -154,4 +172,5 @@ export const wireSchemas = {
 	LeadView: lead,
 	LeadCreated: entry,
 	LeadError: leadError,
+	DuplicateCandidate: duplicateCandidate,
 };

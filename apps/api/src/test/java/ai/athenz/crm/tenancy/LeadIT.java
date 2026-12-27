@@ -157,6 +157,29 @@ class LeadIT {
             .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("Alex Example"));
     }
 
+    @Test void reviewExplainsMatchesWithoutRevealingHiddenCandidates() throws Exception {
+        String seed = """
+            {"name":"%s","company":"%s","phone":"%s","source":"EVENT","channel":"IN_PERSON",
+             "provenance":"Synthetic event","permissionBasis":"UNKNOWN"}
+            """;
+        String source = created(submit(owner,tenant,UUID.randomUUID(),seed.formatted("Original","Example Studio","+1 202 555 0100")));
+        created(submit(owner,tenant,UUID.randomUUID(),seed.formatted("Shared number","Other Company","+12025550100")));
+        created(submit(owner,tenant,UUID.randomUUID(),seed.formatted("Company variation","Example Stduio","")));
+        created(submit(owner,tenant,UUID.randomUUID(),seed.formatted("Different company","Example Industries","")));
+        String foreign = created(submit(other,outside,UUID.randomUUID(),seed.formatted("Foreign","Example Studio","+12025550100")));
+        mvc.perform(actor(get(path(tenant)+"/"+source+"/candidates"),owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].reason").value("SAME_PHONE"))
+            .andExpect(jsonPath("$[1].reason").value("SIMILAR_COMPANY"));
+        mvc.perform(actor(get(path(tenant)+"/"+foreign+"/candidates"),owner)).andExpect(status().isNotFound());
+        workspaces.invite(owner,tenant,other.email(),Role.REP,UUID.randomUUID(),UUID.randomUUID());
+        workspaces.accept(other,tenant,UUID.randomUUID(),UUID.randomUUID());
+        String rep = created(submit(other,tenant,UUID.randomUUID(),seed.formatted("Rep lead","Example Studio","+12025550100")));
+        mvc.perform(actor(get(path(tenant)+"/"+source+"/candidates"),other)).andExpect(status().isNotFound());
+        mvc.perform(actor(get(path(tenant)+"/"+rep+"/candidates"),other)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
+    }
+
     @Test void runtimeRoleCannotReadUnscopedOrBypassAudit() throws Exception {
         created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
         assertThat(db.queryForObject("select count(*) from leads",Integer.class)).isZero();

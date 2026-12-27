@@ -42,3 +42,5 @@ Flyway V5 adds leads and a separate lead audit relation. Leads carry tenant ID, 
 The database evaluates the current active workspace role and checks ownership through the tenant-local membership. The application takes the existing workspace transaction lock for creation to serialize retries with revocation. A fixed, privileged trigger inserts a metadata-only audit event in the same transaction. The runtime cannot directly add, alter or delete audit rows. List cursors and duplicate candidates are both subject to the same lead visibility policy.
 
 Before implementing ownership transfer or archive, define how to resolve creation receipts when the original caller loses record visibility. The V5 unique constraint still prevents replay from creating a second lead. A future receipt lookup must preserve that guarantee and must not reveal details of an inaccessible lead.
+
+V6 adds an index over tenant, three-character company prefix, creation time and lead ID for bounded fuzzy candidate review. Reads use V5 lead visibility and the candidate endpoint returns the reason without disclosing invisible records.

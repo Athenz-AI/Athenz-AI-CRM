@@ -26,7 +26,7 @@ DEFERRED means scheduled beyond the active gate. BLOCKED means evidence is outst
 |Requirement and module|Task|Sub-story|Implementation surface|Verification target|Evidence|State|
 |---|---|---|---|---|---|---|
 |CRM-003 lead intake|M1-001|Manual lead intake|Flyway V5, LeadService, /v1/workspaces/{id}/leads, workspace Leads view|Validate source, channel, permission basis and verification independently, never infer consent|M1-ACCEPTANCE.md|TESTED|
-|CRM-004 data quality|M1-002|Normalize and identify candidates|Lead and Contact normalized indexes, duplicate review|Preserve originals, test email, domain, E.164, shared numbers, exact and fuzzy matches|M1-ACCEPTANCE.md|BLOCKED|
+|CRM-004 data quality|M1-002|Normalize and identify lead candidates|Flyway V5–V6, LeadService, duplicate review endpoint and UI|Preserve originals, test email, domain, E.164, shared numbers, exact and fuzzy matches|M1-ACCEPTANCE.md|TESTED|
 |CRM-004 data quality|M1-003|Explicit survivor selection|Merge history, merge action and review|Require confirmation, preserve canonical ID, references, timeline and audit in one transaction|M1-ACCEPTANCE.md|DEFERRED|
 |CRM-005 customer records|M1-004|Record lifecycle|Lead, Account, Contact, Deal, /v1/leads, accounts, contacts, deals, lists and details|Create, edit, archive, filter and paginate, show unassigned records to authorized users|M1-ACCEPTANCE.md|DEFERRED|
 |CRM-002 roles|M1-005|Team and object access|Team, RecordShare, assignment actions and controls|Test all roles for owned, shared, team and unassigned records with API 403 or opaque 404|M1-ACCEPTANCE.md|DEFERRED|
@@ -42,6 +42,7 @@ DEFERRED means scheduled beyond the active gate. BLOCKED means evidence is outst
 |CRM-010 search|M1-015|Scoped lookup|Search indexes, global search and recent views|Search names, email, domain and deal title, check filters, suggestions, counts and empty states|M1-ACCEPTANCE.md|DEFERRED|
 |CRM-018 audit|M1-016|Sales audit coverage|AuditLog, sales transactions|Reconcile conversion, export, merge, assignment and stage events with redacted changes|M1-ACCEPTANCE.md|DEFERRED|
 |CRM-019 API|M1-017|Stable filtered paging|v1 collections, cursors and table controls|Reject forged and foreign cursors, bound page sizes, verify rate limits and stable ordering|M1-ACCEPTANCE.md|DEFERRED|
+|CRM-004 data quality|M1-018|Contact duplicate candidates|Contact normalized indexes and candidate review|Verify shared contact identifiers, exact and near company matches, visibility and preserved originals|M1-ACCEPTANCE.md|DEFERRED|
 
 ## M2
 

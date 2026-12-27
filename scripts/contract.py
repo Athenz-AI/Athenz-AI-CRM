@@ -62,6 +62,10 @@ schemas['LeadDraft'] = record(**lead_fields)
 schemas['LeadDraft']['required'] = ['name','source','channel','provenance','permissionBasis']
 schemas['LeadView'] = record(id=uuid, **lead_fields, verification=dict(text, enum=['UNVERIFIED']),
                              createdAt=dict(text, format='date-time'), possibleDuplicate={'type':'boolean'})
+schemas['DuplicateCandidate'] = record(
+    id=uuid,name=text,company=text,
+    reason=dict(text, enum=['SAME_EMAIL','SAME_PHONE','SAME_DOMAIN','SAME_COMPANY','SIMILAR_COMPANY'])
+)
 routes = [
     ('GET', '/session', 'session', None, ref('Session')),
     ('POST', '/workspaces', 'create', 'Create', ref('Created')),
@@ -71,6 +75,8 @@ routes = [
     ('POST', '/workspaces/{id}/leads', 'createLead', 'LeadDraft', ref('LeadCreated')),
     ('GET', '/workspaces/{id}/leads', 'listLeads', None, dict(collection('LeadView'), maxItems=25)),
     ('GET', '/workspaces/{id}/leads/{lead}', 'getLead', None, ref('LeadView')),
+    ('GET', '/workspaces/{id}/leads/{lead}/candidates', 'leadCandidates', None,
+     dict(collection('DuplicateCandidate'), maxItems=10)),
     ('DELETE', '/workspaces/{id}/members/{member}', 'revoke', None, None)
 ]
 paths = {}

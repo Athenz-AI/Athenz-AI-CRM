@@ -474,6 +474,57 @@
         }
       }
     },
+    "/v1/workspaces/{id}/leads/{lead}/candidates": {
+      "get": {
+        "operationId": "leadCandidates",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lead",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "$ref": "#/components/schemas/DuplicateCandidate"
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/members/{member}": {
       "delete": {
         "operationId": "revoke",
@@ -909,6 +960,38 @@
           "verification",
           "createdAt",
           "possibleDuplicate"
+        ]
+      },
+      "DuplicateCandidate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "SAME_EMAIL",
+              "SAME_PHONE",
+              "SAME_DOMAIN",
+              "SAME_COMPANY",
+              "SIMILAR_COMPANY"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "company",
+          "reason"
         ]
       }
     }

@@ -38,7 +38,7 @@ See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failur
 |Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
 |---|---|---|---|---|---|---|---|
 |M1-001|CRM-003|P0|-|Manual lead intake|Validate source, channel, permission basis and verification independently, never infer consent|Bad provenance|VERIFIED|
-|M1-002|CRM-004|P0|001|Normalize and identify candidates|Preserve originals, test email, domain, E.164, shared numbers, exact and fuzzy matches|False positives|IN_PROGRESS|
+|M1-002|CRM-004|P0|001|Normalize and identify lead candidates|Preserve originals, test email, domain, E.164, shared numbers, exact and fuzzy matches|False positives|VERIFIED|
 |M1-003|CRM-004|P0|002|Explicit survivor selection|Require confirmation, preserve canonical ID, references, timeline and audit in one transaction|Data loss|NOT_STARTED|
 |M1-004|CRM-005|P0|001|Record lifecycle|Create, edit, archive, filter and paginate, show unassigned records to authorized users|Lost updates|NOT_STARTED|
 |M1-005|CRM-002|P0|004|Team and object access|Test all roles for owned, shared, team and unassigned records with API 403 or opaque 404|Overbroad grants|NOT_STARTED|
@@ -54,6 +54,7 @@ See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failur
 |M1-015|CRM-010|P0|005|Scoped lookup|Search names, email, domain and deal title, check filters, suggestions, counts and empty states|Metadata leak|NOT_STARTED|
 |M1-016|CRM-018|P0|008,014|Sales audit coverage|Reconcile conversion, export, merge, assignment and stage events with redacted changes|Audit gaps|NOT_STARTED|
 |M1-017|CRM-019|P0|015|Stable filtered paging|Reject forged and foreign cursors, bound page sizes, verify rate limits and stable ordering|Scope replay|NOT_STARTED|
+|M1-018|CRM-004|P0|002,004|Contact duplicate candidates|Retain original contact values, test contact and cross-record matching without leaking hidden records|False positives and metadata leak|NOT_STARTED|
 
 ## M2
 

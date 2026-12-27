@@ -137,6 +137,15 @@ test("manual lead intake keeps provenance and flags duplicates without merging",
 	await expect(page.getByText("Do not contact", { exact: true })).toHaveCount(
 		2,
 	);
+	await page
+		.getByRole("button", { name: "Review duplicates for Jamie Duplicate" })
+		.click();
+	await expect(
+		page.getByRole("list", { name: "Possible matches" }),
+	).toContainText("Jamie Example");
+	await expect(
+		page.getByRole("list", { name: "Possible matches" }),
+	).toContainText("Matching email");
 	await page.getByText("Source details", { exact: true }).first().click();
 	await expect(
 		page.getByText("Introduced at a synthetic event").first(),

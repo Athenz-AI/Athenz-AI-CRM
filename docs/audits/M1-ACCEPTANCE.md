@@ -25,3 +25,15 @@ A separate reviewer inspected the intake authorization, duplicate visibility and
 The browser exercised create, duplicate display and cross-workspace denial using real Keycloak sessions. Integration cases covered tenant and cursor forgery, CSRF, expired access via revocation, eligible and ineligible roles, replay and conflicting payloads, paging, owner scope and transaction rollback on missing audit context. The SQL verifier independently checked the lead/audit relation.
 
 M1-001 is verified. Exact normalized matching of leads is implemented. CRM-003 CSV and the rest of the M1 milestone remain open.
+
+## Lead candidate review
+
+M1-002 now has a lead-specific review surface. The reviewer can see exact normalized reasons or a conservatively bounded one-edit company-name suggestion. The candidate search and source lead lookup both use the existing tenant and record visibility rules. Candidates leave source and potential survivor records unchanged. Contact candidate coverage remains tracked in M1-018, which depends on the contact lifecycle. Explicit survivor selection remains M1-003.
+
+The first candidate run passed backend integration, including visible-only exact and fuzzy cases, and the original M0 browser journey. The lead browser assertion found both the visible lead name and the same name embedded in visually hidden button text. The duplicate-review control now uses an accessible button label with the record name and keeps the lead name assertion on the rendered list. Existing regression assertions were preserved.
+
+The [hosted manual-intake verification](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52143949447) passed at `3183a11009037b213e53f68e8e9e2d606633dda8`. Downloaded XML under `.local/hosted-m1-intake` independently confirmed 77 cases with zero failures, errors or skips.
+
+The final candidate run passed `make verify-milestone` with 89 tests and zero skipped or failed. The suite contained 39 Java unit, 29 PostgreSQL integration, 19 web component or contract cases and 2 browser journeys. JaCoCo measured 340/349 lines and 156/183 branches overall. In the leads package it measured 143/145 lines and 80/96 branches. Both browser journeys and their accessibility checks passed. The local log is `.local/m1-candidates-final.log`.
+
+M1-001 and the lead-specific M1-002 are verified. Contact duplicate review retains its own acceptance in M1-018. M1-003 explicit survivor selection, CSV and the remaining milestone tasks are open. M1 as a whole remains in progress.

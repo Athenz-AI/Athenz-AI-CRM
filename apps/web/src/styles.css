@@ -527,7 +527,7 @@ dialog .primary {
 	padding: 0;
 	overflow-wrap: anywhere;
 }
-.lead-list li {
+.lead-list > li {
 	padding: 1rem;
 	border-bottom: 1px solid #d9e1ee;
 }

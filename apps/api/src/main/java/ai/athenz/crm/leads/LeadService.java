@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -22,9 +23,13 @@ class LeadService {
     record LeadView(UUID id, String name, String company, String email, String phone, String domain,
                     String source, String channel, String provenance, String permissionBasis, String verification,
                     OffsetDateTime createdAt, boolean possibleDuplicate) {}
+    record DuplicateCandidate(UUID id,String name,String company,String reason) {}
+    private record CompanyCandidate(UUID id,String name,String company,String companyKey) {}
+    private record MatchKeys(String emailKey,String phoneKey,String domainKey,String companyKey) {}
     private record Receipt(UUID id,byte[] fingerprint) {}
 
     private static final int PAGE_SIZE = 25;
+    private static final int MATCH_LIMIT = 10;
     private static final String SELECT_LEADS = """
         select lead.id,lead.name,lead.company,lead.email,lead.phone,lead.domain,lead.source,lead.channel,
           lead.provenance,lead.permission_basis,lead.verification,lead.created_at,
@@ -105,6 +110,43 @@ class LeadService {
         authorize(user,tenant,false);
         return db.sql(SELECT_LEADS + " and lead.id=:lead")
             .param("tenant",tenant).param("lead",lead).query(LeadView.class).optional().orElseThrow(LeadService::missing);
+    }
+
+    public List<DuplicateCandidate> candidates(Principal user,UUID tenant,UUID lead) {
+        authorize(user,tenant,false);
+        MatchKeys keys = db.sql("""
+            select email_key,phone_key,domain_key,company_key from leads where tenant_id=:tenant and id=:lead
+            """).param("tenant",tenant).param("lead",lead).query(MatchKeys.class).optional().orElseThrow(LeadService::missing);
+        var exact = db.sql("""
+            select id,name,company,case
+              when email_key<>'' and email_key=:email then 'SAME_EMAIL'
+              when phone_key<>'' and phone_key=:phone then 'SAME_PHONE'
+              when domain_key<>'' and domain_key=:domain then 'SAME_DOMAIN'
+              else 'SAME_COMPANY'
+            end as reason
+            from leads where tenant_id=:tenant and id<>:lead and
+              ((email_key<>'' and email_key=:email) or (phone_key<>'' and phone_key=:phone)
+              or (domain_key<>'' and domain_key=:domain) or (company_key<>'' and company_key=:company))
+            order by created_at desc,id desc limit :limit
+            """).param("tenant",tenant).param("lead",lead)
+            .param("email",keys.emailKey()).param("phone",keys.phoneKey())
+            .param("domain",keys.domainKey()).param("company",keys.companyKey())
+            .param("limit",MATCH_LIMIT).query(DuplicateCandidate.class).list();
+        if (exact.size()==MATCH_LIMIT || keys.companyKey().codePointCount(0,keys.companyKey().length())<6) return exact;
+        var exactIds = exact.stream().map(DuplicateCandidate::id).collect(java.util.stream.Collectors.toSet());
+        var nearby = db.sql("""
+            select id,name,company,company_key from leads where tenant_id=:tenant and id<>:lead
+              and char_length(company_key)>=6 and left(company_key,3)=left(:company,3)
+              and company_key<>:company order by created_at desc,id desc limit 50
+            """).param("tenant",tenant).param("lead",lead).param("company",keys.companyKey())
+            .query(CompanyCandidate.class).list();
+        var results = new ArrayList<>(exact);
+        nearby.stream().filter(candidate -> !exactIds.contains(candidate.id()))
+            .filter(candidate -> CompanyMatch.nearby(keys.companyKey(),candidate.companyKey()))
+            .limit(MATCH_LIMIT-exact.size())
+            .map(candidate -> new DuplicateCandidate(candidate.id(),candidate.name(),candidate.company(),"SIMILAR_COMPANY"))
+            .forEach(results::add);
+        return results;
     }
 
     private static ResponseStatusException missing() {

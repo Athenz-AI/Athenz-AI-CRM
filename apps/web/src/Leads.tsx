@@ -60,6 +60,70 @@ function Options({
 	);
 }
 
+const matchReasons = {
+	SAME_EMAIL: "Matching email",
+	SAME_PHONE: "Matching phone",
+	SAME_DOMAIN: "Matching domain",
+	SAME_COMPANY: "Matching company",
+	SIMILAR_COMPANY: "Similar company name",
+};
+
+function DuplicateReview({
+	workspace,
+	email,
+	lead,
+}: {
+	workspace: string;
+	email: string;
+	lead: { id: string; name: string };
+}) {
+	const [open, setOpen] = useState(false);
+	const matches = useQuery({
+		queryKey: ["lead-candidates", workspace, email, lead.id],
+		queryFn: ({ signal }) => api.leadCandidates(workspace, lead.id, signal),
+		enabled: open,
+		refetchInterval: open ? 30000 : false,
+	});
+	return (
+		<div>
+			<button
+				type="button"
+				aria-expanded={open}
+				aria-label={`Review duplicates for ${lead.name}`}
+				onClick={() => setOpen(!open)}
+			>
+				Review duplicates
+			</button>
+			{open && (
+				<div>
+					{matches.isPending && <p role="status">Checking for matches…</p>}
+					{matches.isError && (
+						<p role="alert">
+							{matches.error instanceof ApiError
+								? matches.error.message
+								: "Could not check for matches."}
+						</p>
+					)}
+					{matches.isSuccess &&
+						(matches.data.length ? (
+							<ul aria-label="Possible matches">
+								{matches.data.map((match) => (
+									<li key={match.id}>
+										<strong>{match.name}</strong>
+										{match.company && ` · ${match.company}`} ·{" "}
+										{matchReasons[match.reason]}
+									</li>
+								))}
+							</ul>
+						) : (
+							<p>No visible matches found.</p>
+						))}
+				</div>
+			)}
+		</div>
+	);
+}
+
 export function Leads({
 	workspace,
 	session,
@@ -98,7 +162,12 @@ export function Leads({
 			setSaved(true);
 			setShowForm(false);
 			setHistory([]);
-			await queryClient.invalidateQueries({ queryKey: scope });
+			await Promise.all([
+				queryClient.invalidateQueries({ queryKey: scope }),
+				queryClient.invalidateQueries({
+					queryKey: ["lead-candidates", workspace.id, session.email],
+				}),
+			]);
 		},
 	});
 	const error = save.error;
@@ -225,6 +294,11 @@ export function Leads({
 										<p className="lead-duplicate">Possible duplicate</p>
 									)}
 								</div>
+								<DuplicateReview
+									workspace={workspace.id}
+									email={session.email}
+									lead={lead}
+								/>
 								<details>
 									<summary>Source details</summary>
 									<p>{lead.provenance}</p>

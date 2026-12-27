@@ -1,5 +1,6 @@
 package ai.athenz.crm.leads;
 
+import ai.athenz.crm.leads.LeadService.DuplicateCandidate;
 import ai.athenz.crm.leads.LeadService.LeadCreated;
 import ai.athenz.crm.leads.LeadService.LeadView;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
@@ -35,6 +36,11 @@ class LeadController {
     @GetMapping("/workspaces/{id}/leads/{lead}")
     LeadView getLead(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID lead) {
         return service.detail(Principal.from(user),id,lead);
+    }
+
+    @GetMapping("/workspaces/{id}/leads/{lead}/candidates")
+    List<DuplicateCandidate> leadCandidates(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID lead) {
+        return service.candidates(Principal.from(user),id,lead);
     }
 
     record LeadError(String code, String message, UUID request_id, String field) {}

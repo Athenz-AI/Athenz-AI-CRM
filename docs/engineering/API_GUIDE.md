@@ -23,3 +23,7 @@ Name, source, capture channel, source details and permission basis are required.
 Workspace owners and admins can see all workspace leads. Sales managers and reps can create and see their assigned leads. Team and shared record grants will extend visibility once their models exist. Delivery and read-only/finance roles have no lead intake permissions. An unknown or revoked workspace membership returns 404, while a current membership with an ineligible role returns 403.
 
 The duplicate indicator is true when another visible lead matches the normalized email, phone, company domain or company name. These are review signals, including when businesses share contact details. No automatic merge or deletion occurs. Field validation errors use INVALID_LEAD with field, safe message and request ID. See the versioned OpenAPI definition for exact fields and choices.
+
+### Candidate review
+
+GET /v1/workspaces/{id}/leads/{lead}/candidates returns at most 10 visible candidates and one reason per candidate. Exact normalized email, phone, domain and company matches take priority. Similar company suggestions use one insertion, deletion, substitution or adjacent transposition. The query checks up to 50 recent visible company names that share the first three normalized characters and are at least six characters long. A candidate is a review signal and carries no verification status. The list badge continues to indicate exact matches. The review control can also find similar names when the badge is absent. Cross-workspace and inaccessible source leads return 404.
