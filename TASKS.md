@@ -62,6 +62,7 @@ See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failur
 |---|---|---|---|---|---|
 |UI-R01|Lead layout|M1-001 through M1-003 UI|Responsive lead cards, full-width duplicate review, shared button/status/value styles|Lint, unit tests, build, browser geometry/focus checks at six requested widths, before/after screenshots|VERIFIED (frontend slice); full browser suite blocked by local workspace API failures. See [UI report](docs/audits/UI-LEAD-LAYOUT-REMEDIATION.md).|
 |UI-R02|Implemented screens|UI-R01|Shrinkable sign-in/form/team layout tracks and shared modal/form/row child sizing|Lint, unit tests, production build and targeted six-width browser check|VERIFIED (targeted checks); workspace/team browser flows remain unverified because the full suite is blocked by local workspace API failures.|
+|UI-R03|Lead identity/merge review|UI-R01|Two-line identities, truncated email, concise survivor action, copyable short IDs and labeled confirmation cards|Long-value browser test at six widths; copy, cancellation, confirmation, lint, unit tests and production build|VERIFIED (targeted checks); full browser suite remains pending on workspace API failures.|
 
 ## M2
 

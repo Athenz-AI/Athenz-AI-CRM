@@ -46,3 +46,7 @@ Frontend lint, 20 unit tests and production build passed. The new browser layout
 ## Cross-screen consistency checkpoint
 
 The follow-up is limited to shared frontend sizing: sign-in and form grids now use shrinkable tracks, team rows use a shrinkable content column, and shared modal/form/row content may shrink inside its parent. After these changes, lint, 20 frontend unit tests, production build and the targeted six-width browser check passed. The full browser suite remains pending; workspace API failures still block its two existing workspace journeys. See the follow-up audit in the UI remediation report. No backend/security work or M1-004 work was started.
+
+## Lead identity refinement checkpoint
+
+Lead cards now clamp long names to two lines, clamp company names to two lines, and ellipsize long email values while keeping full text available. Candidate actions display `Keep this lead` with a descriptive accessible name. Displayed UUIDs are shortened and can be copied in full. Merge confirmation now separates complete keep/archive identity details into labeled cards. The long-value browser test passed at all six widths, including clipboard, cancel-without-merge and successful-confirm flows. Frontend lint, unit tests and build passed. The full browser regression remains pending on existing workspace API failures; no push was made and M1-004 was not started.

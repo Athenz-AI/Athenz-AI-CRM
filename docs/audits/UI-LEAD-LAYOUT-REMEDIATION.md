@@ -40,3 +40,14 @@ M1 remains in progress. M1-004 has not started. Re-run the workspace browser jou
 The follow-up audit covered the implemented sign-in, workspace, team and lead screens. Shared form columns now also use shrinkable tracks, entry layout columns cannot force min-content overflow, compact team rows retain a shrinkable content track, and shared form/modal/row children can shrink within their parent. Existing typography, spacing and Athenz colors remain in place. Lint, all 20 frontend unit tests, production build and the targeted six-width Playwright check passed again after these shared changes.
 
 Unresolved: the existing full browser regression still cannot clear its workspace API journeys in this local environment, so workspace/team modal flows and the full browser regression remain unverified in this follow-up. No backend, database, identity or permission code was changed.
+
+## Lead identity and merge review refinement
+
+- Lead names are clamped to two lines, company names to two lines, and emails ellipsize within their card. Full values remain in the DOM and are exposed with title text.
+- Duplicate rows show the concise `Keep this lead` label with an accessible name containing the candidate name.
+- Candidate IDs display a short prefix/suffix. `Copy ID` copies the complete UUID and announces success. The confirmation cards provide the same full-ID copy action for both records.
+- Replaced the merge fieldset with a blue-tinted confirmation panel. Separate `Record to keep` and `Record to archive` cards show full available identity details; the archive card also shows email, phone and domain.
+- Targeted long-value Playwright journey passed at all six viewport sizes. It verified actual mobile email overflow/ellipsis, two-line clamp styles, shortened/copyable IDs, accessible action name, complete identity details, cancellation leaving the source active, and successful confirmation archiving the source.
+- `npm run lint`, 20 frontend unit tests and `npm run build` passed. The full browser regression remains pending on the previously documented workspace API failures.
+
+No merge request, authorization rule, endpoint, schema or authentication behavior changed.

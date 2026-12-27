@@ -80,6 +80,91 @@ function StatusBadge({
 	);
 }
 
+function CopyLeadId({ id }: { id: string }) {
+	const [copied, setCopied] = useState(false);
+	return (
+		<span className="copy-id-wrap">
+			<code className="short-id" title={id}>
+				{id.slice(0, 8)}…{id.slice(-4)}
+			</code>
+			<button
+				type="button"
+				className="copy-id"
+				aria-label={`Copy full ID ${id}`}
+				title={`Copy full ID ${id}`}
+				onClick={async () => {
+					try {
+						await navigator.clipboard.writeText(id);
+						setCopied(true);
+					} catch {
+						setCopied(false);
+					}
+				}}
+			>
+				Copy ID
+			</button>
+			{copied && <span role="status">Copied</span>}
+		</span>
+	);
+}
+
+function MergeRecord({
+	label,
+	record,
+}: {
+	label: string;
+	record: {
+		id: string;
+		name: string;
+		company?: string;
+		email?: string;
+		phone?: string;
+		domain?: string;
+	};
+}) {
+	return (
+		<section className="merge-record" aria-label={label}>
+			<h4>{label}</h4>
+			<dl>
+				<div>
+					<dt>Name</dt>
+					<dd>{record.name}</dd>
+				</div>
+				{record.company && (
+					<div>
+						<dt>Company</dt>
+						<dd>{record.company}</dd>
+					</div>
+				)}
+				{record.email && (
+					<div>
+						<dt>Email</dt>
+						<dd>{record.email}</dd>
+					</div>
+				)}
+				{record.phone && (
+					<div>
+						<dt>Phone</dt>
+						<dd>{record.phone}</dd>
+					</div>
+				)}
+				{record.domain && (
+					<div>
+						<dt>Domain</dt>
+						<dd>{record.domain}</dd>
+					</div>
+				)}
+				<div>
+					<dt>Record ID</dt>
+					<dd>
+						<CopyLeadId id={record.id} />
+					</dd>
+				</div>
+			</dl>
+		</section>
+	);
+}
+
 function DuplicateReview({
 	workspace,
 	session,
@@ -89,14 +174,23 @@ function DuplicateReview({
 }: {
 	workspace: string;
 	session: Session;
-	lead: { id: string; name: string };
+	lead: {
+		id: string;
+		name: string;
+		company: string;
+		email: string;
+		phone: string;
+		domain: string;
+	};
 	canMerge: boolean;
 	onMerged: () => Promise<void>;
 }) {
 	const [open, setOpen] = useState(false);
+	const mergeHeading = useId();
 	const [selection, setSelection] = useState<{
 		id: string;
 		name: string;
+		company: string;
 		key: string;
 	}>();
 	const merge = useMutation({
@@ -144,26 +238,34 @@ function DuplicateReview({
 								{matches.data.map((match) => (
 									<li key={match.id} className="duplicate-candidate">
 										<div className="candidate-summary">
-											<strong title={match.name}>{match.name}</strong>
+											<strong className="candidate-name" title={match.name}>
+												{match.name}
+											</strong>
 											{match.company && (
-												<span title={match.company}>{match.company}</span>
+												<span
+													className="candidate-company"
+													title={match.company}
+												>
+													{match.company}
+												</span>
 											)}
 											<StatusBadge tone="warning">
 												{matchReasons[match.reason]}
 											</StatusBadge>
-											<code title={match.id}>{match.id}</code>
+											<CopyLeadId id={match.id} />
 										</div>
 										{canMerge && (
 											<button
 												type="button"
 												className="candidate-action"
-												aria-label={`Keep ${match.name}`}
+												aria-label={`Keep ${match.name} as the survivor`}
 												disabled={merge.isPending}
 												onClick={() => {
 													merge.reset();
 													setSelection({
 														id: match.id,
 														name: match.name,
+														company: match.company,
 														key:
 															selection?.id === match.id
 																? selection.key
@@ -171,10 +273,7 @@ function DuplicateReview({
 													});
 												}}
 											>
-												Keep{" "}
-												<span className="button-truncate" title={match.name}>
-													{match.name}
-												</span>
+												Keep this lead
 											</button>
 										)}
 									</li>
@@ -186,29 +285,39 @@ function DuplicateReview({
 				</div>
 			)}
 			{selection && (
-				<fieldset disabled={merge.isPending}>
-					<legend>Confirm lead merge</legend>
-					<p>
-						Keep <strong>{selection.name}</strong> (<code>{selection.id}</code>
-						). Move <strong>{lead.name}</strong> (<code>{lead.id}</code>) out of
-						the active list and retain its history.
-					</p>
-					<button
-						type="button"
-						className="primary"
-						onClick={() => merge.mutate(selection)}
-					>
-						Confirm merge
-					</button>
-					<button
-						type="button"
-						onClick={() => {
-							setSelection(undefined);
-							merge.reset();
-						}}
-					>
-						Cancel merge
-					</button>
+				<section className="merge-confirmation" aria-labelledby={mergeHeading}>
+					<h3 id={mergeHeading}>Confirm lead merge</h3>
+					<div className="merge-records">
+						<MergeRecord
+							label="Record to keep"
+							record={{
+								id: selection.id,
+								name: selection.name,
+								company: selection.company,
+							}}
+						/>
+						<MergeRecord label="Record to archive" record={lead} />
+					</div>
+					<div className="merge-actions">
+						<button
+							type="button"
+							className="primary"
+							disabled={merge.isPending}
+							onClick={() => merge.mutate(selection)}
+						>
+							Confirm merge
+						</button>
+						<button
+							type="button"
+							disabled={merge.isPending}
+							onClick={() => {
+								setSelection(undefined);
+								merge.reset();
+							}}
+						>
+							Cancel merge
+						</button>
+					</div>
 					{merge.error && (
 						<p role="alert">
 							{merge.error instanceof ApiError
@@ -216,7 +325,7 @@ function DuplicateReview({
 								: "Could not merge the leads. Try again."}
 						</p>
 					)}
-				</fieldset>
+				</section>
 			)}
 		</div>
 	);
@@ -372,18 +481,27 @@ export function Leads({
 						{rows.data.map((lead) => (
 							<li key={lead.id} className="lead-card">
 								<div className="lead-identity">
-									<strong title={lead.name}>{lead.name}</strong>
-									{lead.company && <p title={lead.company}>{lead.company}</p>}
+									<strong className="lead-name" title={lead.name}>
+										{lead.name}
+									</strong>
+									{lead.company && (
+										<p className="lead-company" title={lead.company}>
+											{lead.company}
+										</p>
+									)}
 								</div>
 								<div className="lead-contact">
 									<p className="lead-contact-values">
-										{[lead.email, lead.phone, lead.domain]
-											.filter(Boolean)
-											.map((value) => (
-												<span key={value} title={value}>
-													{value}
-												</span>
-											))}
+										{lead.email && (
+											<span className="lead-email" title={lead.email}>
+												{lead.email}
+											</span>
+										)}
+										{[lead.phone, lead.domain].filter(Boolean).map((value) => (
+											<span key={value} title={value}>
+												{value}
+											</span>
+										))}
 									</p>
 									<p>
 										{sources[lead.source]} · {channels[lead.channel]}
