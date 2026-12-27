@@ -34,3 +34,9 @@ These full-page images use the same synthetic layout test. The before set was ca
 |390|[before](ui-screenshots/lead-layout/lead-layout-before-390.png)|[after](ui-screenshots/lead-layout/lead-layout-after-390.png)|
 
 M1 remains in progress. M1-004 has not started. Re-run the workspace browser journeys after restoring a healthy disposable workspace API environment; do not mark the full frontend regression green until then.
+
+## Follow-up consistency audit
+
+The follow-up audit covered the implemented sign-in, workspace, team and lead screens. Shared form columns now also use shrinkable tracks, entry layout columns cannot force min-content overflow, compact team rows retain a shrinkable content track, and shared form/modal/row children can shrink within their parent. Existing typography, spacing and Athenz colors remain in place. Lint, all 20 frontend unit tests, production build and the targeted six-width Playwright check passed again after these shared changes.
+
+Unresolved: the existing full browser regression still cannot clear its workspace API journeys in this local environment, so workspace/team modal flows and the full browser regression remain unverified in this follow-up. No backend, database, identity or permission code was changed.

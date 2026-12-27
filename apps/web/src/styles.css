@@ -130,7 +130,7 @@ button {
 }
 .entry {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	min-height: 100dvh;
 	background: white;
 	max-width: none;
@@ -297,9 +297,15 @@ dialog {
 }
 .fields {
 	display: grid;
-	grid-template-columns: 1.6fr 1fr max-content;
+	grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) max-content;
 	gap: 16px;
 	align-items: end;
+}
+.fields > *,
+.row > *,
+dialog,
+.panel {
+	min-width: 0;
 }
 label {
 	display: grid;
@@ -409,7 +415,7 @@ dialog .primary {
 	}
 	.fields,
 	.shell ul[aria-label="Team members"] > li {
-		grid-template-columns: 1fr max-content;
+		grid-template-columns: minmax(0, 1fr) max-content;
 	}
 	.fields label:first-child,
 	.shell ul[aria-label="Team members"] b {
@@ -466,9 +472,6 @@ dialog .primary {
 		align-items: center;
 		justify-content: space-between;
 		flex-wrap: wrap;
-	}
-	.shell {
-		grid-template-columns: minmax(0, 1fr);
 	}
 	main,
 	.banner,
