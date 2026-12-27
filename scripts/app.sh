@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/local-env.sh
+mkdir -p .local
+if curl -s --max-time 2 http://127.0.0.1:8080 -o /dev/null; then
+  echo "Port 8080 already in use. Stop the development API before verification." >&2
+  exit 1
+fi
+java -jar apps/api/target/crm-*.jar >.local/server.log 2>&1 &
+api=$!
+trap 'kill "$api" 2>/dev/null || true; wait "$api" || true' EXIT
+for attempt in {1..90}; do
+  kill -0 "$api" || { echo 'API exited, inspect .local/server.log' >&2; exit 1; }
+  if curl -fs --max-time 2 http://127.0.0.1:8080/actuator/health/readiness | grep -q '"UP"'; then
+    cd apps/web
+    unset DB_PASSWORD OIDC_SECRET MIGRATION_PASSWORD
+    case "$1" in
+      dev) unset DEMO_PASSWORD; npm run dev ;;
+      test-e2e) npm run test:e2e ;;
+      *) exit 2 ;;
+    esac
+    exit 0
+  fi
+  sleep 1
+done
+echo "Readiness timed out. Inspect .local/server.log" >&2
+exit 1

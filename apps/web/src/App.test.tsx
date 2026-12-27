@@ -1,0 +1,141 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { App, allowed } from "./App";
+
+const workspaces = [
+	{ id: crypto.randomUUID(), name: "North", role: "OWNER" },
+	{ id: crypto.randomUUID(), name: "West", role: "REP" },
+];
+const session = { email: "owner@example.test", csrf: "synthetic", workspaces };
+const base = () => Promise.resolve(Response.json(session));
+function mount() {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<App />
+		</QueryClientProvider>,
+	);
+}
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
+
+it("renders a sign-in link on 401", async () => {
+	vi.stubGlobal("fetch", async () => new Response(null, { status: 401 }));
+	mount();
+	expect(screen.getByText(/Loading/)).toBeTruthy();
+	expect((await screen.findByRole("link")).getAttribute("href")).toBe(
+		"/oauth2/authorization/keycloak",
+	);
+});
+it("rejects invalid roles without exposing malformed data", async () => {
+	vi.stubGlobal("fetch", async () =>
+		Response.json({
+			...session,
+			workspaces: [{ ...workspaces[0], role: "OPERATOR" }],
+		}),
+	);
+	mount();
+	expect(await screen.findByRole("alert")).toBeTruthy();
+	expect(screen.queryByText("North")).toBeNull();
+});
+it("offers a workspace action for a new account", async () => {
+	vi.stubGlobal("fetch", async () =>
+		Response.json({ ...session, workspaces: [] }),
+	);
+	mount();
+	expect(
+		await screen.findByRole("button", { name: "Create workspace" }),
+	).toBeTruthy();
+});
+it("does not display previous tenant members after switching by keyboard", async () => {
+	const fetch = vi
+		.fn()
+		.mockImplementationOnce(base)
+		.mockResolvedValueOnce(
+			Response.json([
+				{
+					id: crypto.randomUUID(),
+					role: "ADMIN",
+					email: "admin@example.test",
+					status: "ACTIVE",
+				},
+			]),
+		);
+	vi.stubGlobal("fetch", fetch);
+	const user = userEvent.setup();
+	mount();
+	await screen.findByText("admin@example.test");
+	screen.getByRole("button", { name: "West" }).focus();
+	await user.keyboard("{Enter}");
+	expect(screen.queryByText("admin@example.test")).toBeNull();
+	expect(screen.queryByRole("button", { name: "Invite member" })).toBeNull();
+	expect(fetch).toHaveBeenCalledTimes(2);
+});
+it("limits admin grants, never invites owners and hides management for other roles", () => {
+	expect(allowed("OWNER")).toEqual([
+		"REP",
+		"MANAGER",
+		"DELIVERY",
+		"READ_ONLY",
+		"ADMIN",
+	]);
+	expect(allowed("ADMIN")).toEqual(["REP", "MANAGER", "DELIVERY", "READ_ONLY"]);
+	for (const role of ["READ_ONLY", "REP", "DELIVERY", "MANAGER"] as const)
+		expect(allowed(role)).toEqual([]);
+});
+it("validates email and submits an authenticated invitation for the selected tenant", async () => {
+	const fetch = vi
+		.fn()
+		.mockImplementationOnce(base)
+		.mockResolvedValueOnce(Response.json([]))
+		.mockResolvedValueOnce(Response.json({ id: crypto.randomUUID() }))
+		.mockResolvedValueOnce(Response.json([]));
+	vi.stubGlobal("fetch", fetch);
+	const user = userEvent.setup();
+	mount();
+	const submit = await screen.findByRole("button", { name: "Invite member" });
+	await user.click(submit);
+	expect(fetch).toHaveBeenCalledTimes(2);
+	await user.type(screen.getByLabelText("Email address"), "rep@example.test");
+	await user.click(submit);
+	expect(await screen.findByText(/Invitation created/)).toBeTruthy();
+	expect(fetch).toHaveBeenNthCalledWith(
+		3,
+		`/v1/workspaces/${workspaces[0]?.id}/members`,
+		expect.objectContaining({
+			method: "POST",
+			headers: expect.objectContaining({
+				"X-CSRF-TOKEN": "synthetic",
+				"Idempotency-Key": expect.stringMatching(/^[\da-f-]{36}$/),
+			}),
+			body: JSON.stringify({ email: "rep@example.test", role: "REP" }),
+		}),
+	);
+});
+it("retries an uncertain invitation with the original idempotency key", async () => {
+	const fetch = vi
+		.fn()
+		.mockImplementationOnce(base)
+		.mockResolvedValueOnce(Response.json([]))
+		.mockRejectedValueOnce(new TypeError("Network failure"))
+		.mockResolvedValueOnce(Response.json({ id: crypto.randomUUID() }))
+		.mockResolvedValueOnce(Response.json([]));
+	vi.stubGlobal("fetch", fetch);
+	const user = userEvent.setup();
+	mount();
+	const submit = await screen.findByRole("button", { name: "Invite member" });
+	await user.type(screen.getByLabelText("Email address"), "rep@example.test");
+	await user.click(submit);
+	await screen.findByRole("alert");
+	await user.click(submit);
+	await screen.findByText(/Invitation created/);
+	expect(fetch.mock.calls[2]?.[1].headers["Idempotency-Key"]).toBe(
+		fetch.mock.calls[3]?.[1].headers["Idempotency-Key"],
+	);
+});

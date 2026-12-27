@@ -1,0 +1,58 @@
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+.NOTPARALLEL:
+.PHONY: bootstrap dev lint typecheck test test-integration test-e2e test-security test-ai-eval test-load build seed-demo migrate backup restore-test verify-milestone contract
+
+bootstrap:
+	scripts/local-init.sh
+	docker compose up -d --wait --wait-timeout 240
+	scripts/local-check.sh
+	cd apps/web && npm ci && npx --no-install playwright install chromium
+	$(MAKE) migrate seed-demo
+
+migrate:
+	source scripts/local-env.sh && cd apps/api && ./mvnw -B -ntp test '-Dtest=LocalData#migrated'
+
+seed-demo:
+	source scripts/local-env.sh && cd apps/api && ./mvnw -B -ntp test '-Dtest=LocalData#seed'
+
+build:
+	cd apps/api && ./mvnw -B -ntp package
+	cd apps/web && npm run build
+
+dev: build
+	scripts/app.sh dev
+
+lint:
+	cd apps/api && ./mvnw -B -ntp clean test-compile
+	cd apps/web && npm run lint
+	for f in scripts/*.sh; do bash -n "$$f"; done
+
+typecheck:
+	cd apps/web && npm run typecheck
+	cd apps/api && ./mvnw -B -ntp test-compile
+
+test:
+	cd apps/api && ./mvnw -B -ntp test
+	cd apps/web && npm test
+
+test-integration:
+	scripts/integration.sh
+
+test-e2e: build
+	scripts/app.sh test-e2e
+
+test-security: test-integration
+	scripts/local-check.sh
+	cd apps/web && npm audit --audit-level=high
+
+contract:
+	python3 scripts/contract.py --check
+
+verify-milestone: contract lint typecheck test-security
+	cd apps/web && npm test && npm run build
+	scripts/app.sh test-e2e
+
+test-ai-eval test-load backup restore-test:
+	@echo "Unavailable at M0. See ROADMAP.md for evaluation, recovery (M3) and representative capacity gates (M5)." >&2
+	@exit 2
