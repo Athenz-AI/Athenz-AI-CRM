@@ -1,0 +1,179 @@
+package ai.athenz.crm.tenancy;
+
+import ai.athenz.crm.HttpBoundary;
+import ai.athenz.crm.tenancy.WorkspaceService.Principal;
+import java.util.UUID;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.*;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+class LeadIT {
+    private static final String DRAFT = """
+        {"name":"Alex Example","company":"Example Studios","email":"Alex@Example.TEST",
+         "phone":"+1 (202) 555-0100","domain":"Example.TEST.","source":"REFERRAL","channel":"EMAIL",
+         "provenance":"Synthetic referral","permissionBasis":"DO_NOT_CONTACT"}
+        """;
+    @Autowired WebApplicationContext context;
+    @Autowired WorkspaceService workspaces;
+    @Autowired JdbcTemplate db;
+    @Autowired TransactionTemplate tx;
+    private MockMvc mvc;
+    private Principal owner;
+    private Principal other;
+    private UUID tenant;
+    private UUID outside;
+
+    @BeforeEach void setup() {
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+            .addFilters(context.getBean(HttpBoundary.class)).apply(springSecurity()).build();
+        owner = principal("owner");
+        other = principal("other");
+        tenant = workspaces.create(owner,"Lead team",UUID.randomUUID(),UUID.randomUUID());
+        outside = workspaces.create(other,"Other workspace",UUID.randomUUID(),UUID.randomUUID());
+    }
+
+    private static Principal principal(String label) {
+        return new Principal("https://issuer.example.test",UUID.randomUUID().toString(),label+"@example.test");
+    }
+
+    private MockHttpServletRequestBuilder actor(MockHttpServletRequestBuilder request,Principal principal) {
+        return request.with(oidcLogin().idToken(token -> token.issuer(principal.issuer()).subject(principal.subject())
+            .claim("email",principal.email()).claim("email_verified",true)));
+    }
+
+    private String path(UUID workspace) {
+        return "/v1/workspaces/"+workspace+"/leads";
+    }
+
+    private ResultActions submit(Principal caller,UUID workspace,UUID key,String body) throws Exception {
+        return mvc.perform(actor(post(path(workspace)),caller).with(csrf()).header("Idempotency-Key",key)
+            .contentType("application/json").content(body));
+    }
+
+    private String created(ResultActions result) throws Exception {
+        String json = result.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = com.jayway.jsonpath.JsonPath.read(json,"$.id");
+        return UUID.fromString(id).toString();
+    }
+
+    @Test void intakePreservesProvenanceAndFlagsVisibleMatches() throws Exception {
+        UUID key = UUID.randomUUID();
+        String id = created(submit(owner,tenant,key,DRAFT));
+        assertThat(created(submit(owner,tenant,key,DRAFT))).isEqualTo(id);
+        submit(owner,tenant,key,DRAFT.replace("Alex Example","Different")).andExpect(status().isConflict());
+        mvc.perform(actor(get(path(tenant)+"/"+id),owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Alex Example"))
+            .andExpect(jsonPath("$.email").value("Alex@Example.TEST"))
+            .andExpect(jsonPath("$.verification").value("UNVERIFIED"))
+            .andExpect(jsonPath("$.source").value("REFERRAL"))
+            .andExpect(jsonPath("$.channel").value("EMAIL"))
+            .andExpect(jsonPath("$.permissionBasis").value("DO_NOT_CONTACT"))
+            .andExpect(jsonPath("$.provenance").value("Synthetic referral"))
+            .andExpect(jsonPath("$.possibleDuplicate").value(false));
+        var keys = tx.execute(status -> {
+            workspaces.scopeWorkspace(owner,tenant,false);
+            return db.queryForMap("select email_key,phone_key,domain_key from leads where id=?::uuid",id);
+        });
+        assertThat(keys).containsEntry("email_key","alex@example.test")
+            .containsEntry("phone_key","+12025550100").containsEntry("domain_key","example.test");
+        String second = created(submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("Alex@Example.TEST","alex@example.test")));
+        assertThat(second).isNotEqualTo(id);
+        mvc.perform(actor(get(path(tenant)),owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].possibleDuplicate").value(true))
+            .andExpect(jsonPath("$[1].possibleDuplicate").value(true));
+    }
+
+    @Test void deniesForgedWorkspaceCursorBodyAndCsrf() throws Exception {
+        String id = created(submit(other,outside,UUID.randomUUID(),DRAFT));
+        mvc.perform(actor(get(path(outside)),owner).header("X-Tenant-ID",tenant)).andExpect(status().isNotFound());
+        mvc.perform(actor(get(path(tenant)+"/"+id),owner)).andExpect(status().isNotFound());
+        mvc.perform(actor(get(path(tenant)).param("after",id),owner)).andExpect(status().isNotFound());
+        submit(owner,outside,UUID.randomUUID(),DRAFT).andExpect(status().isNotFound());
+        submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("\"name\":","\"verification\":\"VERIFIED\",\"name\":"))
+            .andExpect(status().isBadRequest());
+        submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("\"name\":","\"tenantId\":\""+outside+"\",\"name\":"))
+            .andExpect(status().isBadRequest());
+        submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("Alex@Example.TEST","invalid-email"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("email"))
+            .andExpect(jsonPath("$.code").value("INVALID_LEAD"));
+        mvc.perform(actor(post(path(tenant)),owner).header("Idempotency-Key",UUID.randomUUID())
+            .contentType("application/json").content(DRAFT)).andExpect(status().isForbidden());
+        mvc.perform(get(path(tenant))).andExpect(status().isUnauthorized());
+        mvc.perform(actor(get(path(tenant)),owner)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @ParameterizedTest @EnumSource(value=Role.class,names="OWNER",mode=EnumSource.Mode.EXCLUDE)
+    void appliesRoleAndRecordScope(Role role) throws Exception {
+        String id = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        UUID invitation = workspaces.invite(owner,tenant,other.email(),role,UUID.randomUUID(),UUID.randomUUID());
+        workspaces.accept(other,tenant,UUID.randomUUID(),UUID.randomUUID());
+        if (role.canAccessLeads()) {
+            String own = created(submit(other,tenant,UUID.randomUUID(),DRAFT));
+            mvc.perform(actor(get(path(tenant)),other)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(role==Role.ADMIN ? 2 : 1));
+            mvc.perform(actor(get(path(tenant)+"/"+own),other))
+                .andExpect(jsonPath("$.possibleDuplicate").value(role==Role.ADMIN));
+            mvc.perform(actor(get(path(tenant)+"/"+id),other))
+                .andExpect(status().is(role==Role.ADMIN ? 200 : 404));
+        } else {
+            submit(other,tenant,UUID.randomUUID(),DRAFT).andExpect(status().isForbidden());
+            mvc.perform(actor(get(path(tenant)),other)).andExpect(status().isForbidden());
+        }
+        workspaces.revoke(owner,tenant,invitation,UUID.randomUUID());
+        mvc.perform(actor(get(path(tenant)),other)).andExpect(status().isNotFound());
+    }
+
+    @Test void pagingAndConcurrentIdempotency() throws Exception {
+        UUID key = UUID.randomUUID();
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> created(submit(owner,tenant,key,DRAFT)));
+            var second = workers.submit(() -> created(submit(owner,tenant,key,DRAFT)));
+            assertThat(first.get(30,TimeUnit.SECONDS)).isEqualTo(second.get(30,TimeUnit.SECONDS));
+        }
+        String cursor = created(submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("Alex Example","Page boundary")));
+        for (int i=0; i<24; i++) {
+            created(submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("Alex Example","Page "+i)));
+        }
+        mvc.perform(actor(get(path(tenant)),owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(25)).andExpect(jsonPath("$[24].id").value(cursor));
+        mvc.perform(actor(get(path(tenant)).param("after",cursor),owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("Alex Example"));
+    }
+
+    @Test void runtimeRoleCannotReadUnscopedOrBypassAudit() throws Exception {
+        created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        assertThat(db.queryForObject("select count(*) from leads",Integer.class)).isZero();
+        tx.executeWithoutResult(status -> {
+            workspaces.scopeWorkspace(other,outside,false);
+            db.queryForObject("select set_config('crm.tenant',?,true)",String.class,tenant.toString());
+            assertThat(db.queryForObject("select count(*) from leads",Integer.class)).isZero();
+        });
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            workspaces.scopeWorkspace(owner,tenant,true);
+            db.update("""
+                insert into leads(tenant_id,owner_id,created_by,request_key,fingerprint,name,source,channel,provenance,permission_basis)
+                select tenant_id,owner_id,created_by,gen_random_uuid(),fingerprint,'Forged','OTHER','OTHER','test','UNKNOWN'
+                from leads
+                """);
+        })).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        mvc.perform(actor(get(path(tenant)),owner)).andExpect(jsonPath("$.length()").value(1));
+        assertThatThrownBy(() -> db.update("delete from lead_audit")).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+}

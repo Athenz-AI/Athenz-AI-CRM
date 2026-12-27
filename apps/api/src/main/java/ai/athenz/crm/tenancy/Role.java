@@ -1,7 +1,14 @@
 package ai.athenz.crm.tenancy;
 
-enum Role {
+public enum Role {
     OWNER, ADMIN, MANAGER, REP, DELIVERY, READ_ONLY;
+
+    public boolean canAccessLeads() {
+        return switch (this) {
+            case OWNER, ADMIN, MANAGER, REP -> true;
+            case DELIVERY, READ_ONLY -> false;
+        };
+    }
 
     boolean managesTeam() {
         return this == OWNER || this == ADMIN;

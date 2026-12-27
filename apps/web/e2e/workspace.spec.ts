@@ -96,3 +96,61 @@ test("separate OIDC sessions create, invite, join and revoke", async ({
 		await context.close();
 	}
 });
+
+test("manual lead intake keeps provenance and flags duplicates without merging", async ({
+	page,
+	browser,
+	baseURL,
+}) => {
+	await login(page, "alice@example.test");
+	await page.getByRole("button", { name: "New workspace" }).click();
+	const workspace = `Lead studio ${crypto.randomUUID().slice(0, 8)}`;
+	await page.getByLabel("Workspace name").fill(workspace);
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "Create workspace" })
+		.click();
+	await expect(page.getByRole("heading", { name: workspace })).toBeVisible();
+	const tenant = await page.locator("code").innerText();
+	await page.getByRole("button", { name: "Leads", exact: true }).click();
+	await expect(page.getByText("No leads on this page.")).toBeVisible();
+	const email = "Lead@Example.TEST";
+	for (const name of ["Jamie Example", "Jamie Duplicate"]) {
+		await page.getByRole("button", { name: "New lead" }).click();
+		await page.getByLabel("Lead name").fill(name);
+		await page.getByLabel("Lead email").fill(email);
+		await page.getByLabel("Source", { exact: true }).selectOption("REFERRAL");
+		await page.getByLabel("Channel", { exact: true }).selectOption("EMAIL");
+		await page.getByLabel("Permission basis").selectOption("DO_NOT_CONTACT");
+		await page
+			.getByLabel("Source details")
+			.fill("Introduced at a synthetic event");
+		await page.getByRole("button", { name: "Save lead" }).click();
+		await expect(
+			page.getByRole("list", { name: "Lead records" }).getByText(name),
+		).toBeVisible();
+	}
+	await expect(
+		page.getByText("Possible duplicate", { exact: true }),
+	).toHaveCount(2);
+	await expect(page.getByText("Unverified", { exact: true })).toHaveCount(2);
+	await expect(page.getByText("Do not contact", { exact: true })).toHaveCount(
+		2,
+	);
+	await page.getByText("Source details", { exact: true }).first().click();
+	await expect(
+		page.getByText("Introduced at a synthetic event").first(),
+	).toBeVisible();
+	const violations = (await new AxeBuilder({ page }).analyze()).violations;
+	expect(violations).toEqual([]);
+	const otherContext = await browser.newContext({ baseURL });
+	try {
+		const other = await otherContext.newPage();
+		await login(other, "bob@example.test");
+		expect(
+			(await other.request.get(`/v1/workspaces/${tenant}/leads`)).status(),
+		).toBe(404);
+	} finally {
+		await otherContext.close();
+	}
+});

@@ -1,4 +1,4 @@
-"""Emit the reviewed M0 wire contract and compare paths/records to Spring sources."""
+"""Emit the reviewed CRM wire contract and compare paths/records to Spring sources."""
 import json
 import re
 import sys
@@ -7,7 +7,10 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 java = root / 'apps/api/src/main/java/ai/athenz/crm/tenancy'
 controller = (java / 'WorkspaceController.java').read_text()
+lead = java.parent / 'leads'
+controller += (lead / 'LeadController.java').read_text()
 service = (java / 'WorkspaceService.java').read_text()
+service += (lead / 'LeadService.java').read_text() + (lead / 'LeadDraft.java').read_text()
 output = root / 'packages/api-contract/openapi.json'
 text = {'type': 'string'}
 uuid = dict(text, format='uuid')
@@ -40,14 +43,34 @@ schemas = {
     'Created': record(id=uuid),
     'Invite': record(email=email, role=dict(text, enum=roles[1:])),
     'Accept': record(),
-    'Error': record(code=text, message=text, request_id=uuid)
+    'Error': record(code=text, message=text, request_id=uuid),
+    'LeadError': record(code=text, message=text, request_id=uuid, field=text),
+    'LeadCreated': record(id=uuid)
 }
+lead_fields = {
+    'name': dict(text, minLength=1, maxLength=120),
+    'company': dict(text, maxLength=160),
+    'email': dict(text, maxLength=254),
+    'phone': dict(text, maxLength=40),
+    'domain': dict(text, maxLength=254),
+    'source': dict(text, enum=['REFERRAL','WEBSITE','EVENT','OUTBOUND','OTHER']),
+    'channel': dict(text, enum=['EMAIL','PHONE','WEB','IN_PERSON','OTHER']),
+    'provenance': dict(text, minLength=1, maxLength=500),
+    'permissionBasis': dict(text, enum=['UNKNOWN','CONSENT_RECORDED','OTHER_BASIS_RECORDED','DO_NOT_CONTACT']),
+}
+schemas['LeadDraft'] = record(**lead_fields)
+schemas['LeadDraft']['required'] = ['name','source','channel','provenance','permissionBasis']
+schemas['LeadView'] = record(id=uuid, **lead_fields, verification=dict(text, enum=['UNVERIFIED']),
+                             createdAt=dict(text, format='date-time'), possibleDuplicate={'type':'boolean'})
 routes = [
     ('GET', '/session', 'session', None, ref('Session')),
     ('POST', '/workspaces', 'create', 'Create', ref('Created')),
     ('GET', '/workspaces/{id}/members', 'members', None, collection('Member')),
     ('POST', '/workspaces/{id}/members', 'invite', 'Invite', ref('Created')),
     ('POST', '/workspaces/{id}/accept', 'accept', 'Accept', ref('Created')),
+    ('POST', '/workspaces/{id}/leads', 'createLead', 'LeadDraft', ref('LeadCreated')),
+    ('GET', '/workspaces/{id}/leads', 'listLeads', None, dict(collection('LeadView'), maxItems=25)),
+    ('GET', '/workspaces/{id}/leads/{lead}', 'getLead', None, ref('LeadView')),
     ('DELETE', '/workspaces/{id}/members/{member}', 'revoke', None, None)
 ]
 paths = {}
@@ -63,7 +86,7 @@ def parameter(field, location, schema):
 
 for verb, path, action, body, response in routes:
     args = [parameter(p, 'path', uuid) for p in re.findall(r'{(\w+)}', path)]
-    if action in {'members', 'session'}:
+    if action in {'members', 'session', 'listLeads'}:
         args.append(parameter('after', 'query', uuid))
     if action == 'session':
         args.append(parameter('focus', 'query', uuid))
@@ -77,6 +100,10 @@ for verb, path, action, body, response in routes:
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
     op['responses'] = dict(success, default=dict(json_body(ref('Error')), description='Request denied or failed'))
+    if action == 'createLead':
+        op['responses']['201'] = op['responses'].pop('200')
+        op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
+                                     description='Invalid input')
     paths.setdefault('/v1'+path, {})[verb.lower()] = op
 
 spec = {'openapi': '3.1.0', 'info': {'title': 'Athenz workspace API', 'version': '1.0.0'},
@@ -89,7 +116,7 @@ if actual != {(v, p) for v, p, *_ in routes} or '@RequestMapping("/v1")' not in 
 for model, schema in schemas.items():
     if model == 'Error':
         continue
-    signature = re.search(r'record '+model+r'\((.*?)\) \{', controller+service).group(1)
+    signature = re.search(r'record '+model+r'\((.*?)\) \{', controller+service, re.S).group(1)
     fields = [part.split()[-1] for part in signature.split(',')] if signature else []
     if fields != list(schema['properties']):
         sys.exit('Wire record drift: '+model)

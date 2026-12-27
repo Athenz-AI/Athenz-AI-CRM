@@ -9,3 +9,17 @@ Read the [OpenAPI contract](../../packages/api-contract/openapi.json) and [valid
 5. Treat 401 as a sign-in requirement, 403 as denied privilege or CSRF failure and 404 as unavailable or invisible. Invalid input returns 400, idempotency or uniqueness conflicts 409, oversized requests 413 and session rate limits 429. Use the generated X-Request-ID for triage. The API envelope contains code, message and request_id. Never log bodies, cookies or authorization headers. The session limit is 120 API calls per minute. Send bounded JSON with Content-Length up to 16 KiB.
 
 These are browser endpoints. Machine credentials, public API integrations, multi-node rate limits, sales records and outbound operations are deferred per the tracker.
+
+## Manual lead intake
+
+|Method and route|Behavior|
+|---|---|
+|POST /v1/workspaces/{id}/leads|Creates a lead assigned to the caller. Requires CSRF and a UUID Idempotency-Key. Returns 201 with the lead ID. Retry with the same accepted payload and key returns the same ID. Key reuse with different values returns 409.|
+|GET /v1/workspaces/{id}/leads|Lists up to 25 visible leads, newest first. Use the last ID as the exclusive after cursor. An unknown or inaccessible cursor returns 404.|
+|GET /v1/workspaces/{id}/leads/{lead}|Returns the visible lead and its duplicate indicator. An inaccessible lead returns 404.|
+
+Name, source, capture channel, source details and permission basis are required. Company, email, phone and domain are optional. If supplied, phone must include a country code and normalize to E.164 syntax. The API preserves submitted display values after trimming outer whitespace and stores separate matching keys. Every lead starts UNVERIFIED. The permission basis describes the operator's recorded information and does not authorize messaging. The server accepts neither a tenant override nor an actor or verification status from the body.
+
+Workspace owners and admins can see all workspace leads. Sales managers and reps can create and see their assigned leads. Team and shared record grants will extend visibility once their models exist. Delivery and read-only/finance roles have no lead intake permissions. An unknown or revoked workspace membership returns 404, while a current membership with an ineligible role returns 403.
+
+The duplicate indicator is true when another visible lead matches the normalized email, phone, company domain or company name. These are review signals, including when businesses share contact details. No automatic merge or deletion occurs. Field validation errors use INVALID_LEAD with field, safe message and request ID. See the versioned OpenAPI definition for exact fields and choices.

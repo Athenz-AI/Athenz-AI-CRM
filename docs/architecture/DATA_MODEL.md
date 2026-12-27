@@ -34,3 +34,11 @@ stateDiagram-v2
 Expiry blocks acceptance after 48 hours. The row remains invited in storage and the API reports EXPIRED until withdrawal. Revoke before re-inviting an expired address. Re-invitations get distinct IDs. Audit records and stale references never transfer to a new invite. All time columns are timestamptz instants. Runtime session timestamps must be rendered with an explicit timezone when exposed.
 
 All local examples are synthetic. No automatic purge runs. Decide retention for addresses, receipts, audit metadata and backup copies with privacy review before customer use. Sales, communication, privacy, billing and AI tables follow [blueprint §12](../product/Athenz_AI_CRM_Market_Research_and_Developer_Blueprint.md) at their own gates.
+
+## Manual lead intake
+
+Flyway V5 adds leads and a separate lead audit relation. Leads carry tenant ID, creator identity, tenant-matched owner membership, idempotency key and fingerprint, display values and normalized match keys. Source, channel, provenance, permission basis and verification are independent. The intake role can insert new leads and read scoped rows. There are no edit or delete grants in V5.
+
+The database evaluates the current active workspace role and checks ownership through the tenant-local membership. The application takes the existing workspace transaction lock for creation to serialize retries with revocation. A fixed, privileged trigger inserts a metadata-only audit event in the same transaction. The runtime cannot directly add, alter or delete audit rows. List cursors and duplicate candidates are both subject to the same lead visibility policy.
+
+Before implementing ownership transfer or archive, define how to resolve creation receipts when the original caller loses record visibility. The V5 unique constraint still prevents replay from creating a second lead. A future receipt lookup must preserve that guarantee and must not reveal details of an inaccessible lead.

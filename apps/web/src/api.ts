@@ -27,6 +27,30 @@ const problem = z.object({
 	code: z.string(),
 	message: z.string(),
 });
+const leadError = problem.extend({ field: z.string() });
+const lead = entry.extend({
+	name: z.string(),
+	company: z.string(),
+	email: z.string(),
+	phone: z.string(),
+	domain: z.string(),
+	source: z.enum(["REFERRAL", "WEBSITE", "EVENT", "OUTBOUND", "OTHER"]),
+	channel: z.enum(["EMAIL", "PHONE", "WEB", "IN_PERSON", "OTHER"]),
+	provenance: z.string(),
+	permissionBasis: z.enum([
+		"UNKNOWN",
+		"CONSENT_RECORDED",
+		"OTHER_BASIS_RECORDED",
+		"DO_NOT_CONTACT",
+	]),
+	verification: z.enum(["UNVERIFIED"]),
+	createdAt: z.iso.datetime({ offset: true }),
+	possibleDuplicate: z.boolean(),
+});
+export type LeadInput = Omit<
+	z.infer<typeof lead>,
+	"id" | "verification" | "createdAt" | "possibleDuplicate"
+>;
 export type Role = z.infer<typeof role>;
 export type Workspace = z.infer<typeof workspace>;
 export type Session = z.infer<typeof session>;
@@ -36,6 +60,7 @@ export class ApiError extends Error {
 	constructor(
 		readonly status: number,
 		request?: string,
+		readonly detail?: { field: string; message: string },
 	) {
 		const messages: Record<number, string> = {
 			400: "Check the details and try again.",
@@ -65,8 +90,14 @@ async function request<T>(
 		...init,
 	});
 	if (!response.ok) {
-		const issue = problem.safeParse(await response.json().catch(() => null));
-		throw new ApiError(response.status, issue.data?.request_id);
+		const payload: unknown = await response.json().catch(() => null);
+		const issue = problem.safeParse(payload);
+		const validation = leadError.safeParse(payload);
+		throw new ApiError(
+			response.status,
+			issue.data?.request_id,
+			validation.data?.code === "INVALID_LEAD" ? validation.data : undefined,
+		);
 	}
 	const result = schema.safeParse(
 		response.status === 204 ? undefined : await response.json(),
@@ -82,6 +113,13 @@ function query(cursor: Cursor) {
 	return cursor ? `?${new URLSearchParams(cursor)}` : "";
 }
 export const api = {
+	leads: (id: string, after: string | undefined, signal: AbortSignal) =>
+		request(
+			`/v1/workspaces/${id}/leads${query(after ? { after } : undefined)}`,
+			z.array(lead).max(25),
+			{ signal },
+		),
+
 	session: (signal: AbortSignal, cursor: Cursor) =>
 		request(`/v1/session${query(cursor)}`, session, { signal }),
 	members: (id: string, signal: AbortSignal, cursor: Cursor) =>
@@ -113,4 +151,7 @@ export const wireSchemas = {
 	Member: members.element,
 	Created: entry,
 	Error: problem,
+	LeadView: lead,
+	LeadCreated: entry,
+	LeadError: leadError,
 };

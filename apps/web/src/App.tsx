@@ -23,6 +23,8 @@ import {
 	type Workspace,
 } from "./api";
 
+import { Leads } from "./Leads";
+
 const labels: Record<Role, string> = {
 	OWNER: "Owner",
 	ADMIN: "Admin",
@@ -417,6 +419,7 @@ function Overview({
 	workspace: Workspace;
 }) {
 	const [copy, setCopy] = useState("");
+	const [showLeads, setShowLeads] = useState(false);
 	const grants = allowed(workspace.role);
 	return (
 		<>
@@ -448,7 +451,29 @@ function Overview({
 				</div>
 				<Art />
 			</section>
-			{grants.length ? (
+			{workspace.role !== "READ_ONLY" && workspace.role !== "DELIVERY" && (
+				<div className="workspace-views">
+					<button
+						type="button"
+						aria-pressed={!showLeads}
+						onClick={() => setShowLeads(false)}
+					>
+						Settings
+					</button>
+					<button
+						type="button"
+						aria-pressed={showLeads}
+						onClick={() => setShowLeads(true)}
+					>
+						Leads
+					</button>
+				</div>
+			)}
+			{showLeads &&
+			workspace.role !== "READ_ONLY" &&
+			workspace.role !== "DELIVERY" ? (
+				<Leads key={workspace.id} workspace={workspace} session={session} />
+			) : grants.length ? (
 				<Team
 					key={workspace.role}
 					workspace={workspace}

@@ -296,6 +296,184 @@
         }
       }
     },
+    "/v1/workspaces/{id}/leads": {
+      "post": {
+        "operationId": "createLead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadCreated"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LeadError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid input"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listLeads",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 25,
+                  "items": {
+                    "$ref": "#/components/schemas/LeadView"
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/leads/{lead}": {
+      "get": {
+        "operationId": "getLead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lead",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadView"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/members/{member}": {
       "delete": {
         "operationId": "revoke",
@@ -532,6 +710,205 @@
           "code",
           "message",
           "request_id"
+        ]
+      },
+      "LeadError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "field"
+        ]
+      },
+      "LeadCreated": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ]
+      },
+      "LeadDraft": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "domain": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "REFERRAL",
+              "WEBSITE",
+              "EVENT",
+              "OUTBOUND",
+              "OTHER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "PHONE",
+              "WEB",
+              "IN_PERSON",
+              "OTHER"
+            ]
+          },
+          "provenance": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "permissionBasis": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "CONSENT_RECORDED",
+              "OTHER_BASIS_RECORDED",
+              "DO_NOT_CONTACT"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "source",
+          "channel",
+          "provenance",
+          "permissionBasis"
+        ]
+      },
+      "LeadView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "domain": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "REFERRAL",
+              "WEBSITE",
+              "EVENT",
+              "OUTBOUND",
+              "OTHER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "PHONE",
+              "WEB",
+              "IN_PERSON",
+              "OTHER"
+            ]
+          },
+          "provenance": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "permissionBasis": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "CONSENT_RECORDED",
+              "OTHER_BASIS_RECORDED",
+              "DO_NOT_CONTACT"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "UNVERIFIED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "possibleDuplicate": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "company",
+          "email",
+          "phone",
+          "domain",
+          "source",
+          "channel",
+          "provenance",
+          "permissionBasis",
+          "verification",
+          "createdAt",
+          "possibleDuplicate"
         ]
       }
     }

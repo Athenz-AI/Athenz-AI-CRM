@@ -1,6 +1,6 @@
 # Engineering handoff · 27 December 2026
 
-Application revision `1077a6ea27cc9ef16d80bfbc8b406d97f4e6cead`. M0 is VERIFIED. M1 can start with CRM-003 manual lead intake and its tenant authorization tests.
+Application revision `1077a6ea27cc9ef16d80bfbc8b406d97f4e6cead`. M0 is VERIFIED. M1 is in progress on CRM-003 manual lead intake and tenant authorization tests.
 
 - Read both supplied specifications. Initialized a dedicated local Git repository separate from the unrelated parent checkout. That checkpoint preceded the GitHub setup below.
 - M0-001 through M0-012 cover CRM-001, CRM-002, CRM-018 and CRM-019 foundations. Refer to [tasks](TASKS.md), [traceability](docs/product/REQUIREMENTS.md), [architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and [M0 evidence](docs/audits/M0-ACCEPTANCE.md).
@@ -20,3 +20,11 @@ The repository has a private GitHub origin. Fetch uses the supplied HTTPS URL an
 [Hosted M0 run](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52140292065) was dispatched for `4f892a34b6ab2bbfad2606ff713c9ff8cd250a35`.
 
 The first hosted run completed bootstrap but failed at integration startup because its Compose version lacks `start --wait`. The [retest](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52140704787) at `1077a6e` passed. The downloaded reports under `.local/hosted-m0` confirm 44 passes and zero failures or skips. The revised start and health check succeeded locally.
+
+## M1 manual intake
+
+M1 starts at `ba34be3`. The full baseline suite passed 44 cases. The PostgreSQL disposable-database investigation found no catalog entry and 35 left-behind files. Active database files were untouched. Follow the [M1 acceptance record](docs/audits/M1-ACCEPTANCE.md) for the test failures and remediation.
+
+The implemented slice adds the lead form, visible-only listing and detail, tenant-scoped persistence, provenance and permission markers, normalized duplicate signals, request replay protection and append-only audit metadata. Results for the final combined M0/M1 run are recorded in the acceptance report. Manual intake covers part of CRM-003. CSV and the rest of M1 remain subject to their own gates.
+
+M1-001 passed the combined suite with 77 tests and no skips. Next in dependency order is M1-002 duplicate candidate review. The exact lead warning already respects row visibility. Add explainable fuzzy company candidates before beginning explicit merge.

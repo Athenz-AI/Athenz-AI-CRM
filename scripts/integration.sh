@@ -29,5 +29,13 @@ BEGIN
       ON a.tenant_id=m.tenant_id AND a.member_id=m.id
     GROUP BY m.tenant_id,m.id,m.version HAVING count(a.id)<>m.version
   ) THEN RAISE EXCEPTION 'Audit invariant failed'; END IF;
+  IF EXISTS (
+    SELECT FROM leads l LEFT JOIN lead_audit a
+      ON a.tenant_id=l.tenant_id AND a.lead_id=l.id AND a.actor=l.created_by
+      AND a.operation='lead.created'
+    WHERE a.lead_id IS NULL
+  ) OR NOT EXISTS (SELECT FROM lead_audit) THEN
+    RAISE EXCEPTION 'Lead creation audit invariant failed';
+  END IF;
 END $$;
 SQL

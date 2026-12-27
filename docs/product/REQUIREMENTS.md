@@ -25,8 +25,8 @@ DEFERRED means scheduled beyond the active gate. BLOCKED means evidence is outst
 
 |Requirement and module|Task|Sub-story|Implementation surface|Verification target|Evidence|State|
 |---|---|---|---|---|---|---|
-|CRM-003 lead intake|M1-001|Manual lead intake|Lead, POST /v1/leads, quick-create|Validate source, channel, permission basis and verification independently, never infer consent|M1-ACCEPTANCE.md|DEFERRED|
-|CRM-004 data quality|M1-002|Normalize and identify candidates|Lead and Contact normalized indexes, duplicate review|Preserve originals, test email, domain, E.164, shared numbers, exact and fuzzy matches|M1-ACCEPTANCE.md|DEFERRED|
+|CRM-003 lead intake|M1-001|Manual lead intake|Flyway V5, LeadService, /v1/workspaces/{id}/leads, workspace Leads view|Validate source, channel, permission basis and verification independently, never infer consent|M1-ACCEPTANCE.md|TESTED|
+|CRM-004 data quality|M1-002|Normalize and identify candidates|Lead and Contact normalized indexes, duplicate review|Preserve originals, test email, domain, E.164, shared numbers, exact and fuzzy matches|M1-ACCEPTANCE.md|BLOCKED|
 |CRM-004 data quality|M1-003|Explicit survivor selection|Merge history, merge action and review|Require confirmation, preserve canonical ID, references, timeline and audit in one transaction|M1-ACCEPTANCE.md|DEFERRED|
 |CRM-005 customer records|M1-004|Record lifecycle|Lead, Account, Contact, Deal, /v1/leads, accounts, contacts, deals, lists and details|Create, edit, archive, filter and paginate, show unassigned records to authorized users|M1-ACCEPTANCE.md|DEFERRED|
 |CRM-002 roles|M1-005|Team and object access|Team, RecordShare, assignment actions and controls|Test all roles for owned, shared, team and unassigned records with API 403 or opaque 404|M1-ACCEPTANCE.md|DEFERRED|

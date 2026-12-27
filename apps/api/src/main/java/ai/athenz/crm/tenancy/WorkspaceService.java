@@ -5,13 +5,23 @@ import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
 public class WorkspaceService {
-    record Principal(String issuer, String subject, String email) {}
+    public record Principal(String issuer, String subject, String email) {
+        public static Principal from(OidcUser user) {
+            if (user == null || !Boolean.TRUE.equals(user.getEmailVerified()) || user.getEmail() == null
+                    || user.getEmail().isBlank() || user.getEmail().length()>254) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            }
+            return new Principal(user.getIssuer().toString(),user.getSubject(),user.getEmail().toLowerCase(Locale.ROOT));
+        }
+    }
     record Workspace(UUID id, String name, Role role) {}
     record Member(UUID id, String email, Role role, String status) {}
     record Receipt(UUID memberId, byte[] fingerprint) {}
@@ -55,11 +65,27 @@ public class WorkspaceService {
             .param(after == null).param(after == null ? new UUID(0,0) : after).query(Workspace.class).list();
     }
 
-    private Role authorize(UUID tenant, UUID actor) {
-        Role role = db.sql("select role from members where tenant_id=? and actor=? and status='ACTIVE'")
+    private Role membership(UUID tenant, UUID actor) {
+        return db.sql("select role from members where tenant_id=? and actor=? and status='ACTIVE'")
             .param(tenant).param(actor).query(Role.class).optional().orElseThrow(WorkspaceService::missing);
+    }
+
+    private Role authorize(UUID tenant, UUID actor) {
+        Role role = membership(tenant,actor);
         if (!role.managesTeam()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         context("crm.tenant", tenant);
+        return role;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Role scopeWorkspace(Principal user, UUID tenant, boolean write) {
+        UUID actor = identify(user);
+        Role role = membership(tenant,actor);
+        if (write && role.canAccessLeads()) {
+            lock(tenant);
+            role = membership(tenant,actor);
+        }
+        context("crm.tenant",tenant);
         return role;
     }
 
