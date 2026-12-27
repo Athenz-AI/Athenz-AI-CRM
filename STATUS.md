@@ -1,10 +1,22 @@
 # Engineering handoff · 27 December 2026
 
-Application revision `5f797a1905fe42352608dea7d07c8c7ba85a2dca`. Subsequent documentation commits can be identified with `git log -1`. No accepted milestone yet. M0 is BLOCKED at M0-011 pending hosted CI evidence. M1 is closed to implementation.
+Application revision `1077a6ea27cc9ef16d80bfbc8b406d97f4e6cead`. M0 is VERIFIED. M1 can start with CRM-003 manual lead intake and its tenant authorization tests.
 
-- Read both supplied specifications. Initialized a dedicated local Git repository separate from the unrelated parent checkout. No Git remote is configured in the primary project.
+- Read both supplied specifications. Initialized a dedicated local Git repository separate from the unrelated parent checkout. That checkpoint preceded the GitHub setup below.
 - M0-001 through M0-012 cover CRM-001, CRM-002, CRM-018 and CRM-019 foundations. Refer to [tasks](TASKS.md), [traceability](docs/product/REQUIREMENTS.md), [architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and [M0 evidence](docs/audits/M0-ACCEPTANCE.md).
 - `make bootstrap` passed on an isolated clean clone of ff8430f. `scripts/integration.sh` at f53e9b3 passed 9 unit and 19 integration tests. At 5f797a1, make migrate seed-demo and make verify-milestone exited 0. All 44 local suite cases passed with no skips. Java line coverage 96.35%, branch 86.42%. The audit and docs/audits/M0-local.json record evidence.
-- Current task M0-011. Use a clean checkout on a trusted development host with `make bootstrap && make verify-milestone`. Record the exact revision and exit codes. The workflow is configured for pull requests or manual dispatch. No hosted result exists. Do not publish or deploy from this workspace without authorization.
+- M0-011 completed. Use a clean checkout on a trusted development host with `make bootstrap && make verify-milestone`. Record the exact revision and exit codes. The workflow is configured for pull requests or manual dispatch. See the hosted runs below. Do not publish or deploy from this workspace without authorization.
 - Provider credentials are unnecessary for M0. All live integrations, pricing, billing, pilot activity and staging/production deployment await separate decisions. See [approval register](docs/engineering/PROVIDER_APPROVALS.md).
 - Restored the original development Compose stack after stopping the temporary verification services. Local checks, migration and repeat seed exited 0. Started `make dev` and verified http://localhost:5173, readiness UP and anonymous session HTTP 401. Stop development before running the gate again. Ignored evidence resides under .local/clean and .local/final.log. The Docker host had about 1 GiB free during verification. Check capacity before further image downloads.
+
+## Workspace storage and GitHub
+
+The active checkout stays at `/mnt/D/Athenz AI CRM`. Local Maven, npm, Chromium and temporary data use `.local/tooling`. PostgreSQL, Keycloak and SeaweedFS use `.local/postgres`, `.local/keycloak-h2` and `.local/objects`. Project-specific Chromium and npm cache files were moved. Shared Maven and browser components were copied for local reuse. The host Docker daemon still keeps images and metadata on its configured data root. The original named database volume remains as a rollback source.
+
+At `4f892a3`, local `make verify-milestone` passed 44 tests with zero skips on the relocated database. The copy preserved 10 workspaces, 18 memberships and 28 audit rows at migration time. PostgreSQL on this NTFS3 mount warned that some files from the dropped disposable database remained in its old directory. The application database, runtime access and browser journey passed. See `.local/storage-verify.log`.
+
+The repository has a private GitHub origin. Fetch uses the supplied HTTPS URL and push uses the workstation's authorized GitHub SSH credentials. The HTTPS OAuth token lacks the workflow scope. New commits use PRABHUSIDDARTH's GitHub no-reply email and the Codex co-author trailer. Existing commit IDs are preserved for evidence.
+
+[Hosted M0 run](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52140292065) was dispatched for `4f892a34b6ab2bbfad2606ff713c9ff8cd250a35`.
+
+The first hosted run completed bootstrap but failed at integration startup because its Compose version lacks `start --wait`. The [retest](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52140704787) at `1077a6e` passed. The downloaded reports under `.local/hosted-m0` confirm 44 passes and zero failures or skips. The revised start and health check succeeded locally.

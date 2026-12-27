@@ -1,6 +1,6 @@
 # M0 acceptance · 27 December 2026
 
-**BLOCKED at M0-011 pending CI evidence.** No prior milestone regressions. Production authorization not requested. Review covers CRM-001, 002, 018 and 019 foundations only. The full epics remain open.
+**PASS for the M0 code gate at 1077a6e.** No prior milestone regressions. Production authorization not requested. Review covers CRM-001, 002, 018 and 019 foundations only. The full epics remain open.
 
 ## Implementation and environment
 
@@ -15,7 +15,7 @@ Application revision `5f797a1905fe42352608dea7d07c8c7ba85a2dca`. Local Arch Linu
 |M0-008|Audit metadata inserted in the member transaction. SQL after integration checks member references, field-name allowlist and row version against audit count. WorkspaceIT covers rollback and forbidden direct manipulation.|
 |M0-009|WorkspaceController, packages/api-contract/openapi.json, contract.py, contract.test.tsx, HttpBoundaryTest and App.test.tsx. Bounded UUID pages, request IDs, body and session limits, errors, input and wire checks.|
 |M0-010|WorkspaceIT and ConcurrencyIT, browser journey and private storage probes. Adversarial scenarios below.|
-|M0-011|Makefile and .github/workflows/verify.yml. Hosted workflow unobserved.|
+|M0-011|Makefile and .github/workflows/verify.yml. Hosted workflow passed at 1077a6e.|
 
 ## Independent review and remediation history
 
@@ -58,6 +58,14 @@ The final run also passed javac warning checks, shell syntax, Biome, strict Type
 
 [Local evidence manifest](M0-local.json) records artifact paths relative to that clone, counts and hashes. Maven XML and coverage, Vitest and Playwright XML, desktop team.png and mobile.png remain locally in ignored output directories. The desktop capture shows the owner's live invitation and granted controls. The 390-pixel view shows a rep with no management controls. Keyboard login and axe assertions passed on tested sign-in and desktop invitation views. This is a single Chromium journey. The checks establish no conformance claim.
 
-**Final verdict · BLOCKED at M0-011.** All local checks passed. The primary CRM Git repository has no remote. Hosted CI is configured, with no run or external acceptance observed. Obtain an authorized repository and CI execution for this revision before opening M1. No publication, staging deployment or production authorization. Next independent action is to record the CI run URL, exact SHA and reports, then compare with local evidence.
+The initial local checkpoint closed with M0-011 blocked until a GitHub remote and hosted run were available. The GitHub follow-up below resolves that gate.
 
 Development stack restored after the isolated run. `scripts/local-check.sh` and `make migrate seed-demo` exited 0 on the original stack. Started `make dev` and checked the workspace HTML title, readiness UP and anonymous session denial (401) through the web proxy. The temporary Compose services are stopped.
+
+## GitHub and storage follow-up
+
+- `4f892a3` moved active data and tooling to the workstation's /mnt/D checkout. All 44 local tests passed. Restore checks on the copied local state matched workspace, member and audit counts. PostgreSQL warned about orphaned files for a dropped temporary test database on the NTFS3 mount.
+- [First GitHub Actions run](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52140292065) completed clean bootstrap, browser system dependency setup, lint and type checks. The integration script stopped with `unknown flag: --wait` on `docker compose start`. The M0 test suite did not finish.
+- `1077a6e` uses `docker compose up -d --no-recreate --wait`. This command returned 0 locally and both services reported healthy. [Retest on GitHub Actions](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52140704787).
+
+GitHub run 52140704787 concluded **success** for `1077a6ea27cc9ef16d80bfbc8b406d97f4e6cead`. The downloaded `synthetic-m0-evidence` artifact contains 9 Java unit, 19 integration, 15 web component and contract, and 1 Playwright case. All 44 passed with zero failures or skips. JaCoCo reported 185/192 lines and 70/81 branches. The M0 code gate is verified. M1 can begin with CRM-003 manual lead intake. Founder and production approvals remain separate.

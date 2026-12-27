@@ -18,7 +18,7 @@ DEFERRED means scheduled beyond the active gate. BLOCKED means evidence is outst
 |CRM-018 audit|M0-008|Append change metadata atomically|V1__foundation.sql, WorkspaceService|Check tenant, actor, operation, resource, UTC time, request ID and redacted field names, rollback leaves no event|M0-ACCEPTANCE.md|TESTED|
 |CRM-019 API|M0-009|API contract and request safety|WorkspaceController, OpenAPI, web client|Validate inputs and response schema, stable code/message/request_id, retry scope, bounded requests and redacted logs|M0-ACCEPTANCE.md|TESTED|
 |CRM-002 roles|M0-010|Two synthetic workspaces and authorization regression|WorkspaceIT, database and UI fixtures|Forge path, body, header, ID and search scope, test deny on pool reuse, rollback and delayed job after revocation|M0-ACCEPTANCE.md|TESTED|
-|CRM-019 API|M0-011|CI and clean installation|Makefile, CI workflow, health and readiness|Clean bootstrap then lint, types, schema checks, build, unit, integration and browser tests, retain machine reports|M0-ACCEPTANCE.md|BLOCKED|
+|CRM-019 API|M0-011|CI and clean installation|Makefile, CI workflow, health and readiness|Clean bootstrap then lint, types, schema checks, build, unit, integration and browser tests, retain machine reports|M0-ACCEPTANCE.md|TESTED|
 |CRM-001 identity/tenant|M0-012|Operational controls|OPERATIONS_RUNBOOK.md, PROVIDER_APPROVALS.md|Review migration, restore, rollback and access checklist with external approvals pending|M0-ACCEPTANCE.md|IMPLEMENTED|
 
 ## M1

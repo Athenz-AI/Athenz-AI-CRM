@@ -16,12 +16,12 @@ See [roadmap](ROADMAP.md) for gate criteria and [matrix](docs/product/REQUIREMEN
 |M0-008|CRM-018|P0|005|Append change metadata atomically|Check tenant, actor, operation, resource, UTC time, request ID and redacted field names, rollback leaves no event|PII exposure|VERIFIED|
 |M0-009|CRM-019|P0|005|API contract and request safety|Validate inputs and response schema, stable code/message/request_id, retry scope, bounded requests and redacted logs|Contract drift|VERIFIED|
 |M0-010|CRM-002|P0|007|Two synthetic workspaces and authorization regression|Forge path, body, header, ID and search scope, test deny on pool reuse, rollback and delayed job after revocation|Cross-tenant disclosure|VERIFIED|
-|M0-011|CRM-019|P0|008,009,010|CI and clean installation|Clean bootstrap then lint, types, schema checks, build, unit, integration and browser tests, retain machine reports|Nonreproducible builds|BLOCKED|
+|M0-011|CRM-019|P0|008,009,010|CI and clean installation|Clean bootstrap then lint, types, schema checks, build, unit, integration and browser tests, retain machine reports|Nonreproducible builds|VERIFIED|
 |M0-012|CRM-001|P0|002|Operational controls|Review migration, restore, rollback and access checklist with external approvals pending|Unavailable providers|CODE_READY|
 
 ### M0 remediation and verification
 
-See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failure history for each task. M0-011 still requires observed CI evidence for the reviewed revision.
+See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failure history for each task. M0-011 passed hosted CI at 1077a6e.
 
 |Task|Parent|Regression or check|State|
 |---|---|---|---|
