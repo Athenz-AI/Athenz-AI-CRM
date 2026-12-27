@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/tooling-env.sh
 source scripts/local-env.sh
-docker compose start --wait --wait-timeout 240 db identity
+docker compose up -d --no-recreate --wait --wait-timeout 240 db identity
 db=crm_it_$(openssl rand -hex 8)
 admin() { docker compose exec -T db "$@"; }
 admin createdb -U postgres -O crm_migrator "$db"
