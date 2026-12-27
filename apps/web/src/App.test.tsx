@@ -139,3 +139,100 @@ it("retries an uncertain invitation with the original idempotency key", async ()
 		fetch.mock.calls[3]?.[1].headers["Idempotency-Key"],
 	);
 });
+it("uses the last authorized workspace ID and returns to the previous page by keyboard", async () => {
+	const first = Array.from({ length: 100 }, (_, i) => ({
+		id: crypto.randomUUID(),
+		name: `Studio ${i}`,
+		role: "REP",
+	}));
+	const next = { id: crypto.randomUUID(), name: "Last studio", role: "REP" };
+	const fetch = vi.fn(async (path: string) =>
+		Response.json({
+			...session,
+			workspaces: path === "/v1/session" ? first : [next],
+		}),
+	);
+	vi.stubGlobal("fetch", fetch);
+	const user = userEvent.setup();
+	mount();
+	(await screen.findByLabelText("Next workspaces")).focus();
+	await user.keyboard("{Enter}");
+	await screen.findByRole("heading", { name: next.name });
+	expect(fetch.mock.calls[1]?.[0]).toBe(
+		`/v1/session?after=${first.at(-1)?.id}`,
+	);
+	expect(document.activeElement).toBe(
+		screen.getByLabelText("Previous workspaces"),
+	);
+	await user.keyboard("{Enter}");
+	expect(await screen.findByText("Studio 99")).toBeTruthy();
+	expect(fetch.mock.calls[2]?.[0]).toBe("/v1/session");
+});
+it("finds expired invitations on the next page, revokes them and navigates back from the empty page", async () => {
+	const first = Array.from({ length: 100 }, (_, i) => ({
+		id: crypto.randomUUID(),
+		email: `member${i}@example.test`,
+		role: "REP",
+		status: "ACTIVE",
+	}));
+	const expired = {
+		id: crypto.randomUUID(),
+		role: "REP",
+		email: "expired@example.test",
+		status: "EXPIRED",
+	};
+	const path = `/v1/workspaces/${workspaces[0]?.id}/members`;
+	const fetch = vi
+		.fn()
+		.mockImplementationOnce(base)
+		.mockResolvedValueOnce(Response.json(first))
+		.mockResolvedValueOnce(Response.json([expired]))
+		.mockResolvedValueOnce(new Response(null, { status: 204 }))
+		.mockResolvedValueOnce(Response.json([]))
+		.mockResolvedValueOnce(Response.json(first));
+	vi.stubGlobal("fetch", fetch);
+	vi.stubGlobal("confirm", () => true);
+	const user = userEvent.setup();
+	mount();
+	await user.click(await screen.findByLabelText("Next members"));
+	await screen.findByText("Expired");
+	expect(fetch.mock.calls[2]?.[0]).toBe(`${path}?after=${first.at(-1)?.id}`);
+	await user.click(
+		screen.getByLabelText("Revoke access for expired@example.test"),
+	);
+	await screen.findByText("No more members.");
+	expect(fetch).toHaveBeenCalledWith(
+		`${path}/${expired.id}`,
+		expect.objectContaining({ method: "DELETE" }),
+	);
+	await user.click(screen.getByLabelText("Previous members"));
+	await screen.findByText("member99@example.test");
+	expect(fetch.mock.calls[5]?.[0]).toBe(path);
+});
+it("focuses a joined workspace using the requested workspace ID, not the new membership ID", async () => {
+	const joined = { id: crypto.randomUUID(), name: "Joined", role: "REP" };
+	const fetch = vi
+		.fn()
+		.mockResolvedValueOnce(Response.json({ ...session, workspaces: [] }))
+		.mockResolvedValueOnce(Response.json({ id: crypto.randomUUID() }))
+		.mockResolvedValueOnce(Response.json({ ...session, workspaces: [joined] }));
+	vi.stubGlobal("fetch", fetch);
+	const user = userEvent.setup();
+	mount();
+	const join = await screen.findByRole("button", { name: "Join workspace" });
+	// jsdom omits dialog methods. Playwright exercises the native implementation.
+	const dialog = screen.getByRole("dialog", {
+		hidden: true,
+	}) as HTMLDialogElement;
+	dialog.showModal = () => {
+		dialog.open = true;
+	};
+	dialog.close = () => {
+		dialog.open = false;
+	};
+	await user.click(join);
+	await user.type(screen.getByLabelText("Workspace ID"), joined.id);
+	await user.keyboard("{Enter}");
+	await screen.findByRole("heading", { name: "Joined" });
+	expect(fetch.mock.calls[2]?.[0]).toBe(`/v1/session?focus=${joined.id}`);
+});

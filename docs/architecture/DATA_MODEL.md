@@ -1,0 +1,36 @@
+# Workspace data model
+
+The authoritative DDL lives in [Flyway](../../apps/api/src/main/resources/db/migration). V1 creates relations and transaction settings. V2 limits member visibility and transitions. V3 requires active membership for metadata. V4 reserves administrator grants and removal to the owner. Run migrations in order before starting request traffic.
+
+```mermaid
+erDiagram
+    IDENTITIES ||--o{ WORKSPACES : creates
+    IDENTITIES o|--o{ MEMBERS : activates
+    WORKSPACES ||--|{ MEMBERS : contains
+    MEMBERS ||--o{ AUDIT_LOG : records
+    MEMBERS ||--o{ RECEIPTS : targets
+    IDENTITIES ||--o{ AUDIT_LOG : acts
+    IDENTITIES ||--o{ RECEIPTS : requests
+```
+
+|Relation|Keys, ownership and lifecycle|API|
+|---|---|---|
+|identities|Global UUID with unique OIDC issuer and subject. RLS only exposes the matching principal. No global role or stored token.|GET session provisions on first use|
+|workspaces|tenant_id UUID, name, creator, creation_key, created_at, version. Creator and key uniquely identify provisioning retries before a workspace exists. Only active membership permits discovery.|POST workspaces and GET session|
+|members|Composite tenant_id and member UUID, actor nullable before acceptance, normalized email, role, status, expires_at, created_at, version. Unique live address per tenant and active membership per actor/tenant. Index by tenant and email. Only actor, status and version may be updated.|Team listing, invite, accept, revoke|
+|audit_log|Composite tenant and event UUID, actor, operation, composite member reference, changed field names, request ID, created_at. Tenant/time index. Runtime insert only. Owner membership represents workspace creation.|Atomic with each mutation, reader deferred|
+|receipts|Tenant, actor, operation and request key. SHA-256 over normalized input for equality checks, composite result reference and created_at. Hashes can be linkable and require protection.|Invite and acceptance replay|
+
+```mermaid
+stateDiagram-v2
+    [*] --> ACTIVE: creator only
+    [*] --> INVITED: authorized team invite
+    INVITED --> ACTIVE: matching verified address before expiry
+    INVITED --> REVOKED: withdraw
+    ACTIVE --> REVOKED: remove non-owner
+    REVOKED --> [*]
+```
+
+Expiry blocks acceptance after 48 hours. The row remains invited in storage and the API reports EXPIRED until withdrawal. Revoke before re-inviting an expired address. Re-invitations get distinct IDs. Audit records and stale references never transfer to a new invite. All time columns are timestamptz instants. Runtime session timestamps must be rendered with an explicit timezone when exposed.
+
+All local examples are synthetic. No automatic purge runs. Decide retention for addresses, receipts, audit metadata and backup copies with privacy review before customer use. Sales, communication, privacy, billing and AI tables follow [blueprint §12](../product/Athenz_AI_CRM_Market_Research_and_Developer_Blueprint.md) at their own gates.

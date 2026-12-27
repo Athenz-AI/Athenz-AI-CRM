@@ -16,6 +16,7 @@ import { z } from "zod";
 import {
 	ApiError,
 	api,
+	type Cursor,
 	type Member,
 	type Role,
 	type Session,
@@ -87,10 +88,72 @@ function Art() {
 		</svg>
 	);
 }
+function usePages() {
+	const [history, setHistory] = useState<Cursor[]>([]);
+	const cursor = history.at(-1);
+	const restoreFocus = useRef(false);
+	function change(next: Cursor[]) {
+		restoreFocus.current = true;
+		setHistory(next);
+	}
+	return {
+		cursor,
+		focus: cursor && "focus" in cursor ? cursor.focus : undefined,
+		open: (focus: string) => setHistory([{ focus }]),
+		restoreFocus,
+		next: (after: string) => change([...history, { after }]),
+		previous: cursor ? () => change(history.slice(0, -1)) : undefined,
+	};
+}
+type Pages = ReturnType<typeof usePages>;
+function Pager({
+	pages,
+	items,
+	label,
+}: {
+	pages: Pages;
+	items: { id: string }[];
+	label: string;
+}) {
+	const next = items.length === 100 ? items.at(-1) : undefined;
+	if (!next && !pages.previous) return null;
+	return (
+		<div
+			className="pager"
+			ref={(node) => {
+				if (node && pages.restoreFocus.current) {
+					node.querySelector("button")?.focus();
+					pages.restoreFocus.current = false;
+				}
+			}}
+		>
+			{pages.previous && (
+				<button
+					type="button"
+					aria-label={`Previous ${label}`}
+					onClick={pages.previous}
+				>
+					Previous
+				</button>
+			)}
+			{next && (
+				<button
+					type="button"
+					aria-label={`Next ${label}`}
+					onClick={() => pages.next(next.id)}
+				>
+					Next
+				</button>
+			)}
+			{!items.length && <small role="status">No more {label}.</small>}
+		</div>
+	);
+}
 export function App() {
+	const pages = usePages();
 	const session = useQuery({
-		queryKey: ["session"],
-		queryFn: ({ signal }) => api.session(signal),
+		queryKey: ["session", pages.cursor],
+		queryFn: ({ signal }) => api.session(signal, pages.cursor),
 		refetchInterval: 30000,
 	});
 	if (session.isPending)
@@ -135,7 +198,13 @@ export function App() {
 			</main>
 		);
 	}
-	return <Dashboard key={session.data.email} session={session.data} />;
+	return (
+		<Dashboard
+			key={JSON.stringify([session.data.email, pages.cursor])}
+			session={session.data}
+			pages={pages}
+		/>
+	);
 }
 function useAction(csrf: string) {
 	const query = useQueryClient();
@@ -162,9 +231,9 @@ function useAction(csrf: string) {
 		},
 	});
 }
-function Dashboard({ session }: { session: Session }) {
+function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 	const query = useQueryClient();
-	const [selection, select] = useState<string>();
+	const [selection, select] = useState<string | undefined>(pages.focus);
 	const workspace = selection
 		? session.workspaces.find((w) => w.id === selection)
 		: session.workspaces[0];
@@ -187,20 +256,20 @@ function Dashboard({ session }: { session: Session }) {
 				<Brand />
 				<nav aria-label="Workspaces">
 					<strong>Workspaces</strong>
-					{session.workspaces.length === 100 && (
-						<small>Showing the first 100 workspaces.</small>
-					)}
-					{session.workspaces.map((w) => (
-						<button
-							type="button"
-							key={w.id}
-							aria-current={w === workspace}
-							onClick={() => select(w.id)}
-						>
-							<Building2 />
-							{w.name}
-						</button>
-					))}
+					<Pager pages={pages} items={session.workspaces} label="workspaces" />
+					<div className="workspaces">
+						{session.workspaces.map((w) => (
+							<button
+								type="button"
+								key={w.id}
+								aria-current={w === workspace}
+								onClick={() => select(w.id)}
+							>
+								<Building2 />
+								{w.name}
+							</button>
+						))}
+					</div>
 					<button type="button" onClick={() => open(false)}>
 						<Plus />
 						New workspace
@@ -243,7 +312,11 @@ function Dashboard({ session }: { session: Session }) {
 				) : (
 					<>
 						<h1>
-							{selection ? "Workspace unavailable" : "Your first workspace"}
+							{selection
+								? "Workspace unavailable"
+								: pages.cursor
+									? "No more workspaces"
+									: "Your first workspace"}
 						</h1>
 						<p>
 							Choose an existing workspace, create one or join with an
@@ -287,9 +360,9 @@ function Dashboard({ session }: { session: Session }) {
 								body: join ? {} : { name: value },
 							},
 							{
-								onSuccess: async (result) => {
-									await query.invalidateQueries({ queryKey: ["session"] });
-									select(join ? value.toLowerCase() : result?.id);
+								onSuccess: (result) => {
+									if (result)
+										pages.open(join ? value.toLowerCase() : result.id);
 									dialog.current?.close();
 								},
 							},
@@ -397,9 +470,10 @@ function Team({
 	session: Session;
 	grants: Role[];
 }) {
+	const pages = usePages();
 	const members = useQuery({
-		queryKey: ["members", session.email, workspace.id],
-		queryFn: ({ signal }) => api.members(workspace.id, signal),
+		queryKey: ["members", session.email, workspace.id, pages.cursor],
+		queryFn: ({ signal }) => api.members(workspace.id, signal, pages.cursor),
 		refetchInterval: 30000,
 	});
 	const path = `/v1/workspaces/${workspace.id}/members`;
@@ -497,7 +571,7 @@ function Team({
 					<Message error={invite.error} />
 				</form>
 				<Message error={revoke.error} />
-				{members.data.length === 100 && <p>Showing the first 100 members.</p>}
+				<Pager pages={pages} items={members.data} label="members" />
 				<ul aria-label="Team members">
 					{members.data.map((member) => (
 						<li key={member.id}>
@@ -511,7 +585,11 @@ function Team({
 							<span
 								className={member.status === "ACTIVE" ? "active" : "pending"}
 							>
-								{member.status === "ACTIVE" ? "Active" : "Invited"}
+								{
+									{ ACTIVE: "Active", INVITED: "Invited", EXPIRED: "Expired" }[
+										member.status
+									]
+								}
 							</span>
 							{grants.includes(member.role) && (
 								<button

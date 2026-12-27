@@ -14,7 +14,7 @@ const members = z.array(
 	entry.extend({
 		email: z.string(),
 		role,
-		status: z.enum(["ACTIVE", "INVITED"]),
+		status: z.enum(["ACTIVE", "INVITED", "EXPIRED"]),
 	}),
 );
 const session = z.object({
@@ -77,10 +77,17 @@ async function request<T>(
 type Action =
 	| { path: string; body: object; key: string }
 	| { path: string; method: "DELETE" | "POST" };
+export type Cursor = { after: string } | { focus: string } | undefined;
+function query(cursor: Cursor) {
+	return cursor ? `?${new URLSearchParams(cursor)}` : "";
+}
 export const api = {
-	session: (signal: AbortSignal) => request("/v1/session", session, { signal }),
-	members: (id: string, signal: AbortSignal) =>
-		request(`/v1/workspaces/${id}/members`, members, { signal }),
+	session: (signal: AbortSignal, cursor: Cursor) =>
+		request(`/v1/session${query(cursor)}`, session, { signal }),
+	members: (id: string, signal: AbortSignal, cursor: Cursor) =>
+		request(`/v1/workspaces/${id}/members${query(cursor)}`, members, {
+			signal,
+		}),
 	mutate: (csrf: string, action: Action) => {
 		const headers = { "X-CSRF-TOKEN": csrf };
 		if ("body" in action)
@@ -98,4 +105,12 @@ export const api = {
 			headers,
 		});
 	},
+};
+
+export const wireSchemas = {
+	Session: session,
+	Workspace: workspace,
+	Member: members.element,
+	Created: entry,
+	Error: problem,
 };
