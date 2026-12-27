@@ -1,0 +1,60 @@
+{
+  "revision": "5f797a1905fe42352608dea7d07c8c7ba85a2dca",
+  "command": "make verify-milestone",
+  "environment": "local clone, CI=true",
+  "exit": 0,
+  "tests": 44,
+  "artifacts": {
+    "apps/api/target/failsafe-reports/TEST-ai.athenz.crm.tenancy.ConcurrencyIT.xml": {
+      "sha256": "5daecbfb25aa3bd45b3c1f07e7b59097aeb35bdcffa0f6bd3698bad52e57682d",
+      "tests": 1,
+      "failure": 0,
+      "error": 0,
+      "skipped": 0
+    },
+    "apps/api/target/failsafe-reports/TEST-ai.athenz.crm.tenancy.WorkspaceIT.xml": {
+      "sha256": "b83aa43460cf129182a3f200bbc6ee27e3adf9699d283d3e1803fbb6d6ec952f",
+      "tests": 18,
+      "failure": 0,
+      "error": 0,
+      "skipped": 0
+    },
+    "apps/api/target/site/jacoco/jacoco.csv": {
+      "sha256": "1e71aac52e6e6e7447ea3bee35600633413c88e984a556aa458d78134fbfcd3c"
+    },
+    "apps/api/target/surefire-reports/TEST-ai.athenz.crm.HttpBoundaryTest.xml": {
+      "sha256": "6769ac1d6b20a0c0ff874cb2d0f49802a4fbacccdf67014df707f86a0186414d",
+      "tests": 2,
+      "failure": 0,
+      "error": 0,
+      "skipped": 0
+    },
+    "apps/api/target/surefire-reports/TEST-ai.athenz.crm.tenancy.RoleTest.xml": {
+      "sha256": "4ea78096f136c0921ae62f4e56de6bf8846157fe37d2ce5ff1986c5545941d5a",
+      "tests": 7,
+      "failure": 0,
+      "error": 0,
+      "skipped": 0
+    },
+    "apps/web/reports/mobile.png": {
+      "sha256": "20ed5bba24636ff79095f7a669f407ef2e81a6787792746a83ae162a2d4c1458"
+    },
+    "apps/web/reports/playwright.xml": {
+      "sha256": "3c1ca3ea8d0aeae66f93d98305a1c09986422e159bb03575fcb3d2fc7015b850",
+      "tests": 1,
+      "failure": 0,
+      "error": 0,
+      "skipped": 0
+    },
+    "apps/web/reports/team.png": {
+      "sha256": "e64fd2c765eb203dbd137eb35f1b919a06e9d5c0639087c723b22e7d1808fd5b"
+    },
+    "apps/web/reports/vitest.xml": {
+      "sha256": "383d033495e306d08791e8c1218197b2071027df5c9f49b6c973bb4ca73728f7",
+      "tests": 15,
+      "failure": 0,
+      "error": 0,
+      "skipped": 0
+    }
+  }
+}

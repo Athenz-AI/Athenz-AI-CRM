@@ -1,0 +1,10 @@
+# Engineering handoff · 27 December 2026
+
+Application revision `5f797a1905fe42352608dea7d07c8c7ba85a2dca`. Subsequent documentation commits can be identified with `git log -1`. No accepted milestone yet. M0 is BLOCKED at M0-011 pending hosted CI evidence. M1 is closed to implementation.
+
+- Read both supplied specifications. Initialized a dedicated local Git repository separate from the unrelated parent checkout. No Git remote is configured in the primary project.
+- M0-001 through M0-012 cover CRM-001, CRM-002, CRM-018 and CRM-019 foundations. Refer to [tasks](TASKS.md), [traceability](docs/product/REQUIREMENTS.md), [architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and [M0 evidence](docs/audits/M0-ACCEPTANCE.md).
+- `make bootstrap` passed on an isolated clean clone of ff8430f. `scripts/integration.sh` at f53e9b3 passed 9 unit and 19 integration tests. At 5f797a1, make migrate seed-demo and make verify-milestone exited 0. All 44 local suite cases passed with no skips. Java line coverage 96.35%, branch 86.42%. The audit and docs/audits/M0-local.json record evidence.
+- Current task M0-011. Use a clean checkout on a trusted development host with `make bootstrap && make verify-milestone`. Record the exact revision and exit codes. The workflow is configured for pull requests or manual dispatch. No hosted result exists. Do not publish or deploy from this workspace without authorization.
+- Provider credentials are unnecessary for M0. All live integrations, pricing, billing, pilot activity and staging/production deployment await separate decisions. See [approval register](docs/engineering/PROVIDER_APPROVALS.md).
+- Restored the original development Compose stack after stopping the temporary verification services. Local checks, migration and repeat seed exited 0. Started `make dev` and verified http://localhost:5173, readiness UP and anonymous session HTTP 401. Stop development before running the gate again. Ignored evidence resides under .local/clean and .local/final.log. The Docker host had about 1 GiB free during verification. Check capacity before further image downloads.

@@ -6,18 +6,32 @@ See [roadmap](ROADMAP.md) for gate criteria and [matrix](docs/product/REQUIREMEN
 
 |Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
 |---|---|---|---|---|---|---|---|
-|M0-001|CRM-019|P0|-|Architecture, threat model and traceability|Check every CRM ID and gate against both sources|Lost requirements|IN_PROGRESS|
-|M0-002|CRM-001|P0|001|Local identity, database and private object store|Bootstrap from clean inputs, verify versions and private defaults|Exposed secrets|IN_PROGRESS|
-|M0-003|CRM-001|P0|002|Tenant schema, constraints and role separation|Real PostgreSQL migration, runtime role rejects foreign links and missing context|RLS bypass|IN_PROGRESS|
-|M0-004|CRM-001|P0|003|OIDC sign-in, workspace selection and logout|Reject unverified identity, invalid session and missing CSRF, invalidate logout|Session reuse|IN_PROGRESS|
-|M0-005|CRM-001|P0|004|Create workspace and establish owner|Retry returns original ID, changed payload conflicts, owner sees only authorized workspaces|Duplicate tenant|IN_PROGRESS|
-|M0-006|CRM-002|P0|005|Team policy and invitation|Check owner, admin, manager, rep, delivery and read-only matrix, deny implicit operator access|Privilege escalation|IN_PROGRESS|
-|M0-007|CRM-001|P0|006|Accept verified invitation and revoke access|Deny wrong identity, revoked invite and stale session after removal|Stale access|IN_PROGRESS|
-|M0-008|CRM-018|P0|005|Append change metadata atomically|Check tenant, actor, operation, resource, UTC time, request ID and redacted field names, rollback leaves no event|PII exposure|IN_PROGRESS|
-|M0-009|CRM-019|P0|005|API contract and request safety|Validate inputs and response schema, stable code/message/request_id, retry scope, bounded requests and redacted logs|Contract drift|IN_PROGRESS|
-|M0-010|CRM-002|P0|007|Two synthetic workspaces and authorization regression|Forge path, body, header, ID and search scope, test deny on pool reuse, rollback and delayed job after revocation|Cross-tenant disclosure|IN_PROGRESS|
-|M0-011|CRM-019|P0|008,009,010|CI and clean installation|Clean bootstrap then lint, types, schema checks, build, unit, integration and browser tests, retain machine reports|Nonreproducible builds|IN_PROGRESS|
-|M0-012|CRM-001|P0|002|Operational controls|Review migration, restore, rollback and access checklist with external approvals pending|Unavailable providers|IN_PROGRESS|
+|M0-001|CRM-019|P0|-|Architecture, threat model and traceability|Check every CRM ID and gate against both sources|Lost requirements|CODE_READY|
+|M0-002|CRM-001|P0|001|Local identity, database and private object store|Bootstrap from clean inputs, verify versions and private defaults|Exposed secrets|VERIFIED|
+|M0-003|CRM-001|P0|002|Tenant schema, constraints and role separation|Real PostgreSQL migration, runtime role rejects foreign links and missing context|RLS bypass|VERIFIED|
+|M0-004|CRM-001|P0|003|OIDC sign-in, workspace selection and logout|Reject unverified identity, invalid session and missing CSRF, invalidate logout|Session reuse|VERIFIED|
+|M0-005|CRM-001|P0|004|Create workspace and establish owner|Retry returns original ID, changed payload conflicts, owner sees only authorized workspaces|Duplicate tenant|VERIFIED|
+|M0-006|CRM-002|P0|005|Team policy and invitation|Check owner, admin, manager, rep, delivery and read-only matrix, deny implicit operator access|Privilege escalation|VERIFIED|
+|M0-007|CRM-001|P0|006|Accept verified invitation and revoke access|Deny wrong identity, revoked invite and stale session after removal|Stale access|VERIFIED|
+|M0-008|CRM-018|P0|005|Append change metadata atomically|Check tenant, actor, operation, resource, UTC time, request ID and redacted field names, rollback leaves no event|PII exposure|VERIFIED|
+|M0-009|CRM-019|P0|005|API contract and request safety|Validate inputs and response schema, stable code/message/request_id, retry scope, bounded requests and redacted logs|Contract drift|VERIFIED|
+|M0-010|CRM-002|P0|007|Two synthetic workspaces and authorization regression|Forge path, body, header, ID and search scope, test deny on pool reuse, rollback and delayed job after revocation|Cross-tenant disclosure|VERIFIED|
+|M0-011|CRM-019|P0|008,009,010|CI and clean installation|Clean bootstrap then lint, types, schema checks, build, unit, integration and browser tests, retain machine reports|Nonreproducible builds|BLOCKED|
+|M0-012|CRM-001|P0|002|Operational controls|Review migration, restore, rollback and access checklist with external approvals pending|Unavailable providers|CODE_READY|
+
+### M0 remediation and verification
+
+See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failure history for each task. M0-011 still requires observed CI evidence for the reviewed revision.
+
+|Task|Parent|Regression or check|State|
+|---|---|---|---|
+|M0-R01|M0-011|Serialize builds and wait for identity health|VERIFIED|
+|M0-R02|M0-009|Reject numeric roles and run MVC with request boundary|VERIFIED|
+|M0-R03|M0-002|Move synthetic storage and exercise signed lifecycle|VERIFIED|
+|M0-R04|M0-004|Preserve Host, establish CSRF at login and isolate browser contexts|VERIFIED|
+|M0-R05|M0-008|Require the named active_actor policy denial|VERIFIED|
+|M0-R06|M0-006|Protect administrative grants in SQL and verify HTTP role pairs|VERIFIED|
+|M0-R07|M0-009|Test multi-page navigation, expiry state and response contract|VERIFIED|
 
 ## M1
 

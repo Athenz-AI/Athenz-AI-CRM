@@ -8,18 +8,18 @@ DEFERRED means scheduled beyond the active gate. BLOCKED means evidence is outst
 
 |Requirement and module|Task|Sub-story|Implementation surface|Verification target|Evidence|State|
 |---|---|---|---|---|---|---|
-|CRM-019 API|M0-001|Architecture, threat model and traceability|docs/architecture, ROADMAP, REQUIREMENTS|Check every CRM ID and gate against both sources|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-001 identity/tenant|M0-002|Local identity, database and private object store|compose.yaml, infra, .env.example|Bootstrap from clean inputs, verify versions and private defaults|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-001 identity/tenant|M0-003|Tenant schema, constraints and role separation|V1__foundation.sql|Real PostgreSQL migration, runtime role rejects foreign links and missing context|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-001 identity/tenant|M0-004|OIDC sign-in, workspace selection and logout|/v1/session, workspace shell|Reject unverified identity, invalid session and missing CSRF, invalidate logout|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-001 identity/tenant|M0-005|Create workspace and establish owner|POST /v1/workspaces, create form|Retry returns original ID, changed payload conflicts, owner sees only authorized workspaces|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-002 roles|M0-006|Team policy and invitation|GET /v1/workspaces/{id}/members?q= and POST /v1/workspaces/{id}/members, team settings|Check owner, admin, manager, rep, delivery and read-only matrix, deny implicit operator access|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-001 identity/tenant|M0-007|Accept verified invitation and revoke access|POST /v1/workspaces/{id}/accept, DELETE /v1/workspaces/{id}/members/{member}, team settings|Deny wrong identity, revoked invite and stale session after removal|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-018 audit|M0-008|Append change metadata atomically|V1__foundation.sql, WorkspaceService|Check tenant, actor, operation, resource, UTC time, request ID and redacted field names, rollback leaves no event|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-019 API|M0-009|API contract and request safety|WorkspaceController, OpenAPI, web client|Validate inputs and response schema, stable code/message/request_id, retry scope, bounded requests and redacted logs|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-002 roles|M0-010|Two synthetic workspaces and authorization regression|WorkspaceIT, database and UI fixtures|Forge path, body, header, ID and search scope, test deny on pool reuse, rollback and delayed job after revocation|M0-ACCEPTANCE.md|BLOCKED|
+|CRM-019 API|M0-001|Architecture, threat model and traceability|docs/architecture, ROADMAP, REQUIREMENTS|Check every CRM ID and gate against both sources|M0-ACCEPTANCE.md|IMPLEMENTED|
+|CRM-001 identity/tenant|M0-002|Local identity, database and private object store|compose.yaml, infra, .env.example|Bootstrap from clean inputs, verify versions and private defaults|M0-ACCEPTANCE.md|TESTED|
+|CRM-001 identity/tenant|M0-003|Tenant schema, constraints and role separation|Flyway V1–V4|Real PostgreSQL migration, runtime role rejects foreign links and missing context|M0-ACCEPTANCE.md|TESTED|
+|CRM-001 identity/tenant|M0-004|OIDC sign-in, workspace selection and logout|/v1/session, workspace shell|Reject unverified identity, invalid session and missing CSRF, invalidate logout|M0-ACCEPTANCE.md|TESTED|
+|CRM-001 identity/tenant|M0-005|Create workspace and establish owner|POST /v1/workspaces, create form|Retry returns original ID, changed payload conflicts, owner sees only authorized workspaces|M0-ACCEPTANCE.md|TESTED|
+|CRM-002 roles|M0-006|Team policy and invitation|GET /v1/workspaces/{id}/members?q= and POST /v1/workspaces/{id}/members, team settings|Check owner, admin, manager, rep, delivery and read-only matrix, deny implicit operator access|M0-ACCEPTANCE.md|TESTED|
+|CRM-001 identity/tenant|M0-007|Accept verified invitation and revoke access|POST /v1/workspaces/{id}/accept, DELETE /v1/workspaces/{id}/members/{member}, team settings|Deny wrong identity, revoked invite and stale session after removal|M0-ACCEPTANCE.md|TESTED|
+|CRM-018 audit|M0-008|Append change metadata atomically|V1__foundation.sql, WorkspaceService|Check tenant, actor, operation, resource, UTC time, request ID and redacted field names, rollback leaves no event|M0-ACCEPTANCE.md|TESTED|
+|CRM-019 API|M0-009|API contract and request safety|WorkspaceController, OpenAPI, web client|Validate inputs and response schema, stable code/message/request_id, retry scope, bounded requests and redacted logs|M0-ACCEPTANCE.md|TESTED|
+|CRM-002 roles|M0-010|Two synthetic workspaces and authorization regression|WorkspaceIT, database and UI fixtures|Forge path, body, header, ID and search scope, test deny on pool reuse, rollback and delayed job after revocation|M0-ACCEPTANCE.md|TESTED|
 |CRM-019 API|M0-011|CI and clean installation|Makefile, CI workflow, health and readiness|Clean bootstrap then lint, types, schema checks, build, unit, integration and browser tests, retain machine reports|M0-ACCEPTANCE.md|BLOCKED|
-|CRM-001 identity/tenant|M0-012|Operational controls|OPERATIONS_RUNBOOK.md, PROVIDER_APPROVALS.md|Review migration, restore, rollback and access checklist with external approvals pending|M0-ACCEPTANCE.md|BLOCKED|
+|CRM-001 identity/tenant|M0-012|Operational controls|OPERATIONS_RUNBOOK.md, PROVIDER_APPROVALS.md|Review migration, restore, rollback and access checklist with external approvals pending|M0-ACCEPTANCE.md|IMPLEMENTED|
 
 ## M1
 
