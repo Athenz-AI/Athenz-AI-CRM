@@ -33,6 +33,6 @@ class ConcurrencyIT {
             assertThat(first.get(15,TimeUnit.SECONDS)).isEqualTo(second.get(15,TimeUnit.SECONDS));
         }
         assertThatThrownBy(() -> service.create(a,"West",key,randomUUID())).isInstanceOf(ResponseStatusException.class);
-        assertThat(service.list(a)).hasSize(1);
+        assertThat(service.list(a,null,null)).hasSize(1);
     }
 }

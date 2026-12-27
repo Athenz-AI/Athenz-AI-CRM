@@ -39,9 +39,10 @@ class WorkspaceController {
     }
 
     @GetMapping("/session")
-    Session session(@AuthenticationPrincipal OidcUser user, CsrfToken token) {
+    Session session(@AuthenticationPrincipal OidcUser user, CsrfToken token,
+            @RequestParam(required=false) UUID after, @RequestParam(required=false) UUID focus) {
         Principal caller = principal(user);
-        return new Session(caller.email(),token.getToken(),service.list(caller));
+        return new Session(caller.email(),token.getToken(),service.list(caller,after,focus));
     }
 
     @PostMapping("/workspaces")
@@ -52,8 +53,8 @@ class WorkspaceController {
 
     @GetMapping("/workspaces/{id}/members")
     List<Member> members(@AuthenticationPrincipal OidcUser user, @PathVariable UUID id,
-            @RequestParam(defaultValue="") @Size(max=254) String q) {
-        return service.members(principal(user),id,q.toLowerCase(Locale.ROOT));
+            @RequestParam(defaultValue="") @Size(max=254) String q, @RequestParam(required=false) UUID after) {
+        return service.members(principal(user),id,q.toLowerCase(Locale.ROOT),after);
     }
 
     @PostMapping("/workspaces/{id}/members")

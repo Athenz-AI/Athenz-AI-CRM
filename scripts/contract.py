@@ -35,7 +35,7 @@ def record(**fields):
 schemas = {
     'Session': record(email=email, csrf=text, workspaces=collection('Workspace')),
     'Workspace': record(id=uuid, name=name, role=role),
-    'Member': record(id=uuid, email=email, role=role, status=dict(text, enum=['ACTIVE', 'INVITED'])),
+    'Member': record(id=uuid, email=email, role=role, status=dict(text, enum=['ACTIVE', 'INVITED', 'EXPIRED'])),
     'Create': record(name=name),
     'Created': record(id=uuid),
     'Invite': record(email=email, role=dict(text, enum=roles[1:])),
@@ -63,6 +63,10 @@ def parameter(field, location, schema):
 
 for verb, path, action, body, response in routes:
     args = [parameter(p, 'path', uuid) for p in re.findall(r'{(\w+)}', path)]
+    if action in {'members', 'session'}:
+        args.append(parameter('after', 'query', uuid))
+    if action == 'session':
+        args.append(parameter('focus', 'query', uuid))
     if action == 'members':
         args.append(parameter('q', 'query', dict(text, maxLength=254)))
     if verb != 'GET':

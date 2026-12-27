@@ -43,12 +43,16 @@ public class WorkspaceService {
         return id;
     }
 
-    public List<Workspace> list(Principal user) {
+    public List<Workspace> list(Principal user, UUID after, UUID focus) {
+        if (after != null && focus != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         UUID actor = identify(user);
         return db.sql("""
             select w.tenant_id as id,w.name,m.role from workspaces w join members m using(tenant_id)
-            where m.actor=? and m.status='ACTIVE' order by w.name,w.tenant_id limit 100
-            """).param(actor).query(Workspace.class).list();
+            where m.actor=? and m.status='ACTIVE'
+              and w.tenant_id >= ? and (? or w.tenant_id > ?)
+            order by w.tenant_id limit 100
+            """).param(actor).param(focus == null ? new UUID(0,0) : focus)
+            .param(after == null).param(after == null ? new UUID(0,0) : after).query(Workspace.class).list();
     }
 
     private Role authorize(UUID tenant, UUID actor) {
@@ -83,13 +87,15 @@ public class WorkspaceService {
         return tenant;
     }
 
-    public List<Member> members(Principal user, UUID tenant, String query) {
+    public List<Member> members(Principal user, UUID tenant, String query, UUID after) {
         authorize(tenant, identify(user));
         return db.sql("""
-            select id,email,role,status from members
+            select id,email,role,case when status='INVITED' and expires_at<=now()
+                   then 'EXPIRED' else status end as status from members
             where tenant_id=? and status <> 'REVOKED' and starts_with(email,?)
-            order by email limit 100
-            """).param(tenant).param(query).query(Member.class).list();
+            and (? or id > ?) order by id limit 100
+            """).param(tenant).param(query)
+            .param(after == null).param(after == null ? new UUID(0,0) : after).query(Member.class).list();
     }
 
     public UUID invite(Principal user, UUID tenant, String email, Role role, UUID key, UUID request) {

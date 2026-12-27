@@ -28,6 +28,6 @@ class LocalData {
     private void seedOwner(String id,String name,String workspace) {
         var user = new WorkspaceService.Principal(System.getenv("OIDC_ISSUER"),id,name+"@example.test");
         var tenant = workspaces.create(user,workspace,UUID.fromString(id),UUID.randomUUID());
-        assertThat(workspaces.members(user,tenant,name)).anyMatch(member -> member.role()==Role.OWNER);
+        assertThat(workspaces.members(user,tenant,name,null)).anyMatch(member -> member.role()==Role.OWNER);
     }
 }
