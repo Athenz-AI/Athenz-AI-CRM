@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/local-env.sh
+docker compose start --wait --wait-timeout 240 db identity
+db=crm_it_$(openssl rand -hex 8)
+admin() { docker compose exec -T db "$@"; }
+admin createdb -U postgres -O crm_migrator "$db"
+trap 'admin dropdb -U postgres "$db"' EXIT
+admin psql -U postgres -d "$db" -v ON_ERROR_STOP=1 <<'SQL'
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO crm_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE crm_migrator REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+SQL
+export DB_URL="jdbc:postgresql://localhost:5434/$db"
+(cd apps/api && ./mvnw -B -ntp clean verify)
+# Independent, read-only examination of the disposable test database.
+admin psql -U postgres -d "$db" -v ON_ERROR_STOP=1 <<'SQL'
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM audit_log) = 0 OR EXISTS (
+    SELECT 1 FROM audit_log a LEFT JOIN members m
+      ON a.tenant_id=m.tenant_id AND a.member_id=m.id
+    WHERE m.id IS NULL OR cardinality(a.changed_fields)=0
+      OR NOT a.changed_fields <@ ARRAY['name','email','role','status','actor']
+  ) OR EXISTS (
+    SELECT FROM members m LEFT JOIN audit_log a
+      ON a.tenant_id=m.tenant_id AND a.member_id=m.id
+    GROUP BY m.tenant_id,m.id,m.version HAVING count(a.id)<>m.version
+  ) THEN RAISE EXCEPTION 'Audit invariant failed'; END IF;
+END $$;
+SQL

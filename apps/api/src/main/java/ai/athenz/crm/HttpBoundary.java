@@ -1,0 +1,73 @@
+package ai.athenz.crm;
+
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import java.util.*;
+import org.slf4j.*;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.*;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+@Component
+@Order(-150)
+public class HttpBoundary extends OncePerRequestFilter {
+    private static final Logger log = LoggerFactory.getLogger(HttpBoundary.class);
+    private final java.time.Clock clock;
+
+    public HttpBoundary() { this(java.time.Clock.systemUTC()); }
+    HttpBoundary(java.time.Clock clock) { this.clock = clock; }
+
+    public static void error(HttpServletRequest req, HttpServletResponse res, int status) throws IOException {
+        HttpStatus code = HttpStatus.resolve(status);
+        if (code == null) code = HttpStatus.INTERNAL_SERVER_ERROR;
+        res.setStatus(status);
+        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        res.getWriter().printf("{\"code\":\"%s\",\"message\":\"%s\",\"request_id\":\"%s\"}",
+                code.name(), code.getReasonPhrase(), req.getAttribute("requestId"));
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
+        UUID requestId = UUID.randomUUID();
+        req.setAttribute("requestId", requestId);
+        res.setHeader("X-Request-ID", requestId.toString());
+        MDC.put("request_id",requestId.toString());
+        try {
+            if (req.getRequestURI().startsWith("/v1/") &&
+                    (req.getContentLengthLong() > 16384 || req.getHeader("Transfer-Encoding") != null)) {
+                error(req,res,413);
+                return;
+            }
+            HttpSession session = req.getSession(false);
+            if (session != null && req.getRequestURI().startsWith("/v1/")) {
+                long now = clock.millis();
+                if (now-session.getCreationTime() > 3600000) {
+                    session.invalidate();
+                    error(req,res,401);
+                    return;
+                }
+                if (!allow(session,now/60000)) {
+                    error(req,res,429);
+                    return;
+                }
+            }
+            chain.doFilter(req,res);
+            log.info("HTTP completed status={}",res.getStatus());
+        } finally {
+            MDC.remove("request_id");
+        }
+    }
+
+    private boolean allow(HttpSession session, long minute) {
+        synchronized (session) {
+            Long previous = (Long)session.getAttribute("minute");
+            int count = previous != null && previous == minute ? (int)session.getAttribute("count") : 0;
+            session.setAttribute("count",count+1);
+            session.setAttribute("minute",minute);
+            return count < 120;
+        }
+    }
+}

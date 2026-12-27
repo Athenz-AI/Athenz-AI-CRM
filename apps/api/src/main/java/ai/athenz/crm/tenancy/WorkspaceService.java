@@ -1,0 +1,172 @@
+package ai.athenz.crm.tenancy;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+@Transactional
+public class WorkspaceService {
+    record Principal(String issuer, String subject, String email) {}
+    record Workspace(UUID id, String name, Role role) {}
+    record Member(UUID id, String email, Role role, String status) {}
+    record Receipt(UUID memberId, byte[] fingerprint) {}
+
+    private final JdbcClient db;
+    WorkspaceService(JdbcClient db) {
+        this.db = db;
+    }
+
+    private void context(String key, Object value) {
+        db.sql("select set_config(?, ?, true)").param(key).param(value.toString()).query(String.class).single();
+    }
+
+    // Serialize infrequent membership mutations. Permission checks run AFTER the lock.
+    private void lock(UUID id) {
+        db.sql("select pg_advisory_xact_lock(hashtextextended(?,0))")
+            .param(id.toString()).query((rs, n) -> true).single();
+    }
+
+    private UUID identify(Principal user) {
+        context("crm.issuer", user.issuer());
+        context("crm.subject", user.subject());
+        context("crm.email", user.email());
+        db.sql("insert into identities(issuer,subject) values (?,?) on conflict do nothing")
+            .param(user.issuer()).param(user.subject()).update();
+        UUID id = db.sql("select id from identities where issuer=? and subject=?")
+            .param(user.issuer()).param(user.subject()).query(UUID.class).single();
+        context("crm.actor", id);
+        return id;
+    }
+
+    public List<Workspace> list(Principal user) {
+        UUID actor = identify(user);
+        return db.sql("""
+            select w.tenant_id as id,w.name,m.role from workspaces w join members m using(tenant_id)
+            where m.actor=? and m.status='ACTIVE' order by w.name,w.tenant_id limit 100
+            """).param(actor).query(Workspace.class).list();
+    }
+
+    private Role authorize(UUID tenant, UUID actor) {
+        Role role = db.sql("select role from members where tenant_id=? and actor=? and status='ACTIVE'")
+            .param(tenant).param(actor).query(Role.class).optional().orElseThrow(WorkspaceService::missing);
+        if (!role.managesTeam()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        context("crm.tenant", tenant);
+        return role;
+    }
+
+    static ResponseStatusException missing() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+
+    public UUID create(Principal user, String name, UUID key, UUID request) {
+        UUID actor = identify(user);
+        lock(actor);
+        var prior = db.sql("select tenant_id as id,name,'OWNER' as role from workspaces where creator=? and creation_key=?")
+            .param(actor).param(key).query(Workspace.class).optional();
+        if (prior.isPresent()) {
+            if (!prior.get().name().equals(name)) throw new ResponseStatusException(HttpStatus.CONFLICT);
+            return prior.get().id();
+        }
+        UUID tenant = UUID.randomUUID();
+        context("crm.tenant", tenant);
+        db.sql("insert into workspaces(tenant_id,name,creator,creation_key) values (?,?,?,?)")
+            .param(tenant).param(name).param(actor).param(key).update();
+        UUID owner = UUID.randomUUID();
+        db.sql("insert into members(tenant_id,id,actor,email,role,status) values (?,?,?,?,'OWNER','ACTIVE')")
+            .param(tenant).param(owner).param(actor).param(user.email()).update();
+        audit(owner, "workspace.created", "{name,role,status}", request);
+        return tenant;
+    }
+
+    public List<Member> members(Principal user, UUID tenant, String query) {
+        authorize(tenant, identify(user));
+        return db.sql("""
+            select id,email,role,status from members
+            where tenant_id=? and status <> 'REVOKED' and starts_with(email,?)
+            order by email limit 100
+            """).param(tenant).param(query).query(Member.class).list();
+    }
+
+    public UUID invite(Principal user, UUID tenant, String email, Role role, UUID key, UUID request) {
+        UUID actor = identify(user);
+        lock(tenant);
+        if (!authorize(tenant, actor).manages(role)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        byte[] digest = digest(email + "\n" + role.name());
+        var prior = receipt("invite", key, digest);
+        if (prior.isPresent()) return prior.get();
+        UUID id = UUID.randomUUID();
+        db.sql("""
+            insert into members(tenant_id,id,email,role,status,expires_at)
+            values (?,?,?,?,'INVITED',now()+interval '48 hours')
+            """).param(tenant).param(id).param(email).param(role.name()).update();
+        remember("invite", key, digest, id);
+        audit(id, "member.invited", "{email,role,status}", request);
+        return id;
+    }
+
+    private byte[] digest(String input) {
+        try {
+            return java.security.MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Optional<UUID> receipt(String operation, UUID key, byte[] digest) {
+        return db.sql("""
+            select member_id,fingerprint from receipts
+            where tenant_id=workspace_id() and actor=actor_id() and operation=? and request_key=?
+            """).param(operation).param(key).query(Receipt.class).optional().map(r -> {
+                if (!Arrays.equals(digest,r.fingerprint())) throw new ResponseStatusException(HttpStatus.CONFLICT);
+                return r.memberId();
+            });
+    }
+
+    private void remember(String operation, UUID key, byte[] digest, UUID id) {
+        db.sql("insert into receipts(tenant_id,actor,operation,request_key,fingerprint,member_id) values (workspace_id(),actor_id(),?,?,?,?)")
+            .param(operation).param(key).param(digest).param(id).update();
+    }
+
+    public UUID accept(Principal user, UUID tenant, UUID key, UUID request) {
+        UUID actor = identify(user);
+        lock(tenant);
+        context("crm.tenant", tenant);
+        byte[] digest = digest(user.email());
+        var prior = receipt("accept", key, digest);
+        if (prior.isPresent()) {
+            return db.sql("select id from members where tenant_id=? and id=? and actor=? and status='ACTIVE'")
+                .param(tenant).param(prior.get()).param(actor).query(UUID.class).optional().orElseThrow(WorkspaceService::missing);
+        }
+        UUID id = db.sql("""
+            update members set actor=?,status='ACTIVE',version=version+1
+            where tenant_id=? and email=? and status='INVITED' and expires_at>clock_timestamp() returning id
+            """).param(actor).param(tenant).param(user.email()).query(UUID.class).optional().orElseThrow(WorkspaceService::missing);
+        remember("accept", key, digest, id);
+        audit(id, "member.accepted", "{actor,status}", request);
+        return id;
+    }
+
+    public void revoke(Principal user, UUID tenant, UUID member, UUID request) {
+        UUID actor = identify(user);
+        lock(tenant);
+        Role caller = authorize(tenant, actor);
+        Role target = db.sql("select role from members where tenant_id=? and id=? and status<>'REVOKED'")
+            .param(tenant).param(member).query(Role.class).optional().orElseThrow(WorkspaceService::missing);
+        if (!caller.manages(target)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        db.sql("update members set status='REVOKED',version=version+1 where tenant_id=? and id=?")
+            .param(tenant).param(member).update();
+        audit(member, "member.revoked", "{status}", request);
+    }
+
+    private void audit(UUID id, String operation, String fields, UUID request) {
+        db.sql("""
+            insert into audit_log(tenant_id,actor,operation,member_id,changed_fields,request_id)
+            values (workspace_id(),actor_id(),?,?,?::text[],?)
+            """).param(operation).param(id).param(fields).param(request).update();
+    }
+}
