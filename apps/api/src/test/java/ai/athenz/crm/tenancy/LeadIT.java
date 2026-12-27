@@ -180,6 +180,94 @@ class LeadIT {
             .andExpect(jsonPath("$.length()").value(0));
     }
 
+    private ResultActions merge(Principal caller,UUID workspace,String source,String survivor,UUID key,String confirmation)
+            throws Exception {
+        return mvc.perform(actor(post(path(workspace)+"/"+source+"/merge"),caller).with(csrf())
+            .header("Idempotency-Key",key).contentType("application/json")
+            .content("{\"survivorId\":\""+survivor+"\",\"confirmation\":\""+confirmation+"\"}"));
+    }
+
+    @Test void mergeKeepsSurvivorHistoryAndCreationReceipt() throws Exception {
+        UUID createKey = UUID.randomUUID();
+        String source = created(submit(owner,tenant,createKey,DRAFT));
+        String survivor = created(submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("Alex Example","Survivor")));
+        String third = created(submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("Alex Example","Third")));
+        UUID key = UUID.randomUUID();
+        merge(owner,tenant,source,survivor,key,"NO").andExpect(status().isBadRequest());
+        merge(owner,tenant,source,source,key,"MERGE").andExpect(status().isBadRequest());
+        mvc.perform(actor(post(path(tenant)+"/"+source+"/merge"),owner).header("Idempotency-Key",key)
+            .contentType("application/json").content("{\"survivorId\":\""+survivor+"\",\"confirmation\":\"MERGE\"}"))
+            .andExpect(status().isForbidden());
+
+        var expected = merge(owner,tenant,source,survivor,key,"MERGE").andExpect(status().isOk())
+            .andExpect(jsonPath("$.sourceId").value(source)).andExpect(jsonPath("$.survivorId").value(survivor))
+            .andReturn().getResponse().getContentAsString();
+        assertThat(merge(owner,tenant,source,survivor,key,"MERGE").andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString()).isEqualTo(expected);
+        merge(owner,tenant,source,third,key,"MERGE").andExpect(status().isConflict());
+        merge(owner,tenant,survivor,source,UUID.randomUUID(),"MERGE").andExpect(status().isConflict());
+        merge(owner,tenant,survivor,third,UUID.randomUUID(),"MERGE").andExpect(status().isConflict());
+        assertThat(created(submit(owner,tenant,createKey,DRAFT))).isEqualTo(source);
+        mvc.perform(actor(get(path(tenant)+"/"+source),owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.merged").value(true)).andExpect(jsonPath("$.provenance").value("Synthetic referral"))
+            .andExpect(jsonPath("$.name").value("Alex Example"));
+        mvc.perform(actor(get(path(tenant)+"/"+survivor),owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.merged").value(false)).andExpect(jsonPath("$.name").value("Survivor"));
+        mvc.perform(actor(get(path(tenant)),owner)).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(actor(get(path(tenant)+"/"+survivor+"/candidates"),owner))
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(third));
+    }
+
+    @ParameterizedTest @EnumSource(value=Role.class,names={"OWNER","ADMIN"},mode=EnumSource.Mode.EXCLUDE)
+    void mergeDeniesIneligibleAndRevokedMemberships(Role role) throws Exception {
+        String source = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        String survivor = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        UUID member = workspaces.invite(owner,tenant,other.email(),role,UUID.randomUUID(),UUID.randomUUID());
+        workspaces.accept(other,tenant,UUID.randomUUID(),UUID.randomUUID());
+        merge(other,tenant,source,survivor,UUID.randomUUID(),"MERGE").andExpect(status().isForbidden());
+        workspaces.revoke(owner,tenant,member,UUID.randomUUID());
+        merge(other,tenant,source,survivor,UUID.randomUUID(),"MERGE").andExpect(status().isNotFound());
+    }
+
+    @Test void mergeRejectsForeignIdsAndSerializesOpposingRequests() throws Exception {
+        String source = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        String survivor = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        String foreign = created(submit(other,outside,UUID.randomUUID(),DRAFT));
+        merge(owner,tenant,foreign,survivor,UUID.randomUUID(),"MERGE").andExpect(status().isNotFound());
+        merge(owner,tenant,source,foreign,UUID.randomUUID(),"MERGE").andExpect(status().isNotFound());
+        merge(owner,outside,source,foreign,UUID.randomUUID(),"MERGE").andExpect(status().isNotFound());
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var a = workers.submit(() -> merge(owner,tenant,source,survivor,UUID.randomUUID(),"MERGE")
+                .andReturn().getResponse().getStatus());
+            var b = workers.submit(() -> merge(owner,tenant,survivor,source,UUID.randomUUID(),"MERGE")
+                .andReturn().getResponse().getStatus());
+            assertThat(java.util.List.of(a.get(30,TimeUnit.SECONDS),b.get(30,TimeUnit.SECONDS)))
+                .containsExactlyInAnyOrder(200,409);
+        }
+        mvc.perform(actor(get(path(tenant)),owner)).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test void mergeRollbackLeavesHistoryAndActiveRowsIntact() throws Exception {
+        String a = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        String b = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        String c = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        UUID key = UUID.randomUUID();
+        UUID admin = workspaces.invite(owner,tenant,other.email(),Role.ADMIN,UUID.randomUUID(),UUID.randomUUID());
+        workspaces.accept(other,tenant,UUID.randomUUID(),UUID.randomUUID());
+        merge(other,tenant,a,b,key,"MERGE").andExpect(status().isOk());
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            workspaces.scopeWorkspace(other,tenant,true);
+            db.update("""
+                insert into lead_merges(tenant_id,source_id,survivor_id,actor,request_key,request_id)
+                values (?,?::uuid,?::uuid,actor_id(),?,gen_random_uuid())
+                """,tenant,c,b,key);
+        })).isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+        mvc.perform(actor(get(path(tenant)+"/"+c),owner)).andExpect(jsonPath("$.merged").value(false));
+        workspaces.revoke(owner,tenant,admin,UUID.randomUUID());
+        merge(other,tenant,a,b,key,"MERGE").andExpect(status().isNotFound());
+        assertThatThrownBy(() -> db.update("delete from lead_merges")).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+
     @Test void runtimeRoleCannotReadUnscopedOrBypassAudit() throws Exception {
         created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
         assertThat(db.queryForObject("select count(*) from leads",Integer.class)).isZero();

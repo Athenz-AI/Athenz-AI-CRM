@@ -45,8 +45,10 @@ const lead = entry.extend({
 	]),
 	verification: z.enum(["UNVERIFIED"]),
 	createdAt: z.iso.datetime({ offset: true }),
+	merged: z.boolean(),
 	possibleDuplicate: z.boolean(),
 });
+const leadMerged = z.object({ sourceId: z.uuid(), survivorId: z.uuid() });
 const duplicateCandidate = entry.extend({
 	name: z.string(),
 	company: z.string(),
@@ -60,7 +62,7 @@ const duplicateCandidate = entry.extend({
 });
 export type LeadInput = Omit<
 	z.infer<typeof lead>,
-	"id" | "verification" | "createdAt" | "possibleDuplicate"
+	"id" | "verification" | "createdAt" | "possibleDuplicate" | "merged"
 >;
 export type Role = z.infer<typeof role>;
 export type Workspace = z.infer<typeof workspace>;
@@ -124,6 +126,23 @@ function query(cursor: Cursor) {
 	return cursor ? `?${new URLSearchParams(cursor)}` : "";
 }
 export const api = {
+	mergeLead: (
+		workspace: string,
+		source: string,
+		survivor: string,
+		key: string,
+		csrf: string,
+	) =>
+		request(`/v1/workspaces/${workspace}/leads/${source}/merge`, leadMerged, {
+			method: "POST",
+			headers: {
+				"X-CSRF-TOKEN": csrf,
+				"Idempotency-Key": key,
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify({ survivorId: survivor, confirmation: "MERGE" }),
+		}),
+
 	leadCandidates: (workspace: string, lead: string, signal: AbortSignal) =>
 		request(
 			`/v1/workspaces/${workspace}/leads/${lead}/candidates`,
@@ -173,4 +192,5 @@ export const wireSchemas = {
 	LeadCreated: entry,
 	LeadError: leadError,
 	DuplicateCandidate: duplicateCandidate,
+	LeadMerged: leadMerged,
 };

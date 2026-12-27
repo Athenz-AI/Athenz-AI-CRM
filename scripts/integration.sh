@@ -37,5 +37,19 @@ BEGIN
   ) OR NOT EXISTS (SELECT FROM lead_audit) THEN
     RAISE EXCEPTION 'Lead creation audit invariant failed';
   END IF;
+  IF NOT EXISTS (SELECT FROM lead_merges) OR EXISTS (
+    SELECT FROM leads l LEFT JOIN lead_merges m ON m.tenant_id=l.tenant_id AND m.source_id=l.id
+    WHERE (l.merged_at IS NULL) <> (m.source_id IS NULL)
+  ) OR EXISTS (
+    SELECT FROM lead_merges m
+    JOIN leads survivor ON survivor.tenant_id=m.tenant_id AND survivor.id=m.survivor_id
+    LEFT JOIN lead_audit a ON a.tenant_id=m.tenant_id AND a.lead_id=m.source_id AND a.operation='lead.merged'
+    WHERE survivor.merged_at IS NOT NULL OR a.actor IS DISTINCT FROM m.actor OR a.request_id IS DISTINCT FROM m.request_id
+  ) OR EXISTS (
+    SELECT FROM lead_audit a LEFT JOIN lead_merges m ON m.tenant_id=a.tenant_id AND m.source_id=a.lead_id
+    WHERE a.operation='lead.merged' AND m.source_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Lead merge audit or canonical reference invariant failed';
+  END IF;
 END $$;
 SQL

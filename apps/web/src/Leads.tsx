@@ -70,16 +70,33 @@ const matchReasons = {
 
 function DuplicateReview({
 	workspace,
-	email,
+	session,
 	lead,
+	canMerge,
+	onMerged,
 }: {
 	workspace: string;
-	email: string;
+	session: Session;
 	lead: { id: string; name: string };
+	canMerge: boolean;
+	onMerged: () => Promise<void>;
 }) {
 	const [open, setOpen] = useState(false);
+	const [selection, setSelection] = useState<{
+		id: string;
+		name: string;
+		key: string;
+	}>();
+	const merge = useMutation({
+		mutationFn: (chosen: { id: string; key: string }) =>
+			api.mergeLead(workspace, lead.id, chosen.id, chosen.key, session.csrf),
+		onSuccess: async () => {
+			setSelection(undefined);
+			await onMerged();
+		},
+	});
 	const matches = useQuery({
-		queryKey: ["lead-candidates", workspace, email, lead.id],
+		queryKey: ["lead-candidates", workspace, session.email, lead.id],
 		queryFn: ({ signal }) => api.leadCandidates(workspace, lead.id, signal),
 		enabled: open,
 		refetchInterval: open ? 30000 : false,
@@ -90,7 +107,12 @@ function DuplicateReview({
 				type="button"
 				aria-expanded={open}
 				aria-label={`Review duplicates for ${lead.name}`}
-				onClick={() => setOpen(!open)}
+				disabled={merge.isPending}
+				onClick={() => {
+					setSelection(undefined);
+					merge.reset();
+					setOpen(!open);
+				}}
 			>
 				Review duplicates
 			</button>
@@ -111,7 +133,26 @@ function DuplicateReview({
 									<li key={match.id}>
 										<strong>{match.name}</strong>
 										{match.company && ` · ${match.company}`} ·{" "}
-										{matchReasons[match.reason]}
+										{matchReasons[match.reason]} · <code>{match.id}</code>
+										{canMerge && (
+											<button
+												type="button"
+												disabled={merge.isPending}
+												onClick={() => {
+													merge.reset();
+													setSelection({
+														id: match.id,
+														name: match.name,
+														key:
+															selection?.id === match.id
+																? selection.key
+																: crypto.randomUUID(),
+													});
+												}}
+											>
+												Keep {match.name}
+											</button>
+										)}
 									</li>
 								))}
 							</ul>
@@ -119,6 +160,39 @@ function DuplicateReview({
 							<p>No visible matches found.</p>
 						))}
 				</div>
+			)}
+			{selection && (
+				<fieldset disabled={merge.isPending}>
+					<legend>Confirm lead merge</legend>
+					<p>
+						Keep <strong>{selection.name}</strong> (<code>{selection.id}</code>
+						). Move <strong>{lead.name}</strong> (<code>{lead.id}</code>) out of
+						the active list and retain its history.
+					</p>
+					<button
+						type="button"
+						className="primary"
+						onClick={() => merge.mutate(selection)}
+					>
+						Confirm merge
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							setSelection(undefined);
+							merge.reset();
+						}}
+					>
+						Cancel merge
+					</button>
+					{merge.error && (
+						<p role="alert">
+							{merge.error instanceof ApiError
+								? merge.error.message
+								: "Could not merge the leads. Try again."}
+						</p>
+					)}
+				</fieldset>
 			)}
 		</div>
 	);
@@ -134,7 +208,7 @@ export function Leads({
 	const queryClient = useQueryClient();
 	const [history, setHistory] = useState<string[]>([]);
 	const [showForm, setShowForm] = useState(false);
-	const [saved, setSaved] = useState(false);
+	const [notice, setNotice] = useState("");
 	const page = history.at(-1);
 	const scope = ["leads", workspace.id, session.email];
 	const rows = useQuery({
@@ -159,7 +233,7 @@ export function Leads({
 		onSuccess: async () => {
 			retry.current = null;
 			form.current?.reset();
-			setSaved(true);
+			setNotice("Lead created.");
 			setShowForm(false);
 			setHistory([]);
 			await Promise.all([
@@ -181,7 +255,7 @@ export function Leads({
 					type="button"
 					aria-expanded={showForm}
 					onClick={() => {
-						setSaved(false);
+						setNotice("");
 						save.reset();
 						setShowForm(!showForm);
 					}}
@@ -189,7 +263,7 @@ export function Leads({
 					{showForm ? "Close form" : "New lead"}
 				</button>
 			</div>
-			{saved && <p role="status">Lead created.</p>}
+			{notice && <p role="status">{notice}</p>}
 			{showForm && (
 				<form
 					className="panel lead-form"
@@ -296,8 +370,25 @@ export function Leads({
 								</div>
 								<DuplicateReview
 									workspace={workspace.id}
-									email={session.email}
+									session={session}
 									lead={lead}
+									canMerge={
+										workspace.role === "OWNER" || workspace.role === "ADMIN"
+									}
+									onMerged={async () => {
+										setNotice("Lead merged. The selected survivor is active.");
+										setHistory([]);
+										await Promise.all([
+											queryClient.invalidateQueries({ queryKey: scope }),
+											queryClient.invalidateQueries({
+												queryKey: [
+													"lead-candidates",
+													workspace.id,
+													session.email,
+												],
+											}),
+										]);
+									}}
 								/>
 								<details>
 									<summary>Source details</summary>

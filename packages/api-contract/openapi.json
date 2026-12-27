@@ -525,6 +525,97 @@
         }
       }
     },
+    "/v1/workspaces/{id}/leads/{lead}/merge": {
+      "post": {
+        "operationId": "mergeLead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lead",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeLead"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadMerged"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LeadError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid selection or missing explicit confirmation"
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/members/{member}": {
       "delete": {
         "operationId": "revoke",
@@ -941,6 +1032,9 @@
             "type": "string",
             "format": "date-time"
           },
+          "merged": {
+            "type": "boolean"
+          },
           "possibleDuplicate": {
             "type": "boolean"
           }
@@ -959,6 +1053,7 @@
           "permissionBasis",
           "verification",
           "createdAt",
+          "merged",
           "possibleDuplicate"
         ]
       },
@@ -992,6 +1087,44 @@
           "name",
           "company",
           "reason"
+        ]
+      },
+      "MergeLead": {
+        "type": "object",
+        "properties": {
+          "survivorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmation": {
+            "type": "string",
+            "enum": [
+              "MERGE"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "survivorId",
+          "confirmation"
+        ]
+      },
+      "LeadMerged": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "survivorId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "sourceId",
+          "survivorId"
         ]
       }
     }

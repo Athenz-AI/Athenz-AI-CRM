@@ -152,6 +152,34 @@ test("manual lead intake keeps provenance and flags duplicates without merging",
 	).toBeVisible();
 	const violations = (await new AxeBuilder({ page }).analyze()).violations;
 	expect(violations).toEqual([]);
+	await page
+		.getByRole("button", { name: "Keep Jamie Example", exact: true })
+		.click();
+	await expect(
+		page.getByText("Confirm lead merge", { exact: true }),
+	).toBeVisible();
+	await page.getByRole("button", { name: "Cancel merge" }).click();
+	await expect(
+		page
+			.getByRole("list", { name: "Lead records" })
+			.getByText("Jamie Duplicate", { exact: true }),
+	).toBeVisible();
+	await page
+		.getByRole("button", { name: "Keep Jamie Example", exact: true })
+		.click();
+	await page
+		.getByRole("button", { name: "Confirm merge", exact: true })
+		.click();
+	await expect(
+		page.getByText("Lead merged. The selected survivor is active."),
+	).toBeVisible();
+	const active = page.getByRole("list", { name: "Lead records" });
+	await expect(
+		active.getByText("Jamie Duplicate", { exact: true }),
+	).toHaveCount(0);
+	await expect(
+		active.getByText("Jamie Example", { exact: true }),
+	).toBeVisible();
 	const otherContext = await browser.newContext({ baseURL });
 	try {
 		const other = await otherContext.newPage();

@@ -44,3 +44,7 @@ The database evaluates the current active workspace role and checks ownership th
 Before implementing ownership transfer or archive, define how to resolve creation receipts when the original caller loses record visibility. The V5 unique constraint still prevents replay from creating a second lead. A future receipt lookup must preserve that guarantee and must not reveal details of an inaccessible lead.
 
 V6 adds an index over tenant, three-character company prefix, creation time and lead ID for bounded fuzzy candidate review. Reads use V5 lead visibility and the candidate endpoint returns the reason without disclosing invisible records.
+
+V7 records explicit lead merges in an append-only relation with tenant-consistent source and survivor references, a workspace and actor scoped request key, and the original audit correlation. A restricted trigger serializes against workspace mutations, marks the source inactive for listing, and writes the `lead.merged` event atomically. It rejects chains and cycles by allowing only an active source without incoming references and an active survivor. No lead fields or prior events are copied, overwritten or deleted. Existing creation receipts remain on the original rows. Future timeline and conversion features must resolve canonical IDs through the recorded relationship.
+
+A merge does not attest identity or transfer consent. Before enabling outbound activity for canonical records, reconciliation must consult the retained sources and resolve any conflicting or restrictive permission markers explicitly.

@@ -27,3 +27,9 @@ The duplicate indicator is true when another visible lead matches the normalized
 ### Candidate review
 
 GET /v1/workspaces/{id}/leads/{lead}/candidates returns at most 10 visible candidates and one reason per candidate. Exact normalized email, phone, domain and company matches take priority. Similar company suggestions use one insertion, deletion, substitution or adjacent transposition. The query checks up to 50 recent visible company names that share the first three normalized characters and are at least six characters long. A candidate is a review signal and carries no verification status. The list badge continues to indicate exact matches. The review control can also find similar names when the badge is absent. Cross-workspace and inaccessible source leads return 404.
+
+### Explicit lead survivor selection
+
+`POST /v1/workspaces/{id}/leads/{lead}/merge` treats the path lead as the source. Send `survivorId` and the literal `confirmation` value `MERGE`, plus CSRF and a UUID Idempotency-Key. Only active workspace owners and admins can merge. Success returns 200 with the original `sourceId` and `survivorId`. The survivor is unchanged. The source stays readable under the existing visibility rules with `merged: true`, and is omitted from active lists and candidate searches. Creation retries still return the original source ID.
+
+Identical merge retries by the same authorized actor return the recorded pair. Changed key reuse, an already merged record, and an attempt to make an existing canonical survivor into a source return 409. Inaccessible IDs return 404, insufficient role returns 403, and missing confirmation or self-merge returns 400. Matching is advisory. No candidate action merges until the operator chooses a survivor and confirms.

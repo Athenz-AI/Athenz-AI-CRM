@@ -22,7 +22,9 @@ class LeadService {
     record LeadCreated(UUID id) {}
     record LeadView(UUID id, String name, String company, String email, String phone, String domain,
                     String source, String channel, String provenance, String permissionBasis, String verification,
-                    OffsetDateTime createdAt, boolean possibleDuplicate) {}
+                    OffsetDateTime createdAt, boolean merged, boolean possibleDuplicate) {}
+    record MergeLead(UUID survivorId,String confirmation) {}
+    record LeadMerged(UUID sourceId,UUID survivorId) {}
     record DuplicateCandidate(UUID id,String name,String company,String reason) {}
     private record CompanyCandidate(UUID id,String name,String company,String companyKey) {}
     private record MatchKeys(String emailKey,String phoneKey,String domainKey,String companyKey) {}
@@ -32,8 +34,8 @@ class LeadService {
     private static final int MATCH_LIMIT = 10;
     private static final String SELECT_LEADS = """
         select lead.id,lead.name,lead.company,lead.email,lead.phone,lead.domain,lead.source,lead.channel,
-          lead.provenance,lead.permission_basis,lead.verification,lead.created_at,
-          exists (select 1 from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id
+          lead.provenance,lead.permission_basis,lead.verification,lead.created_at,lead.merged_at is not null as merged,
+          exists (select 1 from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id and other.merged_at is null
              and ((lead.email_key<>'' and other.email_key=lead.email_key)
                or (lead.phone_key<>'' and other.phone_key=lead.phone_key)
                or (lead.domain_key<>'' and other.domain_key=lead.domain_key)
@@ -100,7 +102,7 @@ class LeadService {
             db.sql("select 1 from leads where tenant_id=:tenant and id=:after")
                 .param("tenant",tenant).param("after",after).query(Integer.class).optional().orElseThrow(LeadService::missing);
         }
-        var query = db.sql(SELECT_LEADS + bound + " order by lead.created_at desc,lead.id desc limit :size")
+        var query = db.sql(SELECT_LEADS + " and lead.merged_at is null " + bound + " order by lead.created_at desc,lead.id desc limit :size")
             .param("tenant",tenant).param("size",PAGE_SIZE);
         if (after != null) query.param("after",after);
         return query.query(LeadView.class).list();
@@ -115,7 +117,7 @@ class LeadService {
     public List<DuplicateCandidate> candidates(Principal user,UUID tenant,UUID lead) {
         authorize(user,tenant,false);
         MatchKeys keys = db.sql("""
-            select email_key,phone_key,domain_key,company_key from leads where tenant_id=:tenant and id=:lead
+            select email_key,phone_key,domain_key,company_key from leads where tenant_id=:tenant and id=:lead and merged_at is null
             """).param("tenant",tenant).param("lead",lead).query(MatchKeys.class).optional().orElseThrow(LeadService::missing);
         var exact = db.sql("""
             select id,name,company,case
@@ -124,7 +126,7 @@ class LeadService {
               when domain_key<>'' and domain_key=:domain then 'SAME_DOMAIN'
               else 'SAME_COMPANY'
             end as reason
-            from leads where tenant_id=:tenant and id<>:lead and
+            from leads where tenant_id=:tenant and id<>:lead and merged_at is null and
               ((email_key<>'' and email_key=:email) or (phone_key<>'' and phone_key=:phone)
               or (domain_key<>'' and domain_key=:domain) or (company_key<>'' and company_key=:company))
             order by created_at desc,id desc limit :limit
@@ -147,6 +149,36 @@ class LeadService {
             .map(candidate -> new DuplicateCandidate(candidate.id(),candidate.name(),candidate.company(),"SIMILAR_COMPANY"))
             .forEach(results::add);
         return results;
+    }
+
+    public LeadMerged merge(Principal user,UUID tenant,UUID source,MergeLead draft,UUID key,UUID requestId) {
+        if (!workspaces.scopeWorkspace(user,tenant,true).canMergeLeads()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        UUID survivor = draft.survivorId();
+        if (!"MERGE".equals(draft.confirmation()) || survivor==null || source.equals(survivor)) {
+            throw new InvalidLead("survivorId","Select a different lead to keep and confirm the merge.");
+        }
+
+        var previous = db.sql("""
+            select source_id,survivor_id from lead_merges
+            where tenant_id=:tenant and actor=actor_id() and request_key=:key
+            """).param("tenant",tenant).param("key",key).query(LeadMerged.class).optional();
+        LeadMerged result = new LeadMerged(source,survivor);
+        if (previous.isPresent()) {
+            if (!previous.get().equals(result)) throw new ResponseStatusException(HttpStatus.CONFLICT);
+            return previous.get();
+        }
+        int visible = db.sql("select count(*) from leads where tenant_id=:tenant and id in (:source,:survivor)")
+            .param("tenant",tenant).param("source",source).param("survivor",survivor).query(Integer.class).single();
+        if (visible!=2) throw missing();
+
+        db.sql("""
+            insert into lead_merges(tenant_id,source_id,survivor_id,actor,request_key,request_id)
+            values (:tenant,:source,:survivor,actor_id(),:key,:requestId)
+            """).param("tenant",tenant).param("source",source).param("survivor",survivor)
+            .param("key",key).param("requestId",requestId).update();
+        return result;
     }
 
     private static ResponseStatusException missing() {

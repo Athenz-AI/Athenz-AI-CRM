@@ -61,11 +61,13 @@ lead_fields = {
 schemas['LeadDraft'] = record(**lead_fields)
 schemas['LeadDraft']['required'] = ['name','source','channel','provenance','permissionBasis']
 schemas['LeadView'] = record(id=uuid, **lead_fields, verification=dict(text, enum=['UNVERIFIED']),
-                             createdAt=dict(text, format='date-time'), possibleDuplicate={'type':'boolean'})
+                             createdAt=dict(text, format='date-time'), merged={'type':'boolean'}, possibleDuplicate={'type':'boolean'})
 schemas['DuplicateCandidate'] = record(
     id=uuid,name=text,company=text,
     reason=dict(text, enum=['SAME_EMAIL','SAME_PHONE','SAME_DOMAIN','SAME_COMPANY','SIMILAR_COMPANY'])
 )
+schemas['MergeLead'] = record(survivorId=uuid,confirmation=dict(text, enum=['MERGE']))
+schemas['LeadMerged'] = record(sourceId=uuid,survivorId=uuid)
 routes = [
     ('GET', '/session', 'session', None, ref('Session')),
     ('POST', '/workspaces', 'create', 'Create', ref('Created')),
@@ -77,6 +79,7 @@ routes = [
     ('GET', '/workspaces/{id}/leads/{lead}', 'getLead', None, ref('LeadView')),
     ('GET', '/workspaces/{id}/leads/{lead}/candidates', 'leadCandidates', None,
      dict(collection('DuplicateCandidate'), maxItems=10)),
+    ('POST', '/workspaces/{id}/leads/{lead}/merge', 'mergeLead', 'MergeLead', ref('LeadMerged')),
     ('DELETE', '/workspaces/{id}/members/{member}', 'revoke', None, None)
 ]
 paths = {}
@@ -110,6 +113,9 @@ for verb, path, action, body, response in routes:
         op['responses']['201'] = op['responses'].pop('200')
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
                                      description='Invalid input')
+    if action == 'mergeLead':
+        op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
+                                     description='Invalid selection or missing explicit confirmation')
     paths.setdefault('/v1'+path, {})[verb.lower()] = op
 
 spec = {'openapi': '3.1.0', 'info': {'title': 'Athenz workspace API', 'version': '1.0.0'},

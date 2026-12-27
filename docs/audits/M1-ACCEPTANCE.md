@@ -37,3 +37,13 @@ The [hosted manual-intake verification](https://github.com/PS-TECH-Solution/Athe
 The final candidate run passed `make verify-milestone` with 89 tests and zero skipped or failed. The suite contained 39 Java unit, 29 PostgreSQL integration, 19 web component or contract cases and 2 browser journeys. JaCoCo measured 340/349 lines and 156/183 branches overall. In the leads package it measured 143/145 lines and 80/96 branches. Both browser journeys and their accessibility checks passed. The local log is `.local/m1-candidates-final.log`.
 
 M1-001 and the lead-specific M1-002 are verified. Contact duplicate review retains its own acceptance in M1-018. M1-003 explicit survivor selection, CSV and the remaining milestone tasks are open. M1 as a whole remains in progress.
+
+## Explicit survivor selection
+
+M1-003 starts at `996fc7b`. Flyway V7 records source and survivor IDs, actor and request metadata. Merge requires an owner or admin, same-workspace leads, an explicit confirmation and a request key. The operation retires the source from active lists and candidate review while preserving its ID, fields, creation receipt and original audit event. It leaves the survivor's ID and fields unchanged. Existing canonical targets cannot become sources. The restricted trigger writes the retirement and audit event in the merge transaction.
+
+The first gate stopped at TypeScript compilation because the new read-only merged flag was included in the derived lead intake form type. The form type now omits that flag. The rerun tests role denials, revocation and replay, CSRF, both directions of cross-workspace ID forgery, competing reverse merges, self-merge, confirmation, and rollback following a database uniqueness rejection. SQL post-verification checks that every source retirement, canonical link and audit event agrees.
+
+`make verify-milestone` exited 0 after the fix. All 97 tests passed with zero skips, including 39 Java unit cases, 36 PostgreSQL integration cases, 20 web component or contract cases and both browser journeys. The browser selected a survivor, canceled once, confirmed the merge and checked that the survivor stayed active while the source disappeared from the active list. The original M0 browser assertions remained intact. The post-test SQL invariants passed. JaCoCo reported 362/371 lines and 169/197 branches overall. See `.local/m1-003-final.log` and the ignored generated XML reports.
+
+M1-003 lead survivor selection is verified locally. Contact-specific merge work and the remaining sales record lifecycle are outside this slice. M1 remains in progress.

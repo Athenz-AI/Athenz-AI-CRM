@@ -3,6 +3,8 @@ package ai.athenz.crm.leads;
 import ai.athenz.crm.leads.LeadService.DuplicateCandidate;
 import ai.athenz.crm.leads.LeadService.LeadCreated;
 import ai.athenz.crm.leads.LeadService.LeadView;
+import ai.athenz.crm.leads.LeadService.LeadMerged;
+import ai.athenz.crm.leads.LeadService.MergeLead;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import java.util.List;
 import java.util.UUID;
@@ -41,6 +43,13 @@ class LeadController {
     @GetMapping("/workspaces/{id}/leads/{lead}/candidates")
     List<DuplicateCandidate> leadCandidates(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID lead) {
         return service.candidates(Principal.from(user),id,lead);
+    }
+
+    @PostMapping("/workspaces/{id}/leads/{lead}/merge")
+    LeadMerged mergeLead(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID lead,
+                         @RequestBody MergeLead draft,@RequestHeader("Idempotency-Key") UUID key,
+                         @RequestAttribute UUID requestId) {
+        return service.merge(Principal.from(user),id,lead,draft,key,requestId);
     }
 
     record LeadError(String code, String message, UUID request_id, String field) {}

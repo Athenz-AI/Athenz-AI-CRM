@@ -10,6 +10,10 @@ public enum Role {
         };
     }
 
+    public boolean canMergeLeads() {
+        return managesTeam();
+    }
+
     boolean managesTeam() {
         return this == OWNER || this == ADMIN;
     }

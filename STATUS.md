@@ -30,3 +30,9 @@ The implemented slice adds the lead form, visible-only listing and detail, tenan
 M1-001 passed the combined suite with 77 tests and no skips. Next in dependency order is M1-002 duplicate candidate review. The exact lead warning already respects row visibility. Add explainable fuzzy company candidates before beginning explicit merge.
 
 M1-002 lead candidate review passed the combined M0 and M1 suite with 89 tests and no skips. It adds bounded exact and one-edit company matches with visible reasons. Contact candidate review is tracked in M1-018. Resume with M1-003 explicit survivor selection. Preserve both source history and the survivor ID, add tenant-consistent references, and verify that retrying or losing record visibility cannot bypass audit or introduce another lead.
+
+## M1-003 checkpoint
+
+Explicit lead survivor selection passed `make verify-milestone` with 97 cases and no skips. V7 preserves source data and creation receipts, records the canonical link and merge audit atomically, and removes the retired source from active lists. Merge requires owner/admin permission, two same-workspace leads, explicit confirmation and an idempotency key. See the M1 acceptance report for test coverage and the documented first-run correction.
+
+The next task is M1-004 record lifecycle. Start by defining version preconditions for lead edits and archive, the ordinary lifecycle for accounts and contacts, and how active filters distinguish ordinary archival from V7 merge retirement. Retain original lead receipts and resolve conversion and timeline references through the canonical link. Add authorization, conflicting edit, archive and replay tests before rerunning `make verify-milestone`. M1-004 was not started during this usage checkpoint.
