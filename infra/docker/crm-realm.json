@@ -1,0 +1,42 @@
+{
+  "realm": "crm",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 900,
+  "ssoSessionMaxLifespan": 3600,
+  "clients": [{
+    "clientId": "crm",
+    "protocol": "openid-connect",
+    "enabled": true,
+    "publicClient": false,
+    "secret": "${OIDC_SECRET}",
+    "redirectUris": ["http://localhost:5173/login/oauth2/code/keycloak"],
+    "standardFlowEnabled": true,
+    "implicitFlowEnabled": false,
+    "directAccessGrantsEnabled": false,
+    "serviceAccountsEnabled": false
+  }],
+  "users": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "username": "alice",
+      "firstName": "Alice", "lastName": "Demo",
+      "email": "alice@example.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "${DEMO_PASSWORD}", "temporary": false}]
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "username": "bob",
+      "firstName": "Bob", "lastName": "Demo",
+      "email": "bob@example.test",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "${DEMO_PASSWORD}", "temporary": false}]
+    }
+  ]
+}

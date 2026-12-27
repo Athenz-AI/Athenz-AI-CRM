@@ -1,0 +1,23 @@
+# Local infrastructure
+
+These containers are for synthetic development and CI on a trusted machine. Each has its own bridge network and publishes only to IPv4 loopback. Do not expose the ports through a tunnel, attach unrelated containers or reuse these secrets anywhere. All three images are digest pinned in [compose.yaml](../compose.yaml).
+
+Run from the repository root with Bash, Docker Compose v2+, OpenSSL, psql 18, Python 3 and curl with SigV4 support.
+
+```sh
+scripts/local-init.sh
+docker compose up -d --wait --wait-timeout 240
+scripts/local-check.sh
+```
+
+Initialization creates a private ignored `.env` only when absent. The example documents names. Leave values generated and keep the file private. Run on a filesystem supporting POSIX permissions. A developer with Docker access can read container environments. Avoid sharing resolved Compose config, logs, traces or shell history containing values. For a local shell that needs the environment, use `set -a; source .env; set +a` after checking that the file is trusted. Run `docker compose ps` for health. Stop with `docker compose stop`.
+
+| Service | Version and contract |
+|---|---|
+| db | [PostgreSQL 18.7 Alpine](https://github.com/docker-library/docs/blob/master/postgres/README.md) on 127.0.0.1 port 5434, database crm. The persistent volume mounts at /var/lib/postgresql. Only empty clusters run roles.sql. The bootstrap postgres user is for initialization. Use crm_migrator with MIGRATION_PASSWORD for Flyway and crm_app with DB_PASSWORD for requests. Only the migrator owns the public schema. Migrations must explicitly grant runtime privileges. |
+| identity | [Keycloak 26.8.4](https://github.com/keycloak/keycloak/releases/tag/26.8.4) imports [a realm using environment placeholders](https://www.keycloak.org/server/importExport). Issuer http://localhost:8180/realms/crm with confidential client crm and OIDC_SECRET. Exact callback http://localhost:5173/login/oauth2/code/keycloak. The synthetic verified users alice@example.test and bob@example.test share DEMO_PASSWORD. No live mail. Local HTTP, development mode and disposable identity state require a separate managed TLS and MFA setup before staging. |
+| storage | [SeaweedFS 4.59](https://github.com/seaweedfs/seaweedfs/tree/4.59) in mini mode using ignored .local/objects under the current UID and GID. S3 path-style endpoint http://127.0.0.1:8333, bucket crm-private. S3_ACCESS_KEY and S3_SECRET_KEY are bootstrap credentials. M2 must provision narrower permissions, validate ownership and implement expiring authorized access before accepting documents. |
+
+The smoke test checks database privileges using both logins, the issuer, anonymous listing and object denial, signed listing and a signed write/read/delete cycle. It does not replace browser login, RLS tests or cross-tenant object access tests.
+
+PostgreSQL keeps its original passwords after volume initialization. Keycloak skips an existing realm. Rotating credentials requires coordinated database role changes and identity client updates. Use a separate clean checkout, new Compose project name and fresh volumes and an empty .local/objects directory for a clean bootstrap after stopping the original stack. Never remove existing volumes as a startup workaround.

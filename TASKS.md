@@ -1,0 +1,108 @@
+# Engineering tracker
+
+See [roadmap](ROADMAP.md) for gate criteria and [matrix](docs/product/REQUIREMENTS.md) for migration, module, endpoint, UI, test and report targets keyed by task ID. Dependencies are local task numbers in addition to every prior milestone gate. Implementation may start after predecessor implementation. Acceptance requires predecessor verification. M6 also needs founder approval. Track remediations as new rows and preserve failed evidence.
+
+## M0
+
+|Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
+|---|---|---|---|---|---|---|---|
+|M0-001|CRM-019|P0|-|Architecture, threat model and traceability|Check every CRM ID and gate against both sources|Lost requirements|IN_PROGRESS|
+|M0-002|CRM-001|P0|001|Local identity, database and private object store|Bootstrap from clean inputs, verify versions and private defaults|Exposed secrets|IN_PROGRESS|
+|M0-003|CRM-001|P0|002|Tenant schema, constraints and role separation|Real PostgreSQL migration, runtime role rejects foreign links and missing context|RLS bypass|IN_PROGRESS|
+|M0-004|CRM-001|P0|003|OIDC sign-in, workspace selection and logout|Reject unverified identity, invalid session and missing CSRF, invalidate logout|Session reuse|IN_PROGRESS|
+|M0-005|CRM-001|P0|004|Create workspace and establish owner|Retry returns original ID, changed payload conflicts, owner sees only authorized workspaces|Duplicate tenant|IN_PROGRESS|
+|M0-006|CRM-002|P0|005|Team policy and invitation|Check owner, admin, manager, rep, delivery and read-only matrix, deny implicit operator access|Privilege escalation|IN_PROGRESS|
+|M0-007|CRM-001|P0|006|Accept verified invitation and revoke access|Deny wrong identity, revoked invite and stale session after removal|Stale access|IN_PROGRESS|
+|M0-008|CRM-018|P0|005|Append change metadata atomically|Check tenant, actor, operation, resource, UTC time, request ID and redacted field names, rollback leaves no event|PII exposure|IN_PROGRESS|
+|M0-009|CRM-019|P0|005|API contract and request safety|Validate inputs and response schema, stable code/message/request_id, retry scope, bounded requests and redacted logs|Contract drift|IN_PROGRESS|
+|M0-010|CRM-002|P0|007|Two synthetic workspaces and authorization regression|Forge path, body, header, ID and search scope, test deny on pool reuse, rollback and delayed job after revocation|Cross-tenant disclosure|IN_PROGRESS|
+|M0-011|CRM-019|P0|008,009,010|CI and clean installation|Clean bootstrap then lint, types, schema checks, build, unit, integration and browser tests, retain machine reports|Nonreproducible builds|IN_PROGRESS|
+|M0-012|CRM-001|P0|002|Operational controls|Review migration, restore, rollback and access checklist with external approvals pending|Unavailable providers|IN_PROGRESS|
+
+## M1
+
+|Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
+|---|---|---|---|---|---|---|---|
+|M1-001|CRM-003|P0|-|Manual lead intake|Validate source, channel, permission basis and verification independently, never infer consent|Bad provenance|NOT_STARTED|
+|M1-002|CRM-004|P0|001|Normalize and identify candidates|Preserve originals, test email, domain, E.164, shared numbers, exact and fuzzy matches|False positives|NOT_STARTED|
+|M1-003|CRM-004|P0|002|Explicit survivor selection|Require confirmation, preserve canonical ID, references, timeline and audit in one transaction|Data loss|NOT_STARTED|
+|M1-004|CRM-005|P0|001|Record lifecycle|Create, edit, archive, filter and paginate, show unassigned records to authorized users|Lost updates|NOT_STARTED|
+|M1-005|CRM-002|P0|004|Team and object access|Test all roles for owned, shared, team and unassigned records with API 403 or opaque 404|Overbroad grants|NOT_STARTED|
+|M1-006|CRM-005|P0|004|Typed custom fields|Validate required fields, types, options, definition versions and tenant links|Invalid values|NOT_STARTED|
+|M1-007|CRM-007|P0|004|Configure multiple pipelines|Validate order, names, probabilities and stage rules, seed synthetic agency stages|Invalid pipeline|NOT_STARTED|
+|M1-008|CRM-006|P0|005,007|Qualify and convert|Concurrent retries yield one account/contact/deal set and history, injected failure rolls back, reject foreign links|Orphan records|NOT_STARTED|
+|M1-009|CRM-007|P0|008|Move deal atomically|Stale version conflicts, won needs amount, ISO currency and date, lost needs reason, preserve history|Inconsistent close|NOT_STARTED|
+|M1-010|CRM-008|P0|004|Timeline and activities|Log note, call and meeting with actor, timestamp and scoped links|Invisible attribution|NOT_STARTED|
+|M1-011|CRM-008|P0|010|Assigned follow-up|Check priority, type, dated action, completion, overdue state and audited reassignment|Missed tasks|NOT_STARTED|
+|M1-012|CRM-009|P0|002,006|CSV mapping and dry run|Test encoding, limits, mapping, row errors, duplicates and counts before commit|Unsafe ingestion|NOT_STARTED|
+|M1-013|CRM-003|P0|012|Background CSV intake|Process 10k rows, verify provenance and row errors, cancel and retry without duplicate effects|Partial replay|NOT_STARTED|
+|M1-014|CRM-009|P0|005|Policy-limited export|Verify permitted columns and rows, neutralize spreadsheet formulas and audit each export|Exfiltration|NOT_STARTED|
+|M1-015|CRM-010|P0|005|Scoped lookup|Search names, email, domain and deal title, check filters, suggestions, counts and empty states|Metadata leak|NOT_STARTED|
+|M1-016|CRM-018|P0|008,014|Sales audit coverage|Reconcile conversion, export, merge, assignment and stage events with redacted changes|Audit gaps|NOT_STARTED|
+|M1-017|CRM-019|P0|015|Stable filtered paging|Reject forged and foreign cursors, bound page sizes, verify rate limits and stable ordering|Scope replay|NOT_STARTED|
+
+## M2
+
+|Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
+|---|---|---|---|---|---|---|---|
+|M2-001|CRM-011|P0|-|Capture authorized observations|Require method, URL, type, capture time, provenance, permission and status, label estimates separately|Fabricated evidence|NOT_STARTED|
+|M2-002|CRM-011|P0|001|Private evidence attachment|Check ownership, size, MIME, scanning, expiry, revocation, outage and cross-tenant denial|Leaked files|NOT_STARTED|
+|M2-003|CRM-012|P0|001|Template and service pricing|Allowlist variables, validate quantity, unit, currency, discounts, tax and precision boundaries|Mispricing|NOT_STARTED|
+|M2-004|CRM-012|P0|003|Approve locked versions|Preserve expiry and evidence, prevent submitted edits, require explicit or verified acceptance|False acceptance|NOT_STARTED|
+|M2-005|CRM-012|P0|002,004|Produce authorized PDF|Compare rendered lines and totals with snapshot, reject wrong tenant and expired link|Incorrect document|NOT_STARTED|
+|M2-006|CRM-013|P0|004|Won event consumer|Crash, retry and reopen produce one scope, contacts, price, risks, owner, dates and task set, expose failure and explicit correction|Duplicate delivery|NOT_STARTED|
+|M2-007|CRM-014|P0|006|Scoped measures|Reconcile open stage totals, close-date wins, source, conversion, win rate, stale deals and overdue tasks by timezone, archive and currency|Inflated metrics|NOT_STARTED|
+|M2-008|CRM-015|P0|-|Purpose and channel policy|Deny on missing permission, opt-out and stale authorization, verify revocation history|Unauthorized contact|NOT_STARTED|
+|M2-009|CRM-015|P0|008|Manual communications|Distinguish manually logged activity from delivery, restrict body access and expose disconnected state|False delivery|NOT_STARTED|
+|M2-010|CRM-015|P0|008|Privacy requests|Authorize export and erasure, minimize retained audit data and document backup expiry|Over-retention|NOT_STARTED|
+|M2-011|CRM-018|P0|010|Audit review|Verify role and privacy changes, deny cross-tenant admin access and body leakage|Operator overreach|NOT_STARTED|
+|M2-012|CRM-019|P0|005,011|API access scopes|Check rotation, expiry, least privilege, contract compatibility and rate limits|Credential misuse|NOT_STARTED|
+
+## M3
+
+|Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
+|---|---|---|---|---|---|---|---|
+|M3-001|CRM-017|P0|-|Versioned plans|Seed test-only INR minor units, caps and credit rates, verify upgrade and downgrade retain records|Unapproved prices|NOT_STARTED|
+|M3-002|CRM-017|P0|001|Reserve and settle usage|Race quota reservations, reject excess with actionable error, reconcile duplicate settlement and refund|Overspend|NOT_STARTED|
+|M3-003|CRM-016|P0|002|Retrieve authorized context|Verify minimum selected evidence, tenant and role, timeout, budget and AI-off core operation|Context disclosure|NOT_STARTED|
+|M3-004|CRM-016|P0|003|Review structured suggestions|Test summary, next action and proposal/outreach draft, missing information, edit, reject, approve and no automatic side effects|Invented facts|NOT_STARTED|
+|M3-005|CRM-016|P0|004|Evaluate safety and usefulness|≥200 cases, include injection and contradictions, measure policy, evidence, uncertainty, latency and cost, separate human ratings|Unrated quality|NOT_STARTED|
+|M3-006|CRM-019|P0|-|Backup and isolated recovery|Restore and verify tenant, audit, job and login integrity, record recovery time and data gap, alert on queue lag|Unusable backup|NOT_STARTED|
+
+## M4
+
+|Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
+|---|---|---|---|---|---|---|---|
+|M4-001|CRM-020|P1|-|Gmail authorization|Verify minimal scopes, OAuth state, encrypted token, revocation, expiry and disconnect|Token leakage|NOT_STARTED|
+|M4-002|CRM-020|P1|001|Incremental mailbox sync|Deduplicate threads, reconcile cursor and enforce linked-contact and private reply visibility|Private replies|NOT_STARTED|
+|M4-003|CRM-021|P1|-|Official WhatsApp setup|Bind approved account and templates, handle unmatched replies and delivery/read events|Wrong account|NOT_STARTED|
+|M4-004|CRM-019|P0|001,003|Webhook ingress|Verify raw signature, timestamp, account binding, replay and stale event handling|Spoofed events|NOT_STARTED|
+|M4-005|CRM-015|P0|004|Permitted sends|Recheck consent and recipient, bound rates, separate acceptance and delivery, reconcile unknown results without blind retry|Duplicate send|NOT_STARTED|
+|M4-006|CRM-022|P1|005|Declarative rules|Validate typed lead-created, stage-changed and task-due triggers, conditions and allowed actions|Unsafe execution|NOT_STARTED|
+|M4-007|CRM-022|P1|006|Durable execution|Bound loops, backoff and retries, recheck permissions and suppression, audit dead-letter replay|Runaway jobs|NOT_STARTED|
+|M4-008|CRM-023|P1|-|Assignment routing|Verify concurrent round robin by service and availability, manual overrides and no eligible seller|Unfair assignment|NOT_STARTED|
+|M4-009|CRM-026|P1|004|Sandbox checkout|Verify selected plan, trial boundaries, signed replay, stale cancellation, failed payment grace and read-only behavior|Wrong charge|NOT_STARTED|
+|M4-010|CRM-017|P0|009|Metered account lifecycle|Verify period, taxes, credits, hard caps, authorized overages, alerts, downgrade and provider reconciliation|Unbounded bill|NOT_STARTED|
+|M4-011|CRM-018|P0|007,009|Connector and billing audit|Test change metadata, unlink, replay and support access without sensitive values|Missing trail|NOT_STARTED|
+|M4-012|CRM-026|P1|010,011|Staging readiness|Drill onboarding, export, backup, recovery, incident response and least privilege, document legal and provider decisions|Missing approval|NOT_STARTED|
+
+## M5
+
+|Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
+|---|---|---|---|---|---|---|---|
+|M5-001|CRM-020|P1|-|Outlook connection|Repeat mailbox permission, cursor, expiry and delivery suite against approved sandbox|Sync drift|NOT_STARTED|
+|M5-002|CRM-024|P1|001|Sequence scheduling|Test timezone and business hours, delays, cancellation, reply, opt-out, bounce, complaint, rate cap and final recheck|Unwanted outreach|NOT_STARTED|
+|M5-003|CRM-025|P1|-|Public capture|Test validation, abuse limits, provenance, revocation and scoped destination|Spam|NOT_STARTED|
+|M5-004|CRM-025|P1|001|Calendar booking|Verify conflicts, timezone changes, retries and visible manual fallback|Double booking|NOT_STARTED|
+|M5-005|CRM-027|P1|-|Forecast and team reports|Reconcile weighted pipeline, aging, velocity and cohort conversion by currency, show formula and team scope|Mixed currencies|NOT_STARTED|
+|M5-006|CRM-028|P1|-|Delegated provisioning|Revoke access in flight, prohibit implicit content sharing and cross-client aggregation|Partner leakage|NOT_STARTED|
+|M5-007|CRM-028|P1|006|Guided migration and launch review|Verify tenant-specific migration, capture through billing E2E, independent security review, load, rollback, incident, export and founder evidence|Unproved operations|NOT_STARTED|
+
+## M6
+
+|Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
+|---|---|---|---|---|---|---|---|
+|M6-001|CRM-029|P2|-|Custom objects|Validate typed relations, prohibit arbitrary SQL and code|Execution risk|NOT_STARTED|
+|M6-002|CRM-029|P2|001|App extensibility|Test revocation, tenant scope and delivery isolation|Third-party access|NOT_STARTED|
+|M6-003|CRM-030|P2|-|Enterprise identity|Verify provisioning, offboarding and session revocation|Stale grants|NOT_STARTED|
+|M6-004|CRM-030|P2|003|Enterprise policy|Verify field restrictions, retention and isolation per reviewed threat model|Unsupported claims|NOT_STARTED|

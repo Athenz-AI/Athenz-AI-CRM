@@ -1,0 +1,67 @@
+name: athenz-crm-local
+
+services:
+  db:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_DB: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/local-init.sh}
+      DB_PASSWORD: ${DB_PASSWORD:?Run scripts/local-init.sh}
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?Run scripts/local-init.sh}
+    ports: ["127.0.0.1:5434:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/docker/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$DB_PASSWORD\" psql -h 127.0.0.1 -U crm_app -d crm -c 'select 1'"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [database]
+
+  identity:
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:8180
+      KC_HEALTH_ENABLED: "true"
+      OIDC_SECRET: ${OIDC_SECRET:?Run scripts/local-init.sh}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Run scripts/local-init.sh}
+    ports: ["127.0.0.1:8180:8080"]
+    volumes:
+      - ./infra/docker/crm-realm.json:/opt/keycloak/data/import/crm-realm.json:ro
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /realms/crm/.well-known/openid-configuration HTTP/1.1\r\nHost: localhost:8180\r\nConnection: close\r\n\r\n' >&3
+          read -r _ code _ <&3
+          [[ $$code == 200 ]]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+    networks: [identity]
+
+  storage:
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Run scripts/local-init.sh}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Run scripts/local-init.sh}
+      S3_BUCKET: crm-private
+    ports: ["127.0.0.1:8333:8333"]
+    volumes:
+      - ./.local/objects:/data
+    user: "${LOCAL_UID:?Run scripts/local-init.sh}:${LOCAL_GID:?Run scripts/local-init.sh}"
+    networks: [storage]
+
+volumes:
+  postgres-data:
+  objects:
+
+networks:
+  database: {}
+  identity: {}
+  storage: {}
