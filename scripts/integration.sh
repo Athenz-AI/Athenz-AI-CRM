@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/tooling-env.sh
 source scripts/local-env.sh
 docker compose start --wait --wait-timeout 240 db identity
 db=crm_it_$(openssl rand -hex 8)
@@ -13,7 +14,7 @@ GRANT USAGE ON SCHEMA public TO crm_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE crm_migrator REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 SQL
 export DB_URL="jdbc:postgresql://localhost:5434/$db"
-(cd apps/api && ./mvnw -B -ntp clean verify)
+scripts/maven.sh -B -ntp clean verify
 # Independent, read-only examination of the disposable test database.
 admin psql -U postgres -d "$db" -v ON_ERROR_STOP=1 <<'SQL'
 DO $$

@@ -7,34 +7,34 @@ bootstrap:
 	scripts/local-init.sh
 	docker compose up -d --wait --wait-timeout 240
 	scripts/local-check.sh
-	cd apps/web && npm ci && npx --no-install playwright install --only-shell chromium
+	source scripts/tooling-env.sh && cd apps/web && npm ci && npx --no-install playwright install --only-shell chromium
 	$(MAKE) migrate seed-demo
 
 migrate:
-	source scripts/local-env.sh && cd apps/api && ./mvnw -B -ntp test '-Dtest=LocalData#migrated'
+	source scripts/local-env.sh && scripts/maven.sh -B -ntp test '-Dtest=LocalData#migrated'
 
 seed-demo:
-	source scripts/local-env.sh && cd apps/api && ./mvnw -B -ntp test '-Dtest=LocalData#seed'
+	source scripts/local-env.sh && scripts/maven.sh -B -ntp test '-Dtest=LocalData#seed'
 
 build:
-	cd apps/api && ./mvnw -B -ntp package
-	cd apps/web && npm run build
+	scripts/maven.sh -B -ntp package
+	source scripts/tooling-env.sh && cd apps/web && npm run build
 
 dev: build
 	scripts/app.sh dev
 
 lint:
-	cd apps/api && ./mvnw -B -ntp clean test-compile
-	cd apps/web && npm run lint
+	scripts/maven.sh -B -ntp clean test-compile
+	source scripts/tooling-env.sh && cd apps/web && npm run lint
 	for f in scripts/*.sh; do bash -n "$$f"; done
 
 typecheck:
-	cd apps/web && npm run typecheck
-	cd apps/api && ./mvnw -B -ntp test-compile
+	source scripts/tooling-env.sh && cd apps/web && npm run typecheck
+	scripts/maven.sh -B -ntp test-compile
 
 test:
-	cd apps/api && ./mvnw -B -ntp test
-	cd apps/web && npm test
+	scripts/maven.sh -B -ntp test
+	source scripts/tooling-env.sh && cd apps/web && npm test
 
 test-integration:
 	scripts/integration.sh
@@ -44,13 +44,13 @@ test-e2e: build
 
 test-security: test-integration
 	scripts/local-check.sh
-	cd apps/web && npm audit --audit-level=high
+	source scripts/tooling-env.sh && cd apps/web && npm audit --audit-level=high
 
 contract:
 	python3 scripts/contract.py --check
 
 verify-milestone: contract lint typecheck test-security
-	cd apps/web && npm test && npm run build
+	source scripts/tooling-env.sh && cd apps/web && npm test && npm run build
 	scripts/app.sh test-e2e
 	python3 scripts/evidence.py
 

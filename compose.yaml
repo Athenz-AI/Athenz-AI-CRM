@@ -10,7 +10,7 @@ services:
       MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?Run scripts/local-init.sh}
     ports: ["127.0.0.1:5434:5432"]
     volumes:
-      - postgres-data:/var/lib/postgresql
+      - ./.local/postgres:/var/lib/postgresql
       - ./infra/docker/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "PGPASSWORD=\"$$DB_PASSWORD\" psql -h 127.0.0.1 -U crm_app -d crm -c 'select 1'"]
@@ -28,7 +28,9 @@ services:
       OIDC_SECRET: ${OIDC_SECRET:?Run scripts/local-init.sh}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?Run scripts/local-init.sh}
     ports: ["127.0.0.1:8180:8080"]
+    user: "${LOCAL_UID:?Run scripts/local-init.sh}:0"
     volumes:
+      - ./.local/keycloak-h2:/opt/keycloak/data/h2
       - ./infra/docker/crm-realm.json:/opt/keycloak/data/import/crm-realm.json:ro
     healthcheck:
       test:
@@ -56,10 +58,6 @@ services:
       - ./.local/objects:/data
     user: "${LOCAL_UID:?Run scripts/local-init.sh}:${LOCAL_GID:?Run scripts/local-init.sh}"
     networks: [storage]
-
-volumes:
-  postgres-data:
-  objects:
 
 networks:
   database: {}
