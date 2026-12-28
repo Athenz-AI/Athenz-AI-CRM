@@ -11,6 +11,7 @@ lead = java.parent / 'leads'
 controller += (lead / 'LeadController.java').read_text()
 customer = java.parent / 'customers'
 controller += (customer / 'CustomerController.java').read_text()
+controller += (customer / 'ConversionController.java').read_text()
 access = java.parent / 'access'
 controller += (access / 'AccessController.java').read_text()
 custom = java.parent / 'fields'
@@ -20,6 +21,7 @@ controller += (pipeline / 'PipelineController.java').read_text()
 service = (java / 'WorkspaceService.java').read_text()
 service += (lead / 'LeadService.java').read_text() + (lead / 'LeadDraft.java').read_text()
 service += (customer / 'CustomerData.java').read_text()
+service += (customer / 'ConversionService.java').read_text()
 service += (access / 'AccessService.java').read_text()
 service += (custom / 'FieldService.java').read_text()
 service += (pipeline / 'PipelineService.java').read_text()
@@ -96,11 +98,21 @@ schemas['FieldEdit'] = record(**definition, version=version)
 schemas['FieldView'] = record(id=uuid, **definition, version=version)
 schemas['FieldValue'] = record(fieldId=uuid, version=version, value=dict(text,minLength=1,maxLength=500))
 custom_values = dict(collection('FieldValue'),maxItems=20)
+schemas['Qualification'] = record(version=version)
+schemas['ConversionDraft'] = record(version=version, pipelineId=uuid, dealTitle=dict(text,minLength=1,maxLength=160),
+                                    accountId=nullable_uuid, contactId=nullable_uuid,
+                                    accountCustomFields=custom_values, contactCustomFields=custom_values)
+schemas['ConversionDraft']['required'] = ['version', 'pipelineId', 'dealTitle']
+schemas['ConversionDraft']['description'] = (
+    'Select an existing account with an optional contact linked to that account, or omit both for new records. '
+    'Custom field inputs apply only to newly created records.')
+schemas['ConversionView'] = record(leadId=uuid, version=version, status=dict(text,enum=['NEW','QUALIFIED','CONVERTED']),
+                                   accountId=nullable_uuid, contactId=nullable_uuid, dealId=nullable_uuid)
 schemas['LeadDraft'] = record(**lead_fields, unassigned={'type': 'boolean'}, customFields=custom_values)
 schemas['LeadDraft']['required'] = ['name','source','channel','provenance','permissionBasis']
 schemas['LeadView'] = record(id=uuid, **lead_fields, verification=dict(text, enum=['UNVERIFIED']),
                              createdAt=dict(text, format='date-time'), merged={'type':'boolean'}, possibleDuplicate={'type':'boolean'},
-                             version=version, ownerId=nullable_uuid, archivedAt=nullable_timestamp)
+                             version=version, ownerId=nullable_uuid, archivedAt=nullable_timestamp, converted={'type':'boolean'})
 schemas['LeadEdit'] = record(version=version, **{field: lead_fields[field] for field in ('name','company','email','phone','domain')})
 schemas['LeadEdit']['properties']['customFields'] = custom_values
 schemas['LeadArchive'] = record(version=version)
@@ -157,6 +169,9 @@ routes = [
     ('GET', '/workspaces/{id}/leads/{lead}/candidates', 'leadCandidates', None,
      dict(collection('DuplicateCandidate'), maxItems=10)),
     ('POST', '/workspaces/{id}/leads/{lead}/merge', 'mergeLead', 'MergeLead', ref('LeadMerged')),
+    ('POST', '/workspaces/{id}/leads/{lead}/qualification', 'qualifyLead', 'Qualification', ref('ConversionView')),
+    ('GET', '/workspaces/{id}/leads/{lead}/conversion', 'getConversion', None, ref('ConversionView')),
+    ('POST', '/workspaces/{id}/leads/{lead}/conversion', 'convertLead', 'ConversionDraft', ref('ConversionView')),
     ('DELETE', '/workspaces/{id}/members/{member}', 'revoke', None, None)
 ]
 for model in customer_fields:
@@ -203,7 +218,7 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'editLead', 'archiveLead', 'editField', 'editPipeline'} | customer_edit | access_edit:
+        if action not in {'editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
@@ -219,8 +234,14 @@ for verb, path, action, body, response in routes:
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
                                      description='Invalid record or version')
         op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version or inactive lead')
-    if action in customer_create | {'createTeam', 'createField', 'createPipeline'}:
+    if action in customer_create | {'createTeam', 'createField', 'createPipeline', 'convertLead'}:
         op['responses']['201'] = op['responses'].pop('200')
+    if action in {'getConversion', 'qualifyLead', 'convertLead'}:
+        op['responses']['403'] = dict(json_body(ref('Error')), description='Sales access required')
+        op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable workspace, record, field or pipeline')
+    if action in {'qualifyLead', 'convertLead'}:
+        op['responses']['400'] = dict(json_body(ref('Error')), description='Invalid qualification or conversion input')
+        op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version, inactive lead, incompatible links or conflicting replay')
     if action in {'listPipelines', 'createPipeline', 'editPipeline'}:
         op['responses']['403'] = dict(json_body(ref('Error')), description='Sales access for reading, owner or administrator for writing')
         op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable workspace, pipeline, cursor or stage')

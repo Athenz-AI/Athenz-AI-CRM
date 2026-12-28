@@ -2,7 +2,13 @@
 
 Status is in progress. M0 is verified. M1 starts at `ba34be3`.
 
-The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-008 through M1-018 remain open.
+The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-009 through M1-018 remain open.
+
+## M1-008 qualification and conversion
+
+ConversionIT checks role and tenant boundaries, version conflicts, concurrent replay, linked UUID filtering, canonical lead protection and rollback after account creation. The database gate reconciles qualification events, deals and receipts. Chromium verifies qualification, conversion and the linked account, contact and stored custom value.
+
+The first gate found a receipt refresh race. The fix preserved the results when the query moved to the new lead version. The second gate passed conversion but timed out waiting for the workspace list before the six-width layout test. A bounded 15-second login wait resolved that startup failure. The third `make verify-milestone` exited 0 with 39 Java unit, 91 PostgreSQL integration, 32 frontend and 8 Chromium passes. There were zero failures, skips or npm audit findings. Coverage was 1032/1060 lines and 557/708 branches. Log is `.local/m1-008-release.log`.
 
 ## M1-007 configurable pipelines
 

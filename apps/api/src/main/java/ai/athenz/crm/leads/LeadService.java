@@ -26,7 +26,7 @@ class LeadService {
     record LeadView(UUID id, String name, String company, String email, String phone, String domain,
                     String source, String channel, String provenance, String permissionBasis, String verification,
                     OffsetDateTime createdAt, boolean merged, boolean possibleDuplicate,
-                    long version, UUID ownerId, OffsetDateTime archivedAt) {}
+                    long version, UUID ownerId, OffsetDateTime archivedAt, boolean converted) {}
     record LeadEdit(Long version,String name,String company,String email,String phone,String domain,List<FieldValue> customFields) {}
     record LeadArchive(Long version) {}
     enum State { ACTIVE, ARCHIVED, ALL }
@@ -43,6 +43,7 @@ class LeadService {
         select lead.id,lead.name,lead.company,lead.email,lead.phone,lead.domain,lead.source,lead.channel,
           lead.provenance,lead.permission_basis,lead.verification,lead.created_at,lead.merged_at is not null as merged,
           lead.version,lead.owner_id,lead.archived_at,
+          exists (select from lead_conversions c where c.tenant_id=lead.tenant_id and c.lead_id=lead.id) as converted,
           exists (select 1 from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id
              and other.merged_at is null and other.archived_at is null
              and ((lead.email_key<>'' and other.email_key=lead.email_key)

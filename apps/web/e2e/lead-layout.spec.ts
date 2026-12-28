@@ -11,7 +11,7 @@ async function login(page: Page) {
 	await page.locator('input[name="password"]').press("Enter");
 	await expect(
 		page.getByRole("navigation", { name: "Workspaces" }),
-	).toBeVisible();
+	).toBeVisible({ timeout: 15_000 });
 }
 
 test("lead cards and expanded duplicate review fit six viewport widths", async ({

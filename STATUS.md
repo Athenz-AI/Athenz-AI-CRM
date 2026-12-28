@@ -1,16 +1,22 @@
 # Engineering handoff · 28 December 2026
 
+## M1-008 · Qualification and transactional conversion
+
+V14 adds versioned qualification and atomic conversion to an authorized account, contact and one deal. The conversion receipt preserves the original lead and filters linked IDs according to current access. Canonical merge protection, replay, rollback, audit reconciliation and responsive browser regressions passed.
+
+The full local gate passed 170 tests with zero failures or skips. Earlier browser failures are recorded in the acceptance evidence. Eight of 18 M1 tasks are verified. Next is M1-009 deal lifecycle and atomic stage moves, followed by activities and follow-up tasks. M0 remains the last accepted milestone.
+
 ## M1-007 · Configurable sales pipelines
 
 V13 seeds the Agency pipeline and stores immutable stage revisions. Owners and admins can create multiple pipelines and edit names, order and probabilities. Stage IDs and outcomes survive edits. PostgreSQL applies workspace and role policies and records an audit event with every revision.
 
-The full gate passed 157 cases with zero failures or skips. Seven of 18 M1 tasks are verified. M1-008 qualification and transactional conversion is next, followed by deal lifecycle and stage moves in M1-009. M0 remains the last accepted milestone.
+Commit `a7ddd03` is on GitHub main and passed hosted verification. The full gate passed 157 cases with zero failures or skips. Seven of 18 M1 tasks are verified. [Hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52265125554). M0 remains the last accepted milestone.
 
 ## M1-006 · Typed custom fields
 
 V12 adds tenant-scoped definitions and profile values for leads, accounts and contacts. Owners and admins manage text, number, date, boolean and choice definitions. Sales users can edit values through authorized profile writes. Reads follow parent record visibility, and changes are audited in the same transaction.
 
-Commit `72e85f5` is on GitHub main. The full local gate passed 143 tests with zero failures or skips. M1-007 pipeline configuration is in verification, followed by conversion and deal lifecycle. [Hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52264415278). Six of 18 tasks are verified. M0 remains the last accepted milestone.
+Commit `72e85f5` is on GitHub main. The full local gate passed 143 tests with zero failures or skips. Hosted verification passed. [Hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52264415278). Six of 18 tasks are verified. M0 remains the last accepted milestone.
 
 ## M1-005 · Sales team and record access
 

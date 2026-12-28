@@ -221,3 +221,59 @@ test("pipeline configuration preserves order, probabilities and fixed outcomes",
 	await expect(stages.nth(3)).toContainText("100%WON");
 	await expect(stages.nth(4)).toContainText("0%LOST");
 });
+
+test("qualification and conversion create linked customers and expose the deal receipt", async ({
+	page,
+}) => {
+	await openWorkspace(page);
+	await page.getByRole("button", { name: "Accounts", exact: true }).click();
+	await page.getByRole("button", { name: "Manage custom fields" }).click();
+	await page.getByRole("button", { name: "New field" }).click();
+	await page.getByLabel("Field name").fill("Customer segment");
+	await page.getByLabel(/Required for new/).check();
+	await page.getByRole("button", { name: "Save field" }).click();
+	await expect(
+		page.getByRole("button", { name: "Edit field Customer segment" }),
+	).toBeVisible();
+	await page.getByRole("button", { name: "Leads", exact: true }).click();
+	await page.getByRole("button", { name: "New lead" }).click();
+	await page.getByLabel("Lead name").fill("Erin Example");
+	await page
+		.getByRole("textbox", { name: "Company", exact: true })
+		.fill("Solar agency");
+	await page.getByLabel("Lead email").fill("erin@example.test");
+	await page.getByLabel("Source", { exact: true }).selectOption("REFERRAL");
+	await page.getByLabel("Channel", { exact: true }).selectOption("EMAIL");
+	await page.getByLabel("Source details").fill("Synthetic referral");
+	await page.getByRole("button", { name: "Save lead" }).click();
+	await page
+		.getByRole("button", { name: "Qualification and conversion" })
+		.click();
+	await page.getByRole("button", { name: "Qualify lead" }).click();
+	const form = page.getByRole("form", { name: "Convert qualified lead" });
+	await form.getByLabel("Deal title").fill("Website renewal");
+	await form
+		.getByRole("combobox", { name: "Pipeline", exact: true })
+		.selectOption({ label: "Agency" });
+	await form.getByLabel("Customer segment").fill("Services");
+	await form.getByRole("button", { name: "Convert lead" }).click();
+	const receipt = page.getByRole("region", { name: "Conversion results" });
+	await expect(receipt.locator("dd")).toHaveCount(3);
+	const ids = await receipt.locator("dd").allTextContents();
+	expect(new Set(ids).size).toBe(3);
+	for (const id of ids) expect(id).toMatch(/^[a-f0-9-]{36}$/i);
+	await expect(
+		page.getByRole("button", { name: /Review duplicates/ }),
+	).toHaveCount(0);
+	await page.getByRole("button", { name: "Accounts", exact: true }).click();
+	await expect(page.getByText("Solar agency", { exact: true })).toBeVisible();
+	await page.getByText("Custom fields", { exact: true }).click();
+	await expect(page.getByText("Services", { exact: true })).toBeVisible();
+	await page.getByRole("button", { name: "Contacts", exact: true }).click();
+	await expect(page.getByText("Erin Example", { exact: true })).toBeVisible();
+	await page.getByText("Contact details", { exact: true }).click();
+	await expect(page.getByText("Solar agency", { exact: true })).toBeVisible();
+	await page.getByRole("button", { name: "Leads", exact: true }).click();
+	await page.getByRole("button", { name: "Conversion details" }).click();
+	await expect(receipt.locator("dd")).toHaveText(ids);
+});

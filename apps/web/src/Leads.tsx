@@ -10,6 +10,7 @@ import {
 	type Session,
 	type Workspace,
 } from "./api";
+import { Conversion } from "./Conversion";
 import { FieldDetails, useFieldInputs } from "./Fields";
 import {
 	ArchiveRecord,
@@ -544,6 +545,9 @@ export function Leads({
 								<div>
 									<p>{permissions[lead.permissionBasis]}</p>
 									<StatusBadge>Unverified</StatusBadge>
+									{lead.converted && (
+										<StatusBadge tone="success">Converted</StatusBadge>
+									)}
 									{lead.archivedAt && <StatusBadge>Archived</StatusBadge>}
 									{lead.ownerId === null && (
 										<StatusBadge>Unassigned</StatusBadge>
@@ -552,7 +556,7 @@ export function Leads({
 										<StatusBadge tone="warning">Possible duplicate</StatusBadge>
 									)}
 								</div>
-								{!lead.archivedAt && !lead.merged && (
+								{!lead.archivedAt && !lead.merged && !lead.converted && (
 									<DuplicateReview
 										workspace={workspace.id}
 										session={session}
@@ -579,6 +583,14 @@ export function Leads({
 									/>
 								)}
 								<FieldDetails record={lead} />
+								{!lead.merged && (!lead.archivedAt || lead.converted) && (
+									<Conversion
+										lead={lead}
+										workspace={workspace.id}
+										session={session}
+										onChanged={changed}
+									/>
+								)}
 								<details className="lead-source">
 									<summary>Source details</summary>
 									<p>{lead.provenance}</p>

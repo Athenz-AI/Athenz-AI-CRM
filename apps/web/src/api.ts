@@ -88,6 +88,7 @@ const lead = recordMeta.extend({
 	]),
 	verification: z.enum(["UNVERIFIED"]),
 	merged: z.boolean(),
+	converted: z.boolean(),
 	possibleDuplicate: z.boolean(),
 });
 const account = recordMeta.extend({
@@ -103,6 +104,24 @@ const contact = recordMeta.extend({
 	provenance: z.string(),
 });
 const leadMerged = z.object({ sourceId: z.uuid(), survivorId: z.uuid() });
+const conversion = z.object({
+	leadId: z.uuid(),
+	version: z.int().positive(),
+	status: z.enum(["NEW", "QUALIFIED", "CONVERTED"]),
+	accountId: z.uuid().nullable(),
+	contactId: z.uuid().nullable(),
+	dealId: z.uuid().nullable(),
+});
+export type ConversionView = z.infer<typeof conversion>;
+export type ConversionDraft = {
+	version: number;
+	pipelineId: string;
+	dealTitle: string;
+	accountId?: string;
+	contactId?: string;
+	accountCustomFields?: FieldValue[];
+	contactCustomFields?: FieldValue[];
+};
 const duplicateCandidate = entry.extend({
 	name: z.string(),
 	company: z.string(),
@@ -120,6 +139,7 @@ export type LeadInput = Omit<
 	| "verification"
 	| "possibleDuplicate"
 	| "merged"
+	| "converted"
 > & { unassigned?: boolean; customFields?: FieldValue[] };
 export type Lead = z.infer<typeof lead>;
 export type Account = z.infer<typeof account>;
@@ -227,6 +247,40 @@ function updateRecord<T>(
 	});
 }
 export const api = {
+	conversion: (workspace: string, lead: string, signal: AbortSignal) =>
+		request(
+			`/v1/workspaces/${workspace}/leads/${lead}/conversion`,
+			conversion,
+			{ signal },
+		),
+	qualify: (workspace: string, lead: string, version: number, csrf: string) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/leads/${lead}/qualification`,
+			conversion,
+			"POST",
+			{ version },
+			csrf,
+		),
+	convert: (
+		workspace: string,
+		lead: string,
+		draft: ConversionDraft,
+		key: string,
+		csrf: string,
+	) =>
+		request(
+			`/v1/workspaces/${workspace}/leads/${lead}/conversion`,
+			conversion,
+			{
+				method: "POST",
+				headers: {
+					"X-CSRF-TOKEN": csrf,
+					"Content-Type": "application/json",
+					"Idempotency-Key": key,
+				},
+				body: JSON.stringify(draft),
+			},
+		),
 	pipelines: (workspace: string, signal: AbortSignal, cursor: Cursor) =>
 		request(
 			`/v1/workspaces/${workspace}/pipelines${query(cursor)}`,
@@ -494,6 +548,7 @@ export const api = {
 };
 
 export const wireSchemas = {
+	ConversionView: conversion,
 	PipelineView: pipeline,
 	StageView: stage,
 	FieldView: field,

@@ -82,3 +82,9 @@ A merge does not attest identity or transfer consent. Before enabling outbound a
 V13 stores tenant-local pipeline definitions and immutable ordered stage revisions. Workspace creation and migration of existing workspaces seed the Agency template. Owners and admins can configure several pipelines through `/v1/workspaces/{id}/pipelines`. Sales roles can read the current revision. The list uses an exclusive pipeline ID cursor with up to 100 pipelines per page.
 
 Stages have integer probabilities and a stable ID within the pipeline. A revision has one or more open stages followed by Won and Lost. Edits may rename and reorder stages and add open stages. They preserve existing stage IDs and outcomes so future deal history can refer to the original revision. The service and database check the stage sequence and retain every revision. Each revision writes a redacted audit event in the same transaction.
+
+## Qualification and conversion
+
+V14 records explicit qualification on the existing lead and advances its lifecycle version. Conversion locks the workspace, checks the current lead version and creates or reuses an authorized account and contact. It creates one deal at the first open stage of the chosen pipeline revision. The source lead and its history remain available. Converted leads cannot be archived by merging them into another lead.
+
+Qualification, conversion and customer writes emit transactional audit records. A conversion receipt binds the idempotency key to the actor, lead and normalized request. The deal and receipt commit together. Receipt responses redact account, contact or deal IDs outside the caller's current access. New account names derived from a lead company are limited to the account name's 120-character limit. The lead retains the original value.
