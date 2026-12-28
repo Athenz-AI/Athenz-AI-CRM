@@ -47,4 +47,14 @@ V6 adds an index over tenant, three-character company prefix, creation time and 
 
 V7 records explicit lead merges in an append-only relation with tenant-consistent source and survivor references, a workspace and actor scoped request key, and the original audit correlation. A restricted trigger serializes against workspace mutations, marks the source inactive for listing, and writes the `lead.merged` event atomically. It rejects chains and cycles by allowing only an active source without incoming references and an active survivor. No lead fields or prior events are copied, overwritten or deleted. Existing creation receipts remain on the original rows. Future timeline and conversion features must resolve canonical IDs through the recorded relationship.
 
+V8 adds ordinary lead archival via `archived_at`. This is distinct from merge retirement and preserves record details and creation receipts. Active lists and duplicate lookup exclude both kinds of retirement. Ordinary archive filters omit merged rows, and the merge trigger rejects ordinarily archived sources and survivors. A canonical survivor can be ordinarily archived while its canonical references remain intact.
+
+Lead identity changes and archival require the current positive version. Each successful write increments it and appends an audit event with the actor, request ID, version and changed field names. Intake provenance and the creation fingerprint remain immutable. Owner and admin can create unassigned leads. Manager and rep access remains limited to owned leads. A visible creation receipt survives ordinary archive. Future ownership transfer must keep the uniqueness guarantee while avoiding leakage of a receipt the caller can no longer see.
+
+## Accounts and contacts
+
+V9 adds separate account and contact records with forced row security, a tenant-scoped owner membership, a creation receipt and an optimistic version. A contact can link to a visible active account in the same workspace. The composite foreign key preserves tenant consistency, and archiving the account preserves existing links. New links to archived accounts are rejected. A metadata-only audit trigger writes in the same transaction as each successful mutation.
+
+The [API contract](../../packages/api-contract/openapi.json) defines lead, account and contact profile and archive requests. List endpoints accept state, ownership, a page limit from 1 to 100 and an exclusive record ID cursor within the selected visible set. Ordering is descending by creation time and ID. A stale write returns 409. A record outside the caller's scope returns 404. Deals depend on the pipeline and conversion work. Team shares and reassignment are tracked in M1-005.
+
 A merge does not attest identity or transfer consent. Before enabling outbound activity for canonical records, reconciliation must consult the retained sources and resolve any conflicting or restrictive permission markers explicitly.

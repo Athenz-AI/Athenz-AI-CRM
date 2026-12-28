@@ -761,3 +761,40 @@ dialog .primary {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+.record-filters,
+.record-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 0.65rem;
+}
+.record-filters {
+	margin-block: 0.75rem;
+}
+.record-filters label {
+	display: grid;
+	gap: 0.25rem;
+}
+.record-lifecycle {
+	grid-column: 1 / -1;
+	min-width: 0;
+}
+.record-details {
+	overflow-wrap: anywhere;
+}
+.record-details dt {
+	font-weight: 600;
+}
+.record-details dd {
+	margin: 0 0 0.5rem;
+}
+.lead-form .record-checkbox {
+	display: flex;
+	align-items: center;
+	align-self: end;
+	gap: 0.5rem;
+}
+.record-checkbox input {
+	width: auto;
+}

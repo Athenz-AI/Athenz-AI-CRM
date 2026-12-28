@@ -1,0 +1,484 @@
+import {
+	useInfiniteQuery,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { useId, useRef, useState } from "react";
+import {
+	type Account,
+	api,
+	type Contact,
+	type CustomerKind,
+	recordPageSize,
+	type Session,
+	type Workspace,
+} from "./api";
+import {
+	ArchiveRecord,
+	RecordError,
+	RecordFilterControls,
+	RecordPager,
+	useRecordPages,
+} from "./RecordControls";
+
+type Customer = Account | Contact;
+
+export function Customers({
+	kind,
+	workspace,
+	session,
+}: {
+	kind: CustomerKind;
+	workspace: Workspace;
+	session: Session;
+}) {
+	const query = useQueryClient();
+	const pages = useRecordPages();
+	const [newForm, setNewForm] = useState(false);
+	const [notice, setNotice] = useState("");
+	const scope = [kind, workspace.id, session.email];
+	const noun = kind === "accounts" ? "account" : "contact";
+	const heading = kind === "accounts" ? "Accounts" : "Contacts";
+	const canLeaveUnassigned =
+		workspace.role === "OWNER" || workspace.role === "ADMIN";
+	const rows = useQuery({
+		queryKey: [...scope, pages.filters],
+		queryFn: ({ signal }): Promise<Customer[]> =>
+			api[kind](workspace.id, pages.filters, signal),
+		refetchInterval: 30000,
+	});
+	async function changed(message: string) {
+		setNotice(message);
+		await query.invalidateQueries({ queryKey: scope });
+	}
+	return (
+		<section aria-label={heading} className="lead-section">
+			<div className="lead-toolbar">
+				<h2>{heading}</h2>
+				<button
+					type="button"
+					className="primary"
+					aria-expanded={newForm}
+					onClick={() => setNewForm(!newForm)}
+				>
+					{newForm ? "Close form" : `New ${noun}`}
+				</button>
+			</div>
+			<RecordFilterControls
+				pages={pages}
+				canSeeUnassigned={canLeaveUnassigned}
+			/>
+			{notice && <p role="status">{notice}</p>}
+			{newForm && (
+				<CustomerForm
+					kind={kind}
+					workspace={workspace.id}
+					session={session}
+					canLeaveUnassigned={canLeaveUnassigned}
+					onCancel={() => setNewForm(false)}
+					onSaved={async () => {
+						setNewForm(false);
+						pages.reset();
+						await changed(`${heading.slice(0, -1)} created.`);
+					}}
+				/>
+			)}
+			{rows.isPending && <p role="status">Loading {kind}…</p>}
+			<RecordError error={rows.error} />
+			{rows.isSuccess &&
+				(rows.data.length ? (
+					<ul aria-label={`${heading} records`} className="panel lead-list">
+						{rows.data.map((record) => (
+							<CustomerCard
+								key={record.id}
+								record={record}
+								kind={kind}
+								workspace={workspace.id}
+								session={session}
+								onChanged={changed}
+							/>
+						))}
+					</ul>
+				) : (
+					<p>No {kind} on this page.</p>
+				))}
+			<RecordPager pages={pages} rows={rows.data} noun={kind} />
+		</section>
+	);
+}
+
+function CustomerCard({
+	record,
+	kind,
+	workspace,
+	session,
+	onChanged,
+}: {
+	record: Customer;
+	kind: CustomerKind;
+	workspace: string;
+	session: Session;
+	onChanged: (message: string) => Promise<void>;
+}) {
+	const [details, setDetails] = useState(false);
+	const [edit, setEdit] = useState<Customer>();
+	const noun = kind === "accounts" ? "account" : "contact";
+	const label = kind === "accounts" ? "Account" : "Contact";
+	const detail = useQuery({
+		queryKey: [kind, workspace, session.email, record.id],
+		queryFn: ({ signal }) => api.customer(workspace, kind, record.id, signal),
+		enabled: details,
+	});
+	return (
+		<li className="lead-card">
+			<div className="lead-identity">
+				<strong className="lead-name" title={record.name}>
+					{record.name}
+				</strong>
+			</div>
+			<div className="lead-contact-values">
+				{"domain" in record && record.domain && <span>{record.domain}</span>}
+				{"email" in record && record.email && (
+					<span className="lead-email" title={record.email}>
+						{record.email}
+					</span>
+				)}
+				{"phone" in record && record.phone && <span>{record.phone}</span>}
+			</div>
+			<div>
+				<span className="status-badge">
+					{record.archivedAt ? "Archived" : "Active"}
+				</span>
+				{record.ownerId === null && (
+					<span className="status-badge">Unassigned</span>
+				)}
+			</div>
+			<details
+				className="lead-source"
+				onToggle={(event) => setDetails(event.currentTarget.open)}
+			>
+				<summary>{label} details</summary>
+				{details && detail.isPending && <p role="status">Loading details…</p>}
+				{details && <RecordError error={detail.error} />}
+				{details && detail.isSuccess && (
+					<CustomerDetails
+						record={detail.data}
+						workspace={workspace}
+						session={session}
+					/>
+				)}
+			</details>
+			{!record.archivedAt && (
+				<div className="record-lifecycle">
+					{edit ? (
+						<CustomerForm
+							kind={kind}
+							workspace={workspace}
+							session={session}
+							record={edit}
+							onCancel={() => setEdit(undefined)}
+							onSaved={async () => {
+								setEdit(undefined);
+								await onChanged(`${label} updated.`);
+							}}
+						/>
+					) : (
+						<div className="record-actions">
+							<button
+								type="button"
+								aria-label={`Edit ${noun} ${record.name}`}
+								onClick={() => setEdit(record)}
+							>
+								Edit {noun}
+							</button>
+							<ArchiveRecord
+								name={record.name}
+								noun={noun}
+								archive={() =>
+									api.archiveCustomer(
+										workspace,
+										kind,
+										record.id,
+										record.version,
+										session.csrf,
+									)
+								}
+								onArchived={() => onChanged(`${label} archived.`)}
+							/>
+						</div>
+					)}
+				</div>
+			)}
+		</li>
+	);
+}
+
+function CustomerDetails({
+	record,
+	workspace,
+	session,
+}: {
+	record: Customer;
+	workspace: string;
+	session: Session;
+}) {
+	const accountId = "accountId" in record ? record.accountId : null;
+	const linked = useQuery({
+		queryKey: ["accounts", workspace, session.email, accountId],
+		queryFn: ({ signal }) =>
+			api.customer(workspace, "accounts", accountId ?? "", signal),
+		enabled: accountId !== null,
+	});
+	const profile =
+		"domain" in record
+			? [
+					["Domain", record.domain],
+					["Industry", record.industry],
+					["Location", record.location],
+					["Service fit", record.serviceFit],
+				]
+			: [
+					["Email", record.email],
+					["Phone", record.phone],
+					["Source details", record.provenance],
+					[
+						"Account",
+						linked.data?.name ?? (accountId ? "Linked account" : "No account"),
+					],
+				];
+	return (
+		<dl className="record-details">
+			{[["Name", record.name], ...profile]
+				.filter(([, value]) => value)
+				.map(([key, value]) => (
+					<div key={key}>
+						<dt>{key}</dt>
+						<dd>{value}</dd>
+					</div>
+				))}
+		</dl>
+	);
+}
+
+function CustomerForm({
+	kind,
+	workspace,
+	session,
+	record,
+	canLeaveUnassigned,
+	onCancel,
+	onSaved,
+}: {
+	kind: CustomerKind;
+	workspace: string;
+	session: Session;
+	record?: Customer;
+	canLeaveUnassigned?: boolean;
+	onCancel: () => void;
+	onSaved: () => Promise<void>;
+}) {
+	const request = useRef<{ body: string; key: string } | null>(null);
+	const heading = useId();
+	const label = kind === "accounts" ? "account" : "contact";
+	const account = record && "domain" in record ? record : undefined;
+	const contact = record && "email" in record ? record : undefined;
+	const save = useMutation({
+		mutationFn: (body: object) => {
+			if (record)
+				return api.editCustomer(
+					workspace,
+					kind,
+					record.id,
+					body,
+					record.version,
+					session.csrf,
+				);
+			const encoded = JSON.stringify(body);
+			if (request.current?.body !== encoded)
+				request.current = { body: encoded, key: crypto.randomUUID() };
+			return api.mutate(session.csrf, {
+				path: `/v1/workspaces/${workspace}/${kind}`,
+				body,
+				key: request.current.key,
+			});
+		},
+		onSuccess: onSaved,
+	});
+	return (
+		<form
+			className="panel lead-form"
+			aria-labelledby={heading}
+			onSubmit={(event) => {
+				event.preventDefault();
+				const data = new FormData(event.currentTarget);
+				const unassigned = data.has("unassigned");
+				data.delete("unassigned");
+				const values = Object.fromEntries(data.entries());
+				const body =
+					kind === "contacts"
+						? { ...values, accountId: values.accountId || null }
+						: values;
+				save.mutate(record ? body : { ...body, unassigned });
+			}}
+		>
+			<h3 id={heading}>
+				{record ? "Edit" : "Create"} {label}
+			</h3>
+			<fieldset disabled={save.isPending}>
+				<label>
+					{kind === "accounts" ? "Account name" : "Contact name"}
+					<input
+						required
+						name="name"
+						defaultValue={record?.name}
+						maxLength={120}
+					/>
+				</label>
+				{kind === "accounts" ? (
+					<>
+						<label>
+							Company domain
+							<input
+								name="domain"
+								defaultValue={account?.domain}
+								maxLength={254}
+							/>
+						</label>
+						<label>
+							Industry
+							<input
+								name="industry"
+								defaultValue={account?.industry}
+								maxLength={120}
+							/>
+						</label>
+						<label>
+							Location
+							<input
+								name="location"
+								defaultValue={account?.location}
+								maxLength={160}
+							/>
+						</label>
+						<label className="lead-provenance">
+							Service fit
+							<textarea
+								name="serviceFit"
+								defaultValue={account?.serviceFit}
+								maxLength={500}
+							/>
+						</label>
+					</>
+				) : (
+					<>
+						<label>
+							Contact email
+							<input
+								name="email"
+								inputMode="email"
+								defaultValue={contact?.email}
+								maxLength={254}
+							/>
+						</label>
+						<label>
+							Phone with country code
+							<input
+								name="phone"
+								type="tel"
+								defaultValue={contact?.phone}
+								maxLength={40}
+							/>
+						</label>
+						<AccountPicker
+							workspace={workspace}
+							email={session.email}
+							initial={contact?.accountId ?? ""}
+						/>
+						<label className="lead-provenance">
+							Source details
+							<textarea
+								required
+								name="provenance"
+								defaultValue={contact?.provenance}
+								maxLength={500}
+							/>
+						</label>
+					</>
+				)}
+				{!record && canLeaveUnassigned && (
+					<label className="record-checkbox">
+						<input type="checkbox" name="unassigned" /> Leave unassigned
+					</label>
+				)}
+				<div className="record-actions">
+					<button type="submit" className="primary">
+						{record ? "Save changes" : `Save ${label}`}
+					</button>
+					<button type="button" onClick={onCancel}>
+						Cancel
+					</button>
+				</div>
+			</fieldset>
+			<RecordError error={save.error} />
+		</form>
+	);
+}
+
+function AccountPicker({
+	workspace,
+	email,
+	initial,
+}: {
+	workspace: string;
+	email: string;
+	initial: string;
+}) {
+	const [selected, setSelected] = useState(initial);
+	const accounts = useInfiniteQuery({
+		queryKey: ["accounts", workspace, email, "picker"],
+		queryFn: ({ pageParam, signal }) =>
+			api.accounts(
+				workspace,
+				{ state: "ACTIVE", ownership: "ALL", after: pageParam },
+				signal,
+			),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (last) =>
+			last.length === recordPageSize ? last.at(-1)?.id : undefined,
+	});
+	const options = accounts.data?.pages.flat() ?? [];
+	return (
+		<div>
+			<label>
+				Linked account
+				<select
+					name="accountId"
+					value={selected}
+					onChange={(event) => setSelected(event.target.value)}
+				>
+					<option value="">No account</option>
+					{initial && !options.some((option) => option.id === initial) && (
+						<option value={initial}>Keep current linked account</option>
+					)}
+					{options.map((option) => (
+						<option key={option.id} value={option.id}>
+							{option.name}
+						</option>
+					))}
+				</select>
+			</label>
+			{accounts.isPending && <p role="status">Loading accounts…</p>}
+			<RecordError error={accounts.error} />
+			{accounts.hasNextPage && (
+				<button
+					type="button"
+					disabled={accounts.isFetchingNextPage}
+					onClick={() => accounts.fetchNextPage()}
+				>
+					Load more accounts
+				</button>
+			)}
+		</div>
+	);
+}

@@ -51,5 +51,48 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Lead merge audit or canonical reference invariant failed';
   END IF;
+  IF NOT EXISTS (SELECT FROM lead_lifecycle_audit WHERE operation='lead.archived')
+     OR EXISTS (
+       SELECT FROM leads l WHERE l.version <>
+         1 + (l.merged_at IS NOT NULL)::int +
+         (SELECT count(*) FROM lead_lifecycle_audit a WHERE a.tenant_id=l.tenant_id AND a.lead_id=l.id)
+     ) OR EXISTS (
+       SELECT FROM leads l WHERE (l.archived_at IS NOT NULL) <> EXISTS (
+         SELECT FROM lead_lifecycle_audit a
+         WHERE a.tenant_id=l.tenant_id AND a.lead_id=l.id AND a.operation='lead.archived'
+           AND a.version=l.version AND a.changed_fields=ARRAY['archivedAt']
+       )
+     ) THEN
+    RAISE EXCEPTION 'Lead lifecycle audit invariant failed';
+  END IF;
 END $$;
+SQL
+admin psql -U postgres -d "$db" -v ON_ERROR_STOP=1 <<'SQL'
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM customer_audit WHERE operation='archived')
+    OR EXISTS (
+      SELECT FROM accounts a LEFT JOIN customer_audit audit
+        ON a.tenant_id=audit.tenant_id AND a.id=audit.account_id
+      GROUP BY a.tenant_id,a.id,a.version,a.archived_at
+      HAVING count(audit.version)<>a.version
+        OR count(*) FILTER (WHERE audit.operation='created' AND audit.version=1)<>1
+        OR count(*) FILTER (WHERE audit.operation='archived' AND audit.version=a.version)<>(a.archived_at IS NOT NULL)::int
+    )
+    OR EXISTS (
+      SELECT FROM contacts c LEFT JOIN customer_audit audit
+        ON c.tenant_id=audit.tenant_id AND c.id=audit.contact_id
+      GROUP BY c.tenant_id,c.id,c.version,c.archived_at
+      HAVING count(audit.version)<>c.version
+        OR count(*) FILTER (WHERE audit.operation='created' AND audit.version=1)<>1
+        OR count(*) FILTER (WHERE audit.operation='archived' AND audit.version=c.version)<>(c.archived_at IS NOT NULL)::int
+    )
+    OR EXISTS (
+      SELECT FROM customer_audit WHERE NOT changed_fields <@
+        ARRAY['account_id','archived_at','domain','email','industry','location',
+              'name','owner_id','phone','provenance','service_fit','version']
+    )
+  THEN RAISE EXCEPTION 'Account or contact audit invariant failed'; END IF;
+END
+$$;
 SQL

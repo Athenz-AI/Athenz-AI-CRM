@@ -31,13 +31,28 @@ class LeadController {
 
     @GetMapping("/workspaces/{id}/leads")
     List<LeadView> listLeads(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,
-                             @RequestParam(required=false) UUID after) {
-        return service.list(Principal.from(user),id,after);
+                             @RequestParam(required=false) UUID after,
+                             @RequestParam(defaultValue="ACTIVE") LeadService.State state,
+                             @RequestParam(defaultValue="ALL") LeadService.Ownership ownership,
+                             @RequestParam(defaultValue="25") int limit) {
+        return service.list(Principal.from(user),id,after,state,ownership,limit);
     }
 
     @GetMapping("/workspaces/{id}/leads/{lead}")
     LeadView getLead(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID lead) {
         return service.detail(Principal.from(user),id,lead);
+    }
+
+    @PatchMapping("/workspaces/{id}/leads/{lead}")
+    LeadView editLead(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID lead,
+                      @RequestBody LeadService.LeadEdit input,@RequestAttribute UUID requestId) {
+        return service.edit(Principal.from(user),id,lead,input,requestId);
+    }
+
+    @PostMapping("/workspaces/{id}/leads/{lead}/archive")
+    LeadView archiveLead(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID lead,
+                         @RequestBody LeadService.LeadArchive input,@RequestAttribute UUID requestId) {
+        return service.archive(Principal.from(user),id,lead,input,requestId);
     }
 
     @GetMapping("/workspaces/{id}/leads/{lead}/candidates")

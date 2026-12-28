@@ -3,10 +3,19 @@ import { useId, useRef, useState } from "react";
 import {
 	ApiError,
 	api,
+	type Lead,
 	type LeadInput,
+	type Profile,
 	type Session,
 	type Workspace,
 } from "./api";
+import {
+	ArchiveRecord,
+	RecordError,
+	RecordFilterControls,
+	RecordPager,
+	useRecordPages,
+} from "./RecordControls";
 
 const sources = {
 	REFERRAL: "Referral",
@@ -339,14 +348,15 @@ export function Leads({
 	session: Session;
 }) {
 	const queryClient = useQueryClient();
-	const [history, setHistory] = useState<string[]>([]);
+	const pages = useRecordPages();
 	const [showForm, setShowForm] = useState(false);
 	const [notice, setNotice] = useState("");
-	const page = history.at(-1);
+	const canSeeUnassigned =
+		workspace.role === "OWNER" || workspace.role === "ADMIN";
 	const scope = ["leads", workspace.id, session.email];
 	const rows = useQuery({
-		queryKey: [...scope, page],
-		queryFn: ({ signal }) => api.leads(workspace.id, page, signal),
+		queryKey: [...scope, pages.filters],
+		queryFn: ({ signal }) => api.leads(workspace.id, pages.filters, signal),
 		refetchInterval: 30000,
 	});
 	const form = useRef<HTMLFormElement>(null);
@@ -368,7 +378,7 @@ export function Leads({
 			form.current?.reset();
 			setNotice("Lead created.");
 			setShowForm(false);
-			setHistory([]);
+			pages.reset();
 			await Promise.all([
 				queryClient.invalidateQueries({ queryKey: scope }),
 				queryClient.invalidateQueries({
@@ -378,7 +388,15 @@ export function Leads({
 		},
 	});
 	const error = save.error;
-	const next = rows.data?.length === 25 ? rows.data.at(-1)?.id : undefined;
+	async function changed(message: string) {
+		setNotice(message);
+		await Promise.all([
+			queryClient.invalidateQueries({ queryKey: scope }),
+			queryClient.invalidateQueries({
+				queryKey: ["lead-candidates", workspace.id, session.email],
+			}),
+		]);
+	}
 	return (
 		<section className="lead-section" aria-label="Leads">
 			<div className="lead-toolbar">
@@ -397,6 +415,7 @@ export function Leads({
 				</button>
 			</div>
 			{notice && <p role="status">{notice}</p>}
+			<RecordFilterControls pages={pages} canSeeUnassigned={canSeeUnassigned} />
 			{showForm && (
 				<form
 					className="panel lead-form"
@@ -405,8 +424,13 @@ export function Leads({
 					onSubmit={(event) => {
 						event.preventDefault();
 						const input = new FormData(event.currentTarget);
-						const fields = Object.fromEntries(input.entries()) as LeadInput;
-						save.mutate(fields);
+						const unassigned = input.has("unassigned");
+						input.delete("unassigned");
+						const fields = Object.fromEntries(input.entries()) as Omit<
+							LeadInput,
+							"unassigned"
+						>;
+						save.mutate({ ...fields, unassigned });
 					}}
 				>
 					<h3 id={formHeading}>Create lead</h3>
@@ -448,6 +472,11 @@ export function Leads({
 							Source details
 							<textarea name="provenance" required maxLength={500} />
 						</label>
+						{canSeeUnassigned && (
+							<label className="record-checkbox">
+								<input name="unassigned" type="checkbox" /> Leave unassigned
+							</label>
+						)}
 						<p className="lead-provenance">
 							New leads are unverified. A permission basis records what you
 							enter.
@@ -510,55 +539,150 @@ export function Leads({
 								<div>
 									<p>{permissions[lead.permissionBasis]}</p>
 									<StatusBadge>Unverified</StatusBadge>
+									{lead.archivedAt && <StatusBadge>Archived</StatusBadge>}
+									{lead.ownerId === null && (
+										<StatusBadge>Unassigned</StatusBadge>
+									)}
 									{lead.possibleDuplicate && (
 										<StatusBadge tone="warning">Possible duplicate</StatusBadge>
 									)}
 								</div>
-								<DuplicateReview
-									workspace={workspace.id}
-									session={session}
-									lead={lead}
-									canMerge={
-										workspace.role === "OWNER" || workspace.role === "ADMIN"
-									}
-									onMerged={async () => {
-										setNotice("Lead merged. The selected survivor is active.");
-										setHistory([]);
-										await Promise.all([
-											queryClient.invalidateQueries({ queryKey: scope }),
-											queryClient.invalidateQueries({
-												queryKey: [
-													"lead-candidates",
-													workspace.id,
-													session.email,
-												],
-											}),
-										]);
-									}}
-								/>
+								{!lead.archivedAt && !lead.merged && (
+									<DuplicateReview
+										workspace={workspace.id}
+										session={session}
+										lead={lead}
+										canMerge={
+											workspace.role === "OWNER" || workspace.role === "ADMIN"
+										}
+										onMerged={async () => {
+											setNotice(
+												"Lead merged. The selected survivor is active.",
+											);
+											pages.reset();
+											await Promise.all([
+												queryClient.invalidateQueries({ queryKey: scope }),
+												queryClient.invalidateQueries({
+													queryKey: [
+														"lead-candidates",
+														workspace.id,
+														session.email,
+													],
+												}),
+											]);
+										}}
+									/>
+								)}
 								<details className="lead-source">
 									<summary>Source details</summary>
 									<p>{lead.provenance}</p>
 								</details>
+								{!lead.archivedAt && !lead.merged && (
+									<LeadLifecycle
+										workspace={workspace.id}
+										csrf={session.csrf}
+										lead={lead}
+										onChanged={changed}
+									/>
+								)}
 							</li>
 						))}
 					</ul>
 				))}
-			<div className="pager">
-				{history.length > 0 && (
+			<RecordPager pages={pages} rows={rows.data} noun="leads" />
+		</section>
+	);
+}
+
+const profileFields = {
+	name: ["Lead name", 120],
+	company: ["Company", 160],
+	email: ["Lead email", 254],
+	phone: ["Phone with country code", 40],
+	domain: ["Company domain", 254],
+} as const;
+
+function LeadLifecycle({
+	lead,
+	workspace,
+	csrf,
+	onChanged,
+}: {
+	lead: Lead;
+	workspace: string;
+	csrf: string;
+	onChanged: (message: string) => Promise<void>;
+}) {
+	const [edit, setEdit] = useState<Lead>();
+	const heading = useId();
+	const update = useMutation({
+		mutationFn: ({ snapshot, profile }: { snapshot: Lead; profile: Profile }) =>
+			api.editLead(workspace, snapshot.id, profile, snapshot.version, csrf),
+		onSuccess: async () => {
+			setEdit(undefined);
+			await onChanged("Lead updated.");
+		},
+	});
+	return (
+		<div className="record-lifecycle">
+			{edit ? (
+				<form
+					aria-labelledby={heading}
+					className="lead-form"
+					onSubmit={(event) => {
+						event.preventDefault();
+						const profile = Object.fromEntries(
+							new FormData(event.currentTarget),
+						) as Profile;
+						update.mutate({ snapshot: edit, profile });
+					}}
+				>
+					<h3 id={heading}>Edit lead</h3>
+					<fieldset disabled={update.isPending}>
+						{Object.entries(profileFields).map(([key, [label, maxLength]]) => (
+							<label key={key}>
+								{label}
+								<input
+									name={key}
+									defaultValue={edit[key as keyof Profile]}
+									maxLength={maxLength}
+									required={key === "name"}
+								/>
+							</label>
+						))}
+						<div className="record-actions">
+							<button type="submit" className="primary">
+								Save changes
+							</button>
+							<button type="button" onClick={() => setEdit(undefined)}>
+								Cancel edit
+							</button>
+						</div>
+					</fieldset>
+					<RecordError error={update.error} />
+				</form>
+			) : (
+				<div className="record-actions">
 					<button
 						type="button"
-						onClick={() => setHistory(history.slice(0, -1))}
+						aria-label={`Edit lead ${lead.name}`}
+						onClick={() => {
+							update.reset();
+							setEdit(lead);
+						}}
 					>
-						Previous leads
+						Edit lead
 					</button>
-				)}
-				{next && (
-					<button type="button" onClick={() => setHistory([...history, next])}>
-						Next leads
-					</button>
-				)}
-			</div>
-		</section>
+					<ArchiveRecord
+						noun="lead"
+						name={lead.name}
+						archive={() =>
+							api.archiveLead(workspace, lead.id, lead.version, csrf)
+						}
+						onArchived={() => onChanged("Lead archived.")}
+					/>
+				</div>
+			)}
+		</div>
 	);
 }

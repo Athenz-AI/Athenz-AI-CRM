@@ -23,6 +23,7 @@ import {
 	type Workspace,
 } from "./api";
 
+import { Customers } from "./Customers";
 import { Leads } from "./Leads";
 
 const labels: Record<Role, string> = {
@@ -419,7 +420,12 @@ function Overview({
 	workspace: Workspace;
 }) {
 	const [copy, setCopy] = useState("");
-	const [showLeads, setShowLeads] = useState(false);
+	const [view, setView] = useState<
+		"settings" | "leads" | "accounts" | "contacts"
+	>("settings");
+	const canViewRecords =
+		workspace.role !== "READ_ONLY" && workspace.role !== "DELIVERY";
+	const activeView = canViewRecords ? view : "settings";
 	const grants = allowed(workspace.role);
 	return (
 		<>
@@ -451,28 +457,32 @@ function Overview({
 				</div>
 				<Art />
 			</section>
-			{workspace.role !== "READ_ONLY" && workspace.role !== "DELIVERY" && (
+			{canViewRecords && (
 				<div className="workspace-views">
-					<button
-						type="button"
-						aria-pressed={!showLeads}
-						onClick={() => setShowLeads(false)}
-					>
-						Settings
-					</button>
-					<button
-						type="button"
-						aria-pressed={showLeads}
-						onClick={() => setShowLeads(true)}
-					>
-						Leads
-					</button>
+					{(["settings", "leads", "accounts", "contacts"] as const).map(
+						(target) => (
+							<button
+								type="button"
+								key={target}
+								aria-pressed={activeView === target}
+								onClick={() => setView(target)}
+							>
+								{target[0]?.toUpperCase()}
+								{target.slice(1)}
+							</button>
+						),
+					)}
 				</div>
 			)}
-			{showLeads &&
-			workspace.role !== "READ_ONLY" &&
-			workspace.role !== "DELIVERY" ? (
+			{activeView === "leads" ? (
 				<Leads key={workspace.id} workspace={workspace} session={session} />
+			) : activeView === "accounts" || activeView === "contacts" ? (
+				<Customers
+					key={activeView}
+					kind={activeView}
+					workspace={workspace}
+					session={session}
+				/>
 			) : grants.length ? (
 				<Team
 					key={workspace.role}

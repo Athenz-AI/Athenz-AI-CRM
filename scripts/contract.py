@@ -9,8 +9,11 @@ java = root / 'apps/api/src/main/java/ai/athenz/crm/tenancy'
 controller = (java / 'WorkspaceController.java').read_text()
 lead = java.parent / 'leads'
 controller += (lead / 'LeadController.java').read_text()
+customer = java.parent / 'customers'
+controller += (customer / 'CustomerController.java').read_text()
 service = (java / 'WorkspaceService.java').read_text()
 service += (lead / 'LeadService.java').read_text() + (lead / 'LeadDraft.java').read_text()
+service += (customer / 'CustomerData.java').read_text()
 output = root / 'packages/api-contract/openapi.json'
 text = {'type': 'string'}
 uuid = dict(text, format='uuid')
@@ -58,16 +61,43 @@ lead_fields = {
     'provenance': dict(text, minLength=1, maxLength=500),
     'permissionBasis': dict(text, enum=['UNKNOWN','CONSENT_RECORDED','OTHER_BASIS_RECORDED','DO_NOT_CONTACT']),
 }
-schemas['LeadDraft'] = record(**lead_fields)
+version = {'type': 'integer', 'minimum': 1}
+nullable_uuid = {'anyOf': [uuid, {'type': 'null'}]}
+nullable_timestamp = {'anyOf': [dict(text, format='date-time'), {'type': 'null'}]}
+schemas['LeadDraft'] = record(**lead_fields, unassigned={'type': 'boolean'})
 schemas['LeadDraft']['required'] = ['name','source','channel','provenance','permissionBasis']
 schemas['LeadView'] = record(id=uuid, **lead_fields, verification=dict(text, enum=['UNVERIFIED']),
-                             createdAt=dict(text, format='date-time'), merged={'type':'boolean'}, possibleDuplicate={'type':'boolean'})
+                             createdAt=dict(text, format='date-time'), merged={'type':'boolean'}, possibleDuplicate={'type':'boolean'},
+                             version=version, ownerId=nullable_uuid, archivedAt=nullable_timestamp)
+schemas['LeadEdit'] = record(version=version, **{field: lead_fields[field] for field in ('name','company','email','phone','domain')})
+schemas['LeadArchive'] = record(version=version)
 schemas['DuplicateCandidate'] = record(
     id=uuid,name=text,company=text,
     reason=dict(text, enum=['SAME_EMAIL','SAME_PHONE','SAME_DOMAIN','SAME_COMPANY','SIMILAR_COMPANY'])
 )
 schemas['MergeLead'] = record(survivorId=uuid,confirmation=dict(text, enum=['MERGE']))
 schemas['LeadMerged'] = record(sourceId=uuid,survivorId=uuid)
+schemas['CustomerCreated'] = record(id=uuid)
+schemas['CustomerError'] = record(code=text,message=text,request_id=uuid,field=text)
+schemas['RecordArchive'] = record(version=version)
+customer_fields = {
+    'Account': {
+        'name': lead_fields['name'], 'domain': lead_fields['domain'], 'industry': dict(text, maxLength=120),
+        'location': dict(text, maxLength=160), 'serviceFit': dict(text, maxLength=500),
+    },
+    'Contact': {
+        'name': lead_fields['name'], 'email': lead_fields['email'], 'phone': lead_fields['phone'],
+        'accountId': nullable_uuid, 'provenance': lead_fields['provenance'],
+    },
+}
+for model, fields in customer_fields.items():
+    required = ['name'] if model == 'Account' else ['name', 'provenance']
+    schemas[model+'Draft'] = record(**fields, unassigned={'type':'boolean'})
+    schemas[model+'Draft']['required'] = required
+    schemas[model+'Edit'] = record(**fields, version=version)
+    schemas[model+'Edit']['required'] = required + ['version']
+    schemas[model+'View'] = record(id=uuid, **fields, ownerId=nullable_uuid, version=version,
+                                   createdAt=dict(text, format='date-time'), archivedAt=nullable_timestamp)
 routes = [
     ('GET', '/session', 'session', None, ref('Session')),
     ('POST', '/workspaces', 'create', 'Create', ref('Created')),
@@ -75,13 +105,28 @@ routes = [
     ('POST', '/workspaces/{id}/members', 'invite', 'Invite', ref('Created')),
     ('POST', '/workspaces/{id}/accept', 'accept', 'Accept', ref('Created')),
     ('POST', '/workspaces/{id}/leads', 'createLead', 'LeadDraft', ref('LeadCreated')),
-    ('GET', '/workspaces/{id}/leads', 'listLeads', None, dict(collection('LeadView'), maxItems=25)),
+    ('GET', '/workspaces/{id}/leads', 'listLeads', None, collection('LeadView')),
     ('GET', '/workspaces/{id}/leads/{lead}', 'getLead', None, ref('LeadView')),
+    ('PATCH', '/workspaces/{id}/leads/{lead}', 'editLead', 'LeadEdit', ref('LeadView')),
+    ('POST', '/workspaces/{id}/leads/{lead}/archive', 'archiveLead', 'LeadArchive', ref('LeadView')),
     ('GET', '/workspaces/{id}/leads/{lead}/candidates', 'leadCandidates', None,
      dict(collection('DuplicateCandidate'), maxItems=10)),
     ('POST', '/workspaces/{id}/leads/{lead}/merge', 'mergeLead', 'MergeLead', ref('LeadMerged')),
     ('DELETE', '/workspaces/{id}/members/{member}', 'revoke', None, None)
 ]
+for model in customer_fields:
+    path = '/workspaces/{id}/'+model.lower()+'s'
+    view = model+'View'
+    routes.extend([
+        ('POST', path, 'create'+model, model+'Draft', ref('CustomerCreated')),
+        ('GET', path, 'list'+model+'s', None, collection(view)),
+        ('GET', path+'/{record}', 'get'+model, None, ref(view)),
+        ('PUT', path+'/{record}', 'edit'+model, model+'Edit', ref(view)),
+        ('POST', path+'/{record}/archive', 'archive'+model, 'RecordArchive', ref(view)),
+    ])
+customer_create = {'createAccount', 'createContact'}
+customer_edit = {'editAccount', 'archiveAccount', 'editContact', 'archiveContact'}
+record_lists = {'listLeads', 'listAccounts', 'listContacts'}
 paths = {}
 
 
@@ -95,8 +140,14 @@ def parameter(field, location, schema):
 
 for verb, path, action, body, response in routes:
     args = [parameter(p, 'path', uuid) for p in re.findall(r'{(\w+)}', path)]
-    if action in {'members', 'session', 'listLeads'}:
+    if action in {'members', 'session'} | record_lists:
         args.append(parameter('after', 'query', uuid))
+    if action in record_lists:
+        args.extend([
+            parameter('state', 'query', dict(text, enum=['ACTIVE','ARCHIVED','ALL'], default='ACTIVE')),
+            parameter('ownership', 'query', dict(text, enum=['ALL','UNASSIGNED'], default='ALL')),
+            parameter('limit', 'query', {'type':'integer', 'minimum':1, 'maximum':100, 'default':25}),
+        ])
     if action == 'session':
         args.append(parameter('focus', 'query', uuid))
     if action == 'members':
@@ -105,7 +156,8 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        args.append(parameter('Idempotency-Key', 'header', uuid))
+        if action not in {'editLead', 'archiveLead'} | customer_edit:
+            args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
     op['responses'] = dict(success, default=dict(json_body(ref('Error')), description='Request denied or failed'))
@@ -116,6 +168,17 @@ for verb, path, action, body, response in routes:
     if action == 'mergeLead':
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
                                      description='Invalid selection or missing explicit confirmation')
+    if action in {'editLead', 'archiveLead'}:
+        op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
+                                     description='Invalid record or version')
+        op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version or inactive lead')
+    if action in customer_create:
+        op['responses']['201'] = op['responses'].pop('200')
+    if action in customer_create | customer_edit | {'listAccounts', 'listContacts'}:
+        op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('CustomerError')]}),
+                                     description='Invalid record, version or pagination parameters')
+    if action in customer_create | customer_edit:
+        op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version, inactive record or conflicting replay')
     paths.setdefault('/v1'+path, {})[verb.lower()] = op
 
 spec = {'openapi': '3.1.0', 'info': {'title': 'Athenz workspace API', 'version': '1.0.0'},
@@ -128,7 +191,7 @@ if actual != {(v, p) for v, p, *_ in routes} or '@RequestMapping("/v1")' not in 
 for model, schema in schemas.items():
     if model == 'Error':
         continue
-    signature = re.search(r'record '+model+r'\((.*?)\) \{', controller+service, re.S).group(1)
+    signature = re.search(r'record '+model+r'\((.*?)\)(?: implements \w+)? \{', controller+service, re.S).group(1)
     fields = [part.split()[-1] for part in signature.split(',')] if signature else []
     if fields != list(schema['properties']):
         sys.exit('Wire record drift: '+model)

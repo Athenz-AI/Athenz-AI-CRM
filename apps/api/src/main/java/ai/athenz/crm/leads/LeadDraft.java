@@ -7,7 +7,11 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 record LeadDraft(String name, String company, String email, String phone, String domain,
-                 String source, String channel, String provenance, String permissionBasis) {
+                 String source, String channel, String provenance, String permissionBasis, Boolean unassigned) {
+    LeadDraft(String name,String company,String email,String phone,String domain,
+              String source,String channel,String provenance,String permissionBasis) {
+        this(name,company,email,phone,domain,source,channel,provenance,permissionBasis,null);
+    }
     private static final Pattern EMAIL_LOCAL = Pattern.compile("[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}");
     private static final Set<String> SOURCES = Set.of("REFERRAL","WEBSITE","EVENT","OUTBOUND","OTHER");
     private static final Set<String> CHANNELS = Set.of("EMAIL","PHONE","WEB","IN_PERSON","OTHER");
@@ -15,12 +19,17 @@ record LeadDraft(String name, String company, String email, String phone, String
         Set.of("UNKNOWN","CONSENT_RECORDED","OTHER_BASIS_RECORDED","DO_NOT_CONTACT");
 
     LeadDraft cleaned() {
+        LeadDraft identity = cleanedIdentity();
+        return new LeadDraft(identity.name,identity.company,identity.email,identity.phone,identity.domain,
+            option("source",source,SOURCES),option("channel",channel,CHANNELS),
+            input("provenance",provenance,500,true),option("permissionBasis",permissionBasis,PERMISSIONS),unassigned);
+    }
+
+    LeadDraft cleanedIdentity() {
         return new LeadDraft(
             input("name",name,120,true),input("company",company,160,false),
             input("email",email,254,false),input("phone",phone,40,false),
-            input("domain",domain,254,false),
-            option("source",source,SOURCES),option("channel",channel,CHANNELS),
-            input("provenance",provenance,500,true),option("permissionBasis",permissionBasis,PERMISSIONS)
+            input("domain",domain,254,false),source,channel,provenance,permissionBasis,unassigned
         );
     }
 
@@ -89,6 +98,7 @@ record LeadDraft(String name, String company, String email, String phone, String
     }
 
     String fingerprintInput() {
-        return String.join("\u0000",name,company,email,phone,domain,source,channel,provenance,permissionBasis);
+        String input = String.join("\u0000",name,company,email,phone,domain,source,channel,provenance,permissionBasis);
+        return Boolean.TRUE.equals(unassigned) ? input + "\u0000unassigned" : input;
     }
 }

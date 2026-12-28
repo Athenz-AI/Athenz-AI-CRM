@@ -28,8 +28,14 @@ const problem = z.object({
 	message: z.string(),
 });
 const leadError = problem.extend({ field: z.string() });
-const lead = entry.extend({
+const recordMeta = entry.extend({
 	name: z.string(),
+	version: z.int(),
+	ownerId: z.uuid().nullable(),
+	createdAt: z.iso.datetime({ offset: true }),
+	archivedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+const lead = recordMeta.extend({
 	company: z.string(),
 	email: z.string(),
 	phone: z.string(),
@@ -44,9 +50,20 @@ const lead = entry.extend({
 		"DO_NOT_CONTACT",
 	]),
 	verification: z.enum(["UNVERIFIED"]),
-	createdAt: z.iso.datetime({ offset: true }),
 	merged: z.boolean(),
 	possibleDuplicate: z.boolean(),
+});
+const account = recordMeta.extend({
+	domain: z.string(),
+	industry: z.string(),
+	location: z.string(),
+	serviceFit: z.string(),
+});
+const contact = recordMeta.extend({
+	email: z.string(),
+	phone: z.string(),
+	accountId: z.uuid().nullable(),
+	provenance: z.string(),
 });
 const leadMerged = z.object({ sourceId: z.uuid(), survivorId: z.uuid() });
 const duplicateCandidate = entry.extend({
@@ -62,8 +79,25 @@ const duplicateCandidate = entry.extend({
 });
 export type LeadInput = Omit<
 	z.infer<typeof lead>,
-	"id" | "verification" | "createdAt" | "possibleDuplicate" | "merged"
+	| Exclude<keyof z.infer<typeof recordMeta>, "name">
+	| "verification"
+	| "possibleDuplicate"
+	| "merged"
+> & { unassigned?: boolean };
+export type Lead = z.infer<typeof lead>;
+export type Account = z.infer<typeof account>;
+export type Contact = z.infer<typeof contact>;
+export type CustomerKind = "accounts" | "contacts";
+export type Profile = Pick<
+	Lead,
+	"name" | "company" | "email" | "phone" | "domain"
 >;
+export type RecordFilters = {
+	state: "ACTIVE" | "ARCHIVED" | "ALL";
+	ownership: "ALL" | "UNASSIGNED";
+	after?: string;
+};
+export const recordPageSize = 25;
 export type Role = z.infer<typeof role>;
 export type Workspace = z.infer<typeof workspace>;
 export type Session = z.infer<typeof session>;
@@ -79,7 +113,7 @@ export class ApiError extends Error {
 			400: "Check the details and try again.",
 			401: "Your session expired. Sign in again.",
 			403: "Access denied. Refresh to check your permissions.",
-			404: "No matching workspace or invitation available.",
+			404: "No matching record is available.",
 			409: "This request conflicts with an existing record. Refresh to check.",
 			429: "Too many requests. Please try again later.",
 		};
@@ -109,7 +143,10 @@ async function request<T>(
 		throw new ApiError(
 			response.status,
 			issue.data?.request_id,
-			validation.data?.code === "INVALID_LEAD" ? validation.data : undefined,
+			validation.data &&
+				["INVALID_LEAD", "INVALID_CUSTOMER"].includes(validation.data.code)
+				? validation.data
+				: undefined,
 		);
 	}
 	const result = schema.safeParse(
@@ -124,6 +161,28 @@ type Action =
 export type Cursor = { after: string } | { focus: string } | undefined;
 function query(cursor: Cursor) {
 	return cursor ? `?${new URLSearchParams(cursor)}` : "";
+}
+function recordQuery({ state, ownership, after }: RecordFilters) {
+	const params = new URLSearchParams({
+		state,
+		ownership,
+		limit: String(recordPageSize),
+	});
+	if (after) params.set("after", after);
+	return `?${params}`;
+}
+function updateRecord<T>(
+	path: string,
+	schema: z.ZodType<T>,
+	method: "PATCH" | "PUT" | "POST",
+	body: object,
+	csrf: string,
+) {
+	return request(path, schema, {
+		method,
+		headers: { "X-CSRF-TOKEN": csrf, "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
 }
 export const api = {
 	mergeLead: (
@@ -150,11 +209,85 @@ export const api = {
 			{ signal },
 		),
 
-	leads: (id: string, after: string | undefined, signal: AbortSignal) =>
+	leads: (id: string, filters: RecordFilters, signal: AbortSignal) =>
 		request(
-			`/v1/workspaces/${id}/leads${query(after ? { after } : undefined)}`,
-			z.array(lead).max(25),
+			`/v1/workspaces/${id}/leads${recordQuery(filters)}`,
+			z.array(lead).max(recordPageSize),
 			{ signal },
+		),
+	editLead: (
+		id: string,
+		record: string,
+		profile: Profile,
+		version: number,
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/leads/${record}`,
+			lead,
+			"PATCH",
+			{ ...profile, version },
+			csrf,
+		),
+	archiveLead: (id: string, record: string, version: number, csrf: string) =>
+		updateRecord(
+			`/v1/workspaces/${id}/leads/${record}/archive`,
+			lead,
+			"POST",
+			{ version },
+			csrf,
+		),
+	accounts: (id: string, filters: RecordFilters, signal: AbortSignal) =>
+		request(
+			`/v1/workspaces/${id}/accounts${recordQuery(filters)}`,
+			z.array(account).max(recordPageSize),
+			{ signal },
+		),
+	contacts: (id: string, filters: RecordFilters, signal: AbortSignal) =>
+		request(
+			`/v1/workspaces/${id}/contacts${recordQuery(filters)}`,
+			z.array(contact).max(recordPageSize),
+			{ signal },
+		),
+	customer: (
+		id: string,
+		kind: CustomerKind,
+		record: string,
+		signal: AbortSignal,
+	) =>
+		request(
+			`/v1/workspaces/${id}/${kind}/${record}`,
+			z.union([account, contact]),
+			{ signal },
+		),
+	editCustomer: (
+		id: string,
+		kind: CustomerKind,
+		record: string,
+		body: object,
+		version: number,
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/${kind}/${record}`,
+			z.union([account, contact]),
+			"PUT",
+			{ ...body, version },
+			csrf,
+		),
+	archiveCustomer: (
+		id: string,
+		kind: CustomerKind,
+		record: string,
+		version: number,
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/${kind}/${record}/archive`,
+			z.union([account, contact]),
+			"POST",
+			{ version },
+			csrf,
 		),
 
 	session: (signal: AbortSignal, cursor: Cursor) =>
@@ -193,4 +326,8 @@ export const wireSchemas = {
 	LeadError: leadError,
 	DuplicateCandidate: duplicateCandidate,
 	LeadMerged: leadMerged,
+	AccountView: account,
+	ContactView: contact,
+	CustomerCreated: entry,
+	CustomerError: leadError,
 };

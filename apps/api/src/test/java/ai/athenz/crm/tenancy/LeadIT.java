@@ -268,6 +268,79 @@ class LeadIT {
         assertThatThrownBy(() -> db.update("delete from lead_merges")).isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 
+    private ResultActions edit(Principal caller,UUID workspace,String lead,long version,String name) throws Exception {
+        return mvc.perform(actor(patch(path(workspace)+"/"+lead),caller).with(csrf()).contentType("application/json")
+            .content("""
+                {"version":%d,"name":"%s","company":"North Studio","email":"Alex@Example.TEST","phone":"","domain":""}
+                """.formatted(version,name)));
+    }
+
+    private ResultActions archive(Principal caller,UUID workspace,String lead,long version) throws Exception {
+        return mvc.perform(actor(post(path(workspace)+"/"+lead+"/archive"),caller).with(csrf())
+            .contentType("application/json").content("{\"version\":"+version+"}"));
+    }
+
+    @Test void lifecyclePreservesIntakeReceiptAndSeparatesArchiveFromMerge() throws Exception {
+        UUID key = UUID.randomUUID();
+        String lead = created(submit(owner,tenant,key,DRAFT));
+        String candidate = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        mvc.perform(actor(patch(path(tenant)+"/"+lead),owner).with(csrf()).contentType("application/json")
+            .content("{\"version\":1,\"name\":\"Incomplete\"}")).andExpect(status().isBadRequest());
+        edit(owner,tenant,lead,1,"Alex Renamed").andExpect(status().isOk())
+            .andExpect(jsonPath("$.version").value(2)).andExpect(jsonPath("$.name").value("Alex Renamed"))
+            .andExpect(jsonPath("$.permissionBasis").value("DO_NOT_CONTACT"))
+            .andExpect(jsonPath("$.provenance").value("Synthetic referral"));
+        edit(owner,tenant,lead,1,"Stale edit").andExpect(status().isConflict());
+        archive(owner,tenant,lead,1).andExpect(status().isConflict());
+        archive(owner,tenant,lead,2).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3))
+            .andExpect(jsonPath("$.archivedAt").isString()).andExpect(jsonPath("$.merged").value(false));
+        edit(owner,tenant,lead,3,"Archived edit").andExpect(status().isConflict());
+        assertThat(created(submit(owner,tenant,key,DRAFT))).isEqualTo(lead);
+        mvc.perform(actor(get(path(tenant)),owner)).andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.contains(candidate)));
+        mvc.perform(actor(get(path(tenant)).param("state","ARCHIVED"),owner))
+            .andExpect(jsonPath("$[0].id").value(lead)).andExpect(jsonPath("$[0].name").value("Alex Renamed"));
+        mvc.perform(actor(get(path(tenant)).param("after",lead),owner)).andExpect(status().isNotFound());
+        mvc.perform(actor(get(path(tenant)+"/"+candidate+"/candidates"),owner)).andExpect(jsonPath("$.length()").value(0));
+        merge(owner,tenant,candidate,lead,UUID.randomUUID(),"MERGE").andExpect(status().isConflict());
+        merge(owner,tenant,lead,candidate,UUID.randomUUID(),"MERGE").andExpect(status().isConflict());
+        mvc.perform(actor(get(path(tenant)).param("limit","101"),owner)).andExpect(status().isBadRequest());
+    }
+
+    @Test void lifecycleDoesNotExposeUnassignedOrForeignRowsToRepresentatives() throws Exception {
+        workspaces.invite(owner,tenant,other.email(),Role.REP,UUID.randomUUID(),UUID.randomUUID());
+        workspaces.accept(other,tenant,UUID.randomUUID(),UUID.randomUUID());
+        String unassignedDraft = DRAFT.strip().replaceFirst("}$",",\"unassigned\":true}");
+        String lead = created(submit(owner,tenant,UUID.randomUUID(),unassignedDraft));
+        submit(other,tenant,UUID.randomUUID(),unassignedDraft).andExpect(status().isForbidden());
+        mvc.perform(actor(get(path(tenant)).param("ownership","UNASSIGNED"),owner)).andExpect(jsonPath("$[0].id").value(lead));
+        mvc.perform(actor(get(path(tenant)).param("ownership","UNASSIGNED"),other)).andExpect(jsonPath("$.length()").value(0));
+        edit(other,tenant,lead,1,"Hidden edit").andExpect(status().isNotFound());
+        archive(other,tenant,lead,1).andExpect(status().isNotFound());
+        String foreign = created(submit(other,outside,UUID.randomUUID(),DRAFT));
+        archive(owner,tenant,foreign,1).andExpect(status().isNotFound());
+        tx.executeWithoutResult(status -> {
+            workspaces.scopeWorkspace(other,tenant,true);
+            assertThat(db.update("update leads set name='Hidden overwrite',version=2")).isZero();
+        });
+    }
+
+    @Test void versionedWritesSerializeAndMissingAuditContextRollsBack() throws Exception {
+        String lead = created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            workspaces.scopeWorkspace(owner,tenant,true);
+            db.update("update leads set name='Without audit',version=version+1 where id=?::uuid",lead);
+        })).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        mvc.perform(actor(get(path(tenant)+"/"+lead),owner)).andExpect(jsonPath("$.version").value(1))
+            .andExpect(jsonPath("$.name").value("Alex Example"));
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> edit(owner,tenant,lead,1,"Version winner").andReturn().getResponse().getStatus());
+            var second = pool.submit(() -> archive(owner,tenant,lead,1).andReturn().getResponse().getStatus());
+            assertThat(java.util.List.of(first.get(10,TimeUnit.SECONDS),second.get(10,TimeUnit.SECONDS)))
+                .containsExactlyInAnyOrder(200,409);
+        }
+        mvc.perform(actor(get(path(tenant)+"/"+lead),owner)).andExpect(jsonPath("$.version").value(2));
+    }
+
     @Test void runtimeRoleCannotReadUnscopedOrBypassAudit() throws Exception {
         created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
         assertThat(db.queryForObject("select count(*) from leads",Integer.class)).isZero();

@@ -1,5 +1,6 @@
 package ai.athenz.crm.leads;
 
+import ai.athenz.crm.tenancy.Role;
 import ai.athenz.crm.tenancy.WorkspaceService;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import java.nio.charset.StandardCharsets;
@@ -22,7 +23,12 @@ class LeadService {
     record LeadCreated(UUID id) {}
     record LeadView(UUID id, String name, String company, String email, String phone, String domain,
                     String source, String channel, String provenance, String permissionBasis, String verification,
-                    OffsetDateTime createdAt, boolean merged, boolean possibleDuplicate) {}
+                    OffsetDateTime createdAt, boolean merged, boolean possibleDuplicate,
+                    long version, UUID ownerId, OffsetDateTime archivedAt) {}
+    record LeadEdit(Long version,String name,String company,String email,String phone,String domain) {}
+    record LeadArchive(Long version) {}
+    enum State { ACTIVE, ARCHIVED, ALL }
+    enum Ownership { ALL, UNASSIGNED }
     record MergeLead(UUID survivorId,String confirmation) {}
     record LeadMerged(UUID sourceId,UUID survivorId) {}
     record DuplicateCandidate(UUID id,String name,String company,String reason) {}
@@ -30,12 +36,13 @@ class LeadService {
     private record MatchKeys(String emailKey,String phoneKey,String domainKey,String companyKey) {}
     private record Receipt(UUID id,byte[] fingerprint) {}
 
-    private static final int PAGE_SIZE = 25;
     private static final int MATCH_LIMIT = 10;
     private static final String SELECT_LEADS = """
         select lead.id,lead.name,lead.company,lead.email,lead.phone,lead.domain,lead.source,lead.channel,
           lead.provenance,lead.permission_basis,lead.verification,lead.created_at,lead.merged_at is not null as merged,
-          exists (select 1 from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id and other.merged_at is null
+          lead.version,lead.owner_id,lead.archived_at,
+          exists (select 1 from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id
+             and other.merged_at is null and other.archived_at is null
              and ((lead.email_key<>'' and other.email_key=lead.email_key)
                or (lead.phone_key<>'' and other.phone_key=lead.phone_key)
                or (lead.domain_key<>'' and other.domain_key=lead.domain_key)
@@ -51,15 +58,19 @@ class LeadService {
         this.workspaces = workspaces;
     }
 
-    private void authorize(Principal user,UUID tenant,boolean write) {
-        if (!workspaces.scopeWorkspace(user,tenant,write).canAccessLeads()) {
+    private Role authorize(Principal user,UUID tenant,boolean write) {
+        Role role = workspaces.scopeWorkspace(user,tenant,write);
+        if (!role.canAccessLeads()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
+        return role;
     }
 
     public LeadCreated create(Principal user,UUID tenant,LeadDraft request,UUID key,UUID requestId) {
-        authorize(user,tenant,true);
+        Role role = authorize(user,tenant,true);
         LeadDraft draft = request.cleaned();
+        boolean unassigned = Boolean.TRUE.equals(draft.unassigned());
+        if (unassigned && !role.canMergeLeads()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         String email = draft.emailKey();
         String phone = draft.phoneKey();
         String domain = draft.domainKey();
@@ -74,15 +85,15 @@ class LeadService {
             }
             return new LeadCreated(prior.get().id());
         }
-        db.sql("select set_config('crm.request',?,true)").param(requestId.toString()).query(String.class).single();
+        auditContext(requestId);
         UUID id = db.sql("""
             insert into leads(tenant_id,owner_id,created_by,request_key,fingerprint,name,company,company_key,
                               email,email_key,phone,phone_key,domain,domain_key,source,channel,provenance,permission_basis)
-            values (:tenant,(select id from members where tenant_id=:tenant and actor=actor_id() and status='ACTIVE'),
+            values (:tenant,(select id from members where tenant_id=:tenant and actor=actor_id() and status='ACTIVE' and not :unassigned),
                     actor_id(),:key,:fingerprint,:name,:company,:companyKey,:email,:emailKey,:phone,:phoneKey,
                     :domain,:domainKey,:source,:channel,:provenance,:permissionBasis)
             returning id
-            """).param("tenant",tenant).param("key",key).param("fingerprint",fingerprint)
+            """).param("tenant",tenant).param("key",key).param("fingerprint",fingerprint).param("unassigned",unassigned)
             .param("name",draft.name()).param("company",draft.company()).param("companyKey",draft.companyKey())
             .param("email",draft.email()).param("emailKey",email).param("phone",draft.phone()).param("phoneKey",phone)
             .param("domain",draft.domain()).param("domainKey",domain).param("source",draft.source())
@@ -91,33 +102,90 @@ class LeadService {
         return new LeadCreated(id);
     }
 
-    public List<LeadView> list(Principal user,UUID tenant,UUID after) {
+    public List<LeadView> list(Principal user,UUID tenant,UUID after,State state,Ownership ownership,int limit) {
         authorize(user,tenant,false);
-        String bound = after == null ? "" : """
+        if (limit<1 || limit>100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        String filter = " and lead.merged_at is null" + switch (state) {
+            case ACTIVE -> " and lead.archived_at is null";
+            case ARCHIVED -> " and lead.archived_at is not null";
+            case ALL -> "";
+        };
+        if (ownership==Ownership.UNASSIGNED) filter += " and lead.owner_id is null";
+        String bound = after == null ? "" : ("""
              and (lead.created_at,lead.id) < (
-               select created_at,id from leads where tenant_id=:tenant and id=:after
+               select created_at,id from leads lead where lead.tenant_id=:tenant and lead.id=:after %s
              )
-            """;
+            """).formatted(filter);
         if (after != null) {
-            db.sql("select 1 from leads where tenant_id=:tenant and id=:after")
+            db.sql("select 1 from leads lead where lead.tenant_id=:tenant and lead.id=:after" + filter)
                 .param("tenant",tenant).param("after",after).query(Integer.class).optional().orElseThrow(LeadService::missing);
         }
-        var query = db.sql(SELECT_LEADS + " and lead.merged_at is null " + bound + " order by lead.created_at desc,lead.id desc limit :size")
-            .param("tenant",tenant).param("size",PAGE_SIZE);
+        var query = db.sql(SELECT_LEADS + filter + bound + " order by lead.created_at desc,lead.id desc limit :size")
+            .param("tenant",tenant).param("size",limit);
         if (after != null) query.param("after",after);
         return query.query(LeadView.class).list();
     }
 
     public LeadView detail(Principal user,UUID tenant,UUID lead) {
         authorize(user,tenant,false);
+        return visibleLead(tenant,lead);
+    }
+
+    private LeadView visibleLead(UUID tenant,UUID lead) {
         return db.sql(SELECT_LEADS + " and lead.id=:lead")
             .param("tenant",tenant).param("lead",lead).query(LeadView.class).optional().orElseThrow(LeadService::missing);
+    }
+
+    public LeadView edit(Principal user,UUID tenant,UUID lead,LeadEdit input,UUID requestId) {
+        authorize(user,tenant,true);
+        checkVersion(tenant,lead,input.version());
+        if (input.company()==null || input.email()==null || input.phone()==null || input.domain()==null) {
+            throw new InvalidLead("profile","Send all profile fields. Use empty text to clear an optional value.");
+        }
+        LeadDraft draft = new LeadDraft(input.name(),input.company(),input.email(),input.phone(),input.domain(),
+            null,null,null,null).cleanedIdentity();
+        auditContext(requestId);
+        int changed = db.sql("""
+            update leads set name=:name,company=:company,company_key=:companyKey,email=:email,email_key=:emailKey,
+              phone=:phone,phone_key=:phoneKey,domain=:domain,domain_key=:domainKey,version=version+1
+            where tenant_id=:tenant and id=:lead and version=:version and archived_at is null and merged_at is null
+            """).param("tenant",tenant).param("lead",lead).param("version",input.version())
+            .param("name",draft.name()).param("company",draft.company()).param("companyKey",draft.companyKey())
+            .param("email",draft.email()).param("emailKey",draft.emailKey()).param("phone",draft.phone())
+            .param("phoneKey",draft.phoneKey()).param("domain",draft.domain()).param("domainKey",draft.domainKey()).update();
+        if (changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        return visibleLead(tenant,lead);
+    }
+
+    public LeadView archive(Principal user,UUID tenant,UUID lead,LeadArchive input,UUID requestId) {
+        authorize(user,tenant,true);
+        checkVersion(tenant,lead,input.version());
+        auditContext(requestId);
+        int changed = db.sql("""
+            update leads set archived_at=clock_timestamp(),version=version+1
+            where tenant_id=:tenant and id=:lead and version=:version and archived_at is null and merged_at is null
+            """).param("tenant",tenant).param("lead",lead).param("version",input.version()).update();
+        if (changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        return visibleLead(tenant,lead);
+    }
+
+    private void checkVersion(UUID tenant,UUID lead,Long version) {
+        LeadView record = visibleLead(tenant,lead);
+        if (version==null || version<1) throw new InvalidLead("version","A positive record version is required.");
+        if (record.version()!=version || record.merged() || record.archivedAt()!=null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+    }
+
+    private void auditContext(UUID requestId) {
+        db.sql("select set_config('crm.request',?,true)").param(requestId.toString()).query(String.class).single();
     }
 
     public List<DuplicateCandidate> candidates(Principal user,UUID tenant,UUID lead) {
         authorize(user,tenant,false);
         MatchKeys keys = db.sql("""
-            select email_key,phone_key,domain_key,company_key from leads where tenant_id=:tenant and id=:lead and merged_at is null
+            select email_key,phone_key,domain_key,company_key from leads
+            where tenant_id=:tenant and id=:lead and merged_at is null and archived_at is null
             """).param("tenant",tenant).param("lead",lead).query(MatchKeys.class).optional().orElseThrow(LeadService::missing);
         var exact = db.sql("""
             select id,name,company,case
@@ -126,7 +194,7 @@ class LeadService {
               when domain_key<>'' and domain_key=:domain then 'SAME_DOMAIN'
               else 'SAME_COMPANY'
             end as reason
-            from leads where tenant_id=:tenant and id<>:lead and merged_at is null and
+            from leads where tenant_id=:tenant and id<>:lead and merged_at is null and archived_at is null and
               ((email_key<>'' and email_key=:email) or (phone_key<>'' and phone_key=:phone)
               or (domain_key<>'' and domain_key=:domain) or (company_key<>'' and company_key=:company))
             order by created_at desc,id desc limit :limit
@@ -138,6 +206,7 @@ class LeadService {
         var exactIds = exact.stream().map(DuplicateCandidate::id).collect(java.util.stream.Collectors.toSet());
         var nearby = db.sql("""
             select id,name,company,company_key from leads where tenant_id=:tenant and id<>:lead
+              and merged_at is null and archived_at is null
               and char_length(company_key)>=6 and left(company_key,3)=left(:company,3)
               and company_key<>:company order by created_at desc,id desc limit 50
             """).param("tenant",tenant).param("lead",lead).param("company",keys.companyKey())

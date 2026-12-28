@@ -9,6 +9,7 @@ type Shape = {
 	required?: string[];
 	enum?: string[];
 	items?: Shape;
+	anyOf?: Shape[];
 	$ref?: string;
 	format?: string;
 };
@@ -38,6 +39,7 @@ function structural(schema: Shape): unknown {
 				]),
 			),
 		items: schema.items && structural(schema.items),
+		anyOf: schema.anyOf?.map(structural),
 	};
 }
 

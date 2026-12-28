@@ -47,3 +47,15 @@ The first gate stopped at TypeScript compilation because the new read-only merge
 `make verify-milestone` exited 0 after the fix. All 97 tests passed with zero skips, including 39 Java unit cases, 36 PostgreSQL integration cases, 20 web component or contract cases and both browser journeys. The browser selected a survivor, canceled once, confirmed the merge and checked that the survivor stayed active while the source disappeared from the active list. The original M0 browser assertions remained intact. The post-test SQL invariants passed. JaCoCo reported 362/371 lines and 169/197 branches overall. See `.local/m1-003-final.log` and the ignored generated XML reports.
 
 M1-003 lead survivor selection is verified locally. Contact-specific merge work and the remaining sales record lifecycle are outside this slice. M1 remains in progress.
+
+## Resumption baseline
+
+Local and remote main matched at `1cb282d34c10024fd467585216143354fe3e749f`. A fresh `make verify-milestone` exited 0 with 39 Java unit, 36 PostgreSQL integration, 20 frontend and 3 Playwright cases. The browser suite exercised the six responsive widths, login and membership, duplicate review and merge cancellation and confirmation against a fresh API process. The stale API regression did not recur. Lint, typecheck, production build, contract checks, role and storage probes and npm audit passed. JaCoCo measured 362/371 lines and 169/197 branches. Log: `.local/m1-resume-baseline.log`.
+
+## M1-004 record lifecycle
+
+V8 adds ordinary lead archival and versioned profile changes. V9 adds account and contact lifecycle and tenant-scoped contact links. All three record types support list, detail, create, edit, archive, state and ownership filters, and bounded paging. Team sharing and deal lifecycle have separate dependencies.
+
+A separate reviewer inspected the SQL and service boundaries. The implementation now rejects incomplete lead profiles, reapplies filters to the cursor lookup, audits normalized key changes and rejects combined archive/profile changes at the database boundary. The disposable database tests verify stale and concurrent writes, creation replay, rollback on missing audit context, hidden and foreign IDs, archived-link handling, and archive versus merge retirement. Read-only SQL checks reconciled both lifecycle audit ledgers.
+
+Final local `make verify-milestone` exited 0 with 39 Java unit, 43 PostgreSQL integration, 24 frontend and 4 Playwright cases, with zero failures or skips. Java coverage reached 576/592 lines (97.30%) and 257/321 branches (80.06%). Lint, typecheck, production build, contract check, private object probes, npm audit and evidence generation passed. The lifecycle journey used real sign-in and verified linked customer records, edits and archive cancellation and confirmation. The existing layout, merge and workspace journeys passed. Log: `.local/m1-004-verify.log`. M1-004 passed. Formal M1 acceptance remains pending.

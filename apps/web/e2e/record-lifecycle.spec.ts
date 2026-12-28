@@ -1,0 +1,134 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+async function openWorkspace(page: Page) {
+	const password = process.env.DEMO_PASSWORD;
+	if (!password)
+		throw new Error("DEMO_PASSWORD is required for local Keycloak");
+	await page.goto("/");
+	await page.getByRole("link", { name: "Sign in" }).click();
+	await page.locator('input[name="username"]').fill("alice@example.test");
+	await page.locator('input[name="password"]').fill(password);
+	await page.locator('input[name="password"]').press("Enter");
+	await page.getByRole("button", { name: "New workspace" }).click();
+	const workspace = `Lifecycle studio ${crypto.randomUUID().slice(0, 8)}`;
+	await page.getByLabel("Workspace name").fill(workspace);
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "Create workspace" })
+		.click();
+	await expect(page.getByRole("heading", { name: workspace })).toBeVisible();
+}
+test("account, contact and lead edits and archives are reflected in their scoped lists", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openWorkspace(page);
+
+	await page.getByRole("button", { name: "Accounts", exact: true }).click();
+	await page.getByRole("button", { name: "New account" }).click();
+	await page.getByLabel("Account name").fill("Northstar Digital");
+	await page.getByLabel("Company domain").fill("northstar.example.test");
+	await page.getByLabel("Industry").fill("Digital services");
+	await page.getByLabel("Leave unassigned").check();
+	await page.getByRole("button", { name: "Save account" }).click();
+	const account = page
+		.getByRole("list", { name: "Accounts records" })
+		.getByRole("listitem");
+	await expect(
+		account.getByText("Northstar Digital", { exact: true }),
+	).toBeVisible();
+	await page.getByLabel("Ownership").selectOption("UNASSIGNED");
+	await expect(account.getByText("Unassigned", { exact: true })).toBeVisible();
+	await account
+		.getByRole("button", { name: "Edit account Northstar Digital" })
+		.click();
+	await account.getByLabel("Location").fill("Bengaluru");
+	await account.getByRole("button", { name: "Save changes" }).click();
+	await expect(page.getByText("Account updated.")).toBeVisible();
+	await account.getByText("Account details", { exact: true }).click();
+	await expect(account.getByText("Bengaluru", { exact: true })).toBeVisible();
+	expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+	await page.getByRole("button", { name: "Contacts", exact: true }).click();
+	await page.getByRole("button", { name: "New contact" }).click();
+	await page.getByLabel("Contact name").fill("Sam Example");
+	await page.getByLabel("Contact email").fill("sam@example.test");
+	await page.getByLabel("Source details").fill("Synthetic industry referral");
+	await page
+		.getByLabel("Linked account")
+		.selectOption({ label: "Northstar Digital" });
+	await page.getByRole("button", { name: "Save contact" }).click();
+	const contact = page
+		.getByRole("list", { name: "Contacts records" })
+		.getByRole("listitem");
+	await contact.getByText("Contact details", { exact: true }).click();
+	await expect(
+		contact.getByText("Northstar Digital", { exact: true }),
+	).toBeVisible();
+	await contact
+		.getByRole("button", { name: "Edit contact Sam Example" })
+		.click();
+	await contact.getByLabel("Contact name").fill("Samira Example");
+	await contact.getByRole("button", { name: "Save changes" }).click();
+	await expect(
+		contact.getByText("Samira Example", { exact: true }).first(),
+	).toBeVisible();
+	page.once("dialog", (dialog) => dialog.dismiss());
+	await contact
+		.getByRole("button", { name: "Archive contact Samira Example" })
+		.click();
+	await expect(contact).toBeVisible();
+	page.once("dialog", (dialog) => dialog.accept());
+	await contact
+		.getByRole("button", { name: "Archive contact Samira Example" })
+		.click();
+	await expect(contact).toHaveCount(0);
+	await page.getByLabel("Record state").selectOption("ARCHIVED");
+	await expect(contact.getByText("Archived", { exact: true })).toBeVisible();
+	await expect(
+		contact.getByRole("button", { name: /Edit contact/ }),
+	).toHaveCount(0);
+
+	await page.getByRole("button", { name: "Accounts", exact: true }).click();
+	page.once("dialog", (dialog) => dialog.accept());
+	await account
+		.getByRole("button", { name: "Archive account Northstar Digital" })
+		.click();
+	await expect(account).toHaveCount(0);
+	await page.getByLabel("Record state").selectOption("ARCHIVED");
+	await expect(account.getByText("Archived", { exact: true })).toBeVisible();
+
+	await page.getByRole("button", { name: "Leads", exact: true }).click();
+	await page.getByRole("button", { name: "New lead" }).click();
+	await page.getByLabel("Lead name").fill("Jordan Original");
+	await page.getByLabel("Source", { exact: true }).selectOption("REFERRAL");
+	await page.getByLabel("Channel").selectOption("EMAIL");
+	await page.getByLabel("Source details").fill("Synthetic referral");
+	await page.getByLabel("Leave unassigned").check();
+	await page.getByRole("button", { name: "Save lead" }).click();
+	const lead = page
+		.getByRole("list", { name: "Lead records" })
+		.getByRole("listitem");
+	await lead.getByRole("button", { name: "Edit lead Jordan Original" }).click();
+	await lead.getByLabel("Lead name").fill("Jordan Updated");
+	await lead.getByRole("button", { name: "Save changes" }).click();
+	await expect(lead.getByText("Jordan Updated", { exact: true })).toBeVisible();
+	page.once("dialog", (dialog) => dialog.accept());
+	await lead
+		.getByRole("button", { name: "Archive lead Jordan Updated" })
+		.click();
+	await expect(lead).toHaveCount(0);
+	await page.getByLabel("Record state").selectOption("ARCHIVED");
+	await page.getByLabel("Ownership").selectOption("UNASSIGNED");
+	await expect(lead.getByText("Jordan Updated", { exact: true })).toBeVisible();
+	await expect(lead.getByText("Archived", { exact: true })).toBeVisible();
+	await expect(
+		lead.getByRole("button", { name: /Review duplicates/ }),
+	).toHaveCount(0);
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= innerWidth,
+		),
+	).toBe(true);
+});
