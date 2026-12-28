@@ -9,6 +9,20 @@ const role = z.enum([
 	"READ_ONLY",
 ]);
 const entry = z.object({ id: z.uuid() });
+const field = entry.extend({
+	name: z.string(),
+	type: z.enum(["TEXT", "NUMBER", "DATE", "BOOLEAN", "CHOICE"]),
+	required: z.boolean(),
+	options: z.array(z.string()),
+	version: z.int().positive(),
+});
+const fieldValue = z.object({
+	fieldId: z.uuid(),
+	version: z.int().positive(),
+	value: z.string(),
+});
+export type Field = z.infer<typeof field>;
+export type FieldValue = z.infer<typeof fieldValue>;
 const team = entry.extend({
 	name: z.string(),
 	version: z.int().positive(),
@@ -93,7 +107,7 @@ export type LeadInput = Omit<
 	| "verification"
 	| "possibleDuplicate"
 	| "merged"
-> & { unassigned?: boolean };
+> & { unassigned?: boolean; customFields?: FieldValue[] };
 export type Lead = z.infer<typeof lead>;
 export type Account = z.infer<typeof account>;
 export type Contact = z.infer<typeof contact>;
@@ -101,7 +115,7 @@ export type CustomerKind = "accounts" | "contacts";
 export type Profile = Pick<
 	Lead,
 	"name" | "company" | "email" | "phone" | "domain"
->;
+> & { customFields?: FieldValue[] };
 export type RecordFilters = {
 	state: "ACTIVE" | "ARCHIVED" | "ALL";
 	ownership: "ALL" | "UNASSIGNED";
@@ -157,7 +171,9 @@ async function request<T>(
 			response.status,
 			issue.data?.request_id,
 			validation.data &&
-				["INVALID_LEAD", "INVALID_CUSTOMER"].includes(validation.data.code)
+				["INVALID_LEAD", "INVALID_CUSTOMER", "INVALID_FIELD"].includes(
+					validation.data.code,
+				)
 				? validation.data
 				: undefined,
 		);
@@ -198,6 +214,51 @@ function updateRecord<T>(
 	});
 }
 export const api = {
+	fields: (workspace: string, kind: AccessKind, signal: AbortSignal) =>
+		request(`/v1/workspaces/${workspace}/fields/${kind}`, z.array(field), {
+			signal,
+		}),
+	fieldValues: (
+		workspace: string,
+		kind: AccessKind,
+		record: string,
+		signal: AbortSignal,
+	) =>
+		request(
+			`/v1/workspaces/${workspace}/fields/${kind}/records/${record}`,
+			z.array(fieldValue),
+			{ signal },
+		),
+	createField: (
+		workspace: string,
+		kind: AccessKind,
+		draft: Omit<Field, "id" | "version">,
+		key: string,
+		csrf: string,
+	) =>
+		request(`/v1/workspaces/${workspace}/fields/${kind}`, field, {
+			method: "POST",
+			headers: {
+				"X-CSRF-TOKEN": csrf,
+				"Content-Type": "application/json",
+				"Idempotency-Key": key,
+			},
+			body: JSON.stringify(draft),
+		}),
+	editField: (
+		workspace: string,
+		kind: AccessKind,
+		id: string,
+		body: Omit<Field, "id">,
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/fields/${kind}/${id}`,
+			field,
+			"PUT",
+			body,
+			csrf,
+		),
 	teams: (workspace: string, signal: AbortSignal, cursor: Cursor) =>
 		request(
 			`/v1/workspaces/${workspace}/teams${query(cursor)}`,
@@ -386,6 +447,8 @@ export const api = {
 };
 
 export const wireSchemas = {
+	FieldView: field,
+	FieldValue: fieldValue,
 	TeamView: team,
 	RecordAccess: access,
 	Session: session,

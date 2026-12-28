@@ -67,4 +67,12 @@ Owners and admins manage sales teams through `/v1/workspaces/{id}/teams` and the
 
 Record access updates bump the profile version. V11 logs grant changes, team changes and ownership transitions in the same transaction. The database checks owner reassignment privileges independently of profile edit permission. Record shares use generated foreign keys for tenant consistency. Access loss hides a prior creation receipt. The unique constraint prevents reuse, and the same creation request resolves to its original ID when visibility returns. V10 still governs changing an existing contact link.
 
+## Custom fields
+
+V12 allows up to 20 versioned definitions per workspace and record kind. Owners and admins manage them at `/v1/workspaces/{id}/fields/{kind}`. Types are text, decimal number, date, boolean and single choice. The server validates each supplied value against its definition. A definition's type is fixed, and an option in use cannot be removed. Changing a definition increments its version. A newly required field is enforced on the next profile write without rewriting historic records.
+
+The record create and edit commands accept `customFields` entries containing `fieldId`, definition `version` and string `value`. A supplied list replaces the value set. Omitting it on edit preserves existing values. An empty list clears optional values. Missing required values reject the transaction. Profile version checks and creation replay apply to the entire command. Read values at `/v1/workspaces/{id}/fields/{kind}/records/{record}`. Archive keeps historical values readable where the parent is visible.
+
+See [ADR 0003](ADR/0003-sales-access-and-fields.md) for visibility, storage and audit decisions.
+
 A merge does not attest identity or transfer consent. Before enabling outbound activity for canonical records, reconciliation must consult the retained sources and resolve any conflicting or restrictive permission markers explicitly.

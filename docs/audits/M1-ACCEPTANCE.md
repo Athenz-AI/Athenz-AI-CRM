@@ -2,7 +2,13 @@
 
 Status is in progress. M0 is verified. M1 starts at `ba34be3`.
 
-The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-006 through M1-018 remain open.
+The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-007 through M1-018 remain open.
+
+## M1-006 typed custom fields
+
+V12 enforces tenant-matched parent links and applies parent visibility to custom values. FieldIT checks required values, supported types, allowed choices, stale definitions, replay, hidden parent records, archival and rollback. The browser journey checks required choice validation and preservation during account edits.
+
+The first full run failed a browser selector for the required combobox. After selecting by its accessible role and name, the focused browser run and full milestone gate passed. The final run recorded 39 Java unit, 69 PostgreSQL integration, 29 frontend and 6 Chromium passes, zero failures or skips, and no npm audit findings. Coverage was 838/861 lines and 420/533 branches. Log is `.local/m1-006-final.log`.
 
 ## M1-005 team and record access
 

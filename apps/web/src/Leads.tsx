@@ -10,6 +10,7 @@ import {
 	type Session,
 	type Workspace,
 } from "./api";
+import { FieldDetails, useFieldInputs } from "./Fields";
 import {
 	ArchiveRecord,
 	RecordError,
@@ -350,6 +351,7 @@ export function Leads({
 }) {
 	const queryClient = useQueryClient();
 	const pages = useRecordPages();
+	const custom = useFieldInputs();
 	const [showForm, setShowForm] = useState(false);
 	const [notice, setNotice] = useState("");
 	const canSeeUnassigned =
@@ -425,13 +427,14 @@ export function Leads({
 					onSubmit={(event) => {
 						event.preventDefault();
 						const input = new FormData(event.currentTarget);
+						const customFields = custom.extract(input);
 						const unassigned = input.has("unassigned");
 						input.delete("unassigned");
 						const fields = Object.fromEntries(input.entries()) as Omit<
 							LeadInput,
-							"unassigned"
+							"unassigned" | "customFields"
 						>;
-						save.mutate({ ...fields, unassigned });
+						save.mutate({ ...fields, unassigned, customFields });
 					}}
 				>
 					<h3 id={formHeading}>Create lead</h3>
@@ -473,6 +476,7 @@ export function Leads({
 							Source details
 							<textarea name="provenance" required maxLength={500} />
 						</label>
+						{custom.inputs}
 						{canSeeUnassigned && (
 							<label className="record-checkbox">
 								<input name="unassigned" type="checkbox" /> Leave unassigned
@@ -574,6 +578,7 @@ export function Leads({
 										}}
 									/>
 								)}
+								<FieldDetails record={lead} />
 								<details className="lead-source">
 									<summary>Source details</summary>
 									<p>{lead.provenance}</p>
@@ -624,6 +629,7 @@ function LeadLifecycle({
 	onChanged: (message: string) => Promise<void>;
 }) {
 	const [edit, setEdit] = useState<Lead>();
+	const custom = useFieldInputs(edit);
 	const heading = useId();
 	const update = useMutation({
 		mutationFn: ({ snapshot, profile }: { snapshot: Lead; profile: Profile }) =>
@@ -641,10 +647,17 @@ function LeadLifecycle({
 					className="lead-form"
 					onSubmit={(event) => {
 						event.preventDefault();
-						const profile = Object.fromEntries(
-							new FormData(event.currentTarget),
-						) as Profile;
-						update.mutate({ snapshot: edit, profile });
+						if (custom.pending) return;
+						const form = new FormData(event.currentTarget);
+						const customFields = custom.extract(form);
+						const profile = Object.fromEntries(form) as Omit<
+							Profile,
+							"customFields"
+						>;
+						update.mutate({
+							snapshot: edit,
+							profile: { ...profile, customFields },
+						});
 					}}
 				>
 					<h3 id={heading}>Edit lead</h3>
@@ -654,14 +667,19 @@ function LeadLifecycle({
 								{label}
 								<input
 									name={key}
-									defaultValue={edit[key as keyof Profile]}
+									defaultValue={edit[key as keyof typeof profileFields]}
 									maxLength={maxLength}
 									required={key === "name"}
 								/>
 							</label>
 						))}
+						{custom.inputs}
 						<div className="record-actions">
-							<button type="submit" className="primary">
+							<button
+								type="submit"
+								className="primary"
+								disabled={custom.pending}
+							>
 								Save changes
 							</button>
 							<button type="button" onClick={() => setEdit(undefined)}>

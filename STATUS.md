@@ -1,10 +1,16 @@
 # Engineering handoff · 28 December 2026
 
+## M1-006 · Typed custom fields
+
+V12 adds tenant-scoped definitions and profile values for leads, accounts and contacts. Owners and admins manage text, number, date, boolean and choice definitions. Sales users can edit values through authorized profile writes. Reads follow parent record visibility, and changes are audited in the same transaction.
+
+The full local gate passed 143 tests with zero failures or skips. Next is M1-007 pipeline configuration, followed by conversion and deal lifecycle. Six of 18 tasks are verified. M0 remains the last accepted milestone.
+
 ## M1-005 · Sales team and record access
 
 Started from `2578894`. V11, AccessService, Access.tsx and the OpenAPI routes add team management, explicit sharing, and assignment for leads, accounts and contacts. The local gate passed 132 cases with zero failures or skips. See [M1 evidence](docs/audits/M1-ACCEPTANCE.md). The independent audit below describes the earlier four-task baseline.
 
-Remaining batches follow [TASKS.md](TASKS.md). Start with M1-006 typed custom fields. Then configure pipelines and implement conversion and deals (007–009), activity and tasks (010–011), CSV preview, import and export (012–014), scoped search, audit and paging (015–017), and contact matching (018). Extend object access to deals when introduced. Repeat the independent acceptance audit after all 18 tasks. M0 remains the last accepted milestone.
+Remaining batches follow [TASKS.md](TASKS.md). Configure pipelines and implement conversion and deals (007–009), activity and tasks (010–011), CSV preview, import and export (012–014), scoped search, audit and paging (015–017), and contact matching (018). Extend object access to deals when introduced. Repeat the independent acceptance audit after all 18 tasks. M0 remains the last accepted milestone.
 
 ## Independent M1 audit
 

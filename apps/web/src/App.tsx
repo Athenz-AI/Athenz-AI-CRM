@@ -24,6 +24,7 @@ import {
 	type Workspace,
 } from "./api";
 import { Customers } from "./Customers";
+import { RecordFields } from "./Fields";
 import { Leads } from "./Leads";
 
 const labels: Record<Role, string> = {
@@ -475,14 +476,28 @@ function Overview({
 				</div>
 			)}
 			{activeView === "leads" ? (
-				<Leads key={workspace.id} workspace={workspace} session={session} />
-			) : activeView === "accounts" || activeView === "contacts" ? (
-				<Customers
+				<RecordFields
 					key={activeView}
-					kind={activeView}
 					workspace={workspace}
 					session={session}
-				/>
+					kind={activeView}
+				>
+					<Leads key={workspace.id} workspace={workspace} session={session} />
+				</RecordFields>
+			) : activeView === "accounts" || activeView === "contacts" ? (
+				<RecordFields
+					key={activeView}
+					workspace={workspace}
+					session={session}
+					kind={activeView}
+				>
+					<Customers
+						key={activeView}
+						kind={activeView}
+						workspace={workspace}
+						session={session}
+					/>
+				</RecordFields>
 			) : grants.length ? (
 				<Team
 					key={workspace.role}

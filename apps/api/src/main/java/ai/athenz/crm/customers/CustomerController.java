@@ -24,7 +24,7 @@ class CustomerController {
     CustomerCreated createAccount(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,
                                   @RequestBody AccountDraft draft,@RequestHeader("Idempotency-Key") UUID key,
                                   @RequestAttribute UUID requestId) {
-        return service.create(Principal.from(user),id,ACCOUNT,draft.unassigned(),draft::profile,key,requestId);
+        return service.create(Principal.from(user),id,ACCOUNT,draft.unassigned(),draft::profile,draft.customFields(),key,requestId);
     }
 
     @GetMapping("/workspaces/{id}/accounts")
@@ -44,7 +44,7 @@ class CustomerController {
     @PutMapping("/workspaces/{id}/accounts/{record}")
     AccountView editAccount(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID record,
                             @RequestBody AccountEdit draft,@RequestAttribute UUID requestId) {
-        return service.edit(Principal.from(user),id,ACCOUNT,AccountView.class,record,draft.version(),draft::profile,requestId);
+        return service.edit(Principal.from(user),id,ACCOUNT,AccountView.class,record,draft.version(),draft::profile,draft.customFields(),requestId);
     }
 
     @PostMapping("/workspaces/{id}/accounts/{record}/archive")
@@ -58,7 +58,7 @@ class CustomerController {
     CustomerCreated createContact(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,
                                   @RequestBody ContactDraft draft,@RequestHeader("Idempotency-Key") UUID key,
                                   @RequestAttribute UUID requestId) {
-        return service.create(Principal.from(user),id,CONTACT,draft.unassigned(),draft::profile,key,requestId);
+        return service.create(Principal.from(user),id,CONTACT,draft.unassigned(),draft::profile,draft.customFields(),key,requestId);
     }
 
     @GetMapping("/workspaces/{id}/contacts")
@@ -78,7 +78,7 @@ class CustomerController {
     @PutMapping("/workspaces/{id}/contacts/{record}")
     ContactView editContact(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID record,
                             @RequestBody ContactEdit draft,@RequestAttribute UUID requestId) {
-        return service.edit(Principal.from(user),id,CONTACT,ContactView.class,record,draft.version(),draft::profile,requestId);
+        return service.edit(Principal.from(user),id,CONTACT,ContactView.class,record,draft.version(),draft::profile,draft.customFields(),requestId);
     }
 
     @PostMapping("/workspaces/{id}/contacts/{record}/archive")

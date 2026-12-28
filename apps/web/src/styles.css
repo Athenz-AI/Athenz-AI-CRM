@@ -548,6 +548,12 @@ dialog .primary {
 .lead-form .lead-option {
 	display: grid;
 	gap: 0.25rem;
+	overflow-wrap: anywhere;
+}
+.field-settings .row {
+	gap: 0.75rem;
+	margin-bottom: 0.75rem;
+	overflow-wrap: anywhere;
 }
 .lead-form textarea {
 	width: 100%;

@@ -42,7 +42,7 @@ See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failur
 |M1-003|CRM-004|P0|002|Explicit survivor selection|Require confirmation, preserve canonical ID, references, timeline and audit in one transaction|Data loss|VERIFIED|
 |M1-004|CRM-005|P0|001|Lead, account and contact lifecycle|Create, edit, archive, filter and paginate, show unassigned records to authorized users. Deal lifecycle follows M1-007–009.|Lost updates|VERIFIED|
 |M1-005|CRM-002|P0|004|Team and object access|Test all roles for owned, shared, team and unassigned records with API 403 or opaque 404|Overbroad grants|VERIFIED|
-|M1-006|CRM-005|P0|004|Typed custom fields|Validate required fields, types, options, definition versions and tenant links|Invalid values|NOT_STARTED|
+|M1-006|CRM-005|P0|004|Typed custom fields|Validate required fields, types, options, definition versions and tenant links|Invalid values|VERIFIED|
 |M1-007|CRM-007|P0|004|Configure multiple pipelines|Validate order, names, probabilities and stage rules, seed synthetic agency stages|Invalid pipeline|NOT_STARTED|
 |M1-008|CRM-006|P0|005,007|Qualify and convert|Concurrent retries yield one account/contact/deal set and history, injected failure rolls back, reject foreign links|Orphan records|NOT_STARTED|
 |M1-009|CRM-007|P0|008|Move deal atomically|Stale version conflicts, won needs amount, ISO currency and date, lost needs reason, preserve history|Inconsistent close|NOT_STARTED|

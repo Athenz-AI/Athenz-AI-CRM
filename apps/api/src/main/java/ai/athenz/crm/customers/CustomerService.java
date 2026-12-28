@@ -1,5 +1,7 @@
 package ai.athenz.crm.customers;
 
+import ai.athenz.crm.fields.FieldService.FieldValue;
+import ai.athenz.crm.fields.FieldService;
 import ai.athenz.crm.tenancy.WorkspaceService;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import java.nio.charset.StandardCharsets;
@@ -42,20 +44,22 @@ class CustomerService {
     }
     private record Receipt(UUID id,byte[] fingerprint) {}
     private final JdbcClient db;
+    private final FieldService customFields;
     private final WorkspaceService workspaces;
 
-    CustomerService(JdbcClient db,WorkspaceService workspaces) {
+    CustomerService(JdbcClient db,WorkspaceService workspaces,FieldService customFields) {
+        this.customFields = customFields;
         this.db = db;
         this.workspaces = workspaces;
     }
 
     public CustomerCreated create(Principal actor,UUID tenant,Kind kind,Boolean unassigned,
-                                  Supplier<Map<String,Object>> profile,UUID key,UUID requestId) {
+                                  Supplier<Map<String,Object>> profile,List<FieldValue> values,UUID key,UUID requestId) {
         var role = workspaces.scopeWorkspace(actor,tenant,true);
         boolean leaveUnassigned = Boolean.TRUE.equals(unassigned);
         if (!role.canAccessLeads() || (leaveUnassigned && !role.canMergeLeads())) throw denied();
         Map<String,Object> fields = profile.get();
-        byte[] fingerprint = fingerprint(fields,leaveUnassigned);
+        byte[] fingerprint = fingerprint(fields,leaveUnassigned,values);
         var prior = db.sql("select id,fingerprint from "+kind.table+
                 " where tenant_id=:tenant and created_by=actor_id() and request_key=:key")
             .param("tenant",tenant).param("key",key).query(Receipt.class).optional();
@@ -66,13 +70,14 @@ class CustomerService {
         verifyLink(tenant,(UUID)fields.get("account_id"),null);
         requestContext(requestId);
         String columns = String.join(",",fields.keySet());
-        String values = fields.keySet().stream().map(field -> ":"+field).collect(Collectors.joining(","));
+        String parameters = fields.keySet().stream().map(field -> ":"+field).collect(Collectors.joining(","));
         UUID id = db.sql("insert into "+kind.table+"(tenant_id,owner_id,created_by,request_key,fingerprint,"+columns+
             ") values (:tenant,case when :unassigned then null else "+
             "(select id from members where tenant_id=:tenant and actor=actor_id() and status='ACTIVE') end,"+
-            "actor_id(),:key,:fingerprint,"+values+") returning id")
+            "actor_id(),:key,:fingerprint,"+parameters+") returning id")
             .params(fields).param("tenant",tenant).param("unassigned",leaveUnassigned)
             .param("key",key).param("fingerprint",fingerprint).query(UUID.class).single();
+        customFields.save(tenant,kind.table,id,values);
         return new CustomerCreated(id);
     }
 
@@ -105,7 +110,7 @@ class CustomerService {
     }
 
     public <T extends View> T edit(Principal actor,UUID tenant,Kind kind,Class<T> model,UUID id,Long version,
-                                   Supplier<Map<String,Object>> profile,UUID requestId) {
+                                   Supplier<Map<String,Object>> profile,List<FieldValue> values,UUID requestId) {
         authorize(actor,tenant,true);
         T existing = mutable(tenant,kind,model,id,version);
         Map<String,Object> fields = profile.get();
@@ -125,6 +130,7 @@ class CustomerService {
         requestContext(requestId);
         String assignments = fields.keySet().stream().map(field -> field+"=:"+field).collect(Collectors.joining(","));
         change(tenant,kind,id,version,assignments,fields);
+        customFields.save(tenant,kind.table,id,values);
         return find(tenant,kind,model,id);
     }
 
@@ -174,11 +180,11 @@ class CustomerService {
     private static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND); }
     private static ResponseStatusException conflict() { return new ResponseStatusException(HttpStatus.CONFLICT); }
 
-    private static byte[] fingerprint(Map<String,Object> fields,boolean unassigned) {
+    private static byte[] fingerprint(Map<String,Object> fields,boolean unassigned,List<FieldValue> values) {
         var material = new StringJoiner("\u0000").add(Boolean.toString(unassigned));
         fields.values().forEach(value -> material.add(String.valueOf(value)));
         try {
-            return MessageDigest.getInstance("SHA-256").digest(material.toString().getBytes(StandardCharsets.UTF_8));
+            return MessageDigest.getInstance("SHA-256").digest((material.toString()+FieldService.fingerprintSuffix(values)).getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException failure) {
             throw new IllegalStateException(failure);
         }

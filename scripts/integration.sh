@@ -115,6 +115,20 @@ BEGIN
       WHERE events.balance IS DISTINCT FROM (grants.resource_id IS NOT NULL)::int
     )
   THEN RAISE EXCEPTION 'Sales access event reconciliation failed'; END IF;
+  IF NOT EXISTS (SELECT FROM custom_values) OR EXISTS (
+    SELECT FROM custom_fields f WHERE f.version<>(
+      SELECT count(*) FROM custom_field_audit a WHERE a.tenant_id=f.tenant_id
+        AND a.kind=f.kind AND a.field_id=f.id AND a.record_id IS NULL
+    )
+  ) OR EXISTS (
+    WITH value_events AS (
+      SELECT tenant_id,kind,record_id,field_id,
+        sum(CASE operation WHEN 'custom_values.insert' THEN 1 WHEN 'custom_values.delete' THEN -1 ELSE 0 END) balance
+      FROM custom_field_audit WHERE record_id IS NOT NULL GROUP BY 1,2,3,4
+    )
+    SELECT FROM value_events e FULL JOIN custom_values v USING(tenant_id,kind,record_id,field_id)
+    WHERE e.balance IS DISTINCT FROM (v.record_id IS NOT NULL)::int
+  ) THEN RAISE EXCEPTION 'Custom field audit reconciliation failed'; END IF;
 END
 $$;
 SQL

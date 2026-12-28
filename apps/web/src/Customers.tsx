@@ -15,6 +15,7 @@ import {
 	type Session,
 	type Workspace,
 } from "./api";
+import { FieldDetails, useFieldInputs } from "./Fields";
 import {
 	ArchiveRecord,
 	RecordError,
@@ -173,6 +174,7 @@ function CustomerCard({
 					/>
 				)}
 			</details>
+			<FieldDetails record={record} />
 			{!record.archivedAt && (
 				<div className="record-lifecycle">
 					{edit ? (
@@ -297,6 +299,7 @@ function CustomerForm({
 	const label = kind === "accounts" ? "account" : "contact";
 	const account = record && "domain" in record ? record : undefined;
 	const contact = record && "email" in record ? record : undefined;
+	const custom = useFieldInputs(record);
 	const save = useMutation({
 		mutationFn: (body: object) => {
 			if (record)
@@ -325,7 +328,9 @@ function CustomerForm({
 			aria-labelledby={heading}
 			onSubmit={(event) => {
 				event.preventDefault();
+				if (custom.pending) return;
 				const data = new FormData(event.currentTarget);
+				const customFields = custom.extract(data);
 				const unassigned = data.has("unassigned");
 				data.delete("unassigned");
 				const values = Object.fromEntries(data.entries());
@@ -333,7 +338,11 @@ function CustomerForm({
 					kind === "contacts"
 						? { ...values, accountId: values.accountId || null }
 						: values;
-				save.mutate(record ? body : { ...body, unassigned });
+				save.mutate({
+					...body,
+					customFields,
+					...(record ? {} : { unassigned }),
+				});
 			}}
 		>
 			<h3 id={heading}>
@@ -420,13 +429,14 @@ function CustomerForm({
 						</label>
 					</>
 				)}
+				{custom.inputs}
 				{!record && canLeaveUnassigned && (
 					<label className="record-checkbox">
 						<input type="checkbox" name="unassigned" /> Leave unassigned
 					</label>
 				)}
 				<div className="record-actions">
-					<button type="submit" className="primary">
+					<button type="submit" className="primary" disabled={custom.pending}>
 						{record ? "Save changes" : `Save ${label}`}
 					</button>
 					<button type="button" onClick={onCancel}>

@@ -1,6 +1,8 @@
 package ai.athenz.crm.customers;
 
+import ai.athenz.crm.fields.FieldService.FieldValue;
 import java.net.IDN;
+import java.util.List;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -11,16 +13,16 @@ import java.util.regex.Pattern;
 final class CustomerData {
     private static final Pattern EMAIL_LOCAL = Pattern.compile("[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}");
 
-    record AccountDraft(String name,String domain,String industry,String location,String serviceFit,Boolean unassigned) {
+    record AccountDraft(String name,String domain,String industry,String location,String serviceFit,Boolean unassigned,List<FieldValue> customFields) {
         Map<String,Object> profile() { return account(name,domain,industry,location,serviceFit); }
     }
-    record AccountEdit(String name,String domain,String industry,String location,String serviceFit,Long version) {
+    record AccountEdit(String name,String domain,String industry,String location,String serviceFit,Long version,List<FieldValue> customFields) {
         Map<String,Object> profile() { return account(name,domain,industry,location,serviceFit); }
     }
-    record ContactDraft(String name,String email,String phone,UUID accountId,String provenance,Boolean unassigned) {
+    record ContactDraft(String name,String email,String phone,UUID accountId,String provenance,Boolean unassigned,List<FieldValue> customFields) {
         Map<String,Object> profile() { return contact(name,email,phone,accountId,provenance); }
     }
-    record ContactEdit(String name,String email,String phone,UUID accountId,String provenance,Long version) {
+    record ContactEdit(String name,String email,String phone,UUID accountId,String provenance,Long version,List<FieldValue> customFields) {
         Map<String,Object> profile() { return contact(name,email,phone,accountId,provenance); }
     }
     record RecordArchive(Long version) {}

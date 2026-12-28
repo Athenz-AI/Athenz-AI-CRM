@@ -132,3 +132,47 @@ test("account, contact and lead edits and archives are reflected in their scoped
 		),
 	).toBe(true);
 });
+
+test("custom choices are required, configurable and preserved through account edits", async ({
+	page,
+}) => {
+	await openWorkspace(page);
+	await page.getByRole("button", { name: "Accounts", exact: true }).click();
+	await page.getByRole("button", { name: "Manage custom fields" }).click();
+	await page.getByRole("button", { name: "New field" }).click();
+	await page.getByLabel("Field name").fill("Engagement");
+	await page.getByLabel("Field type").selectOption("CHOICE");
+	await page.getByLabel(/Options \(one/).fill("Project\nRetainer");
+	await page.getByLabel(/Required for new/).check();
+	await page.getByRole("button", { name: "Save field" }).click();
+	await page.getByRole("button", { name: "Edit field Engagement" }).click();
+	await page.getByLabel("Field name").fill("Engagement type");
+	await page.getByRole("button", { name: "Save field" }).click();
+	await expect(
+		page.getByRole("button", { name: "Edit field Engagement type" }),
+	).toBeVisible();
+	await page.getByRole("button", { name: "New account" }).click();
+	await page.getByLabel("Account name").fill("Synthetic agency");
+	const choice = page.getByRole("combobox", {
+		name: "Engagement type",
+		exact: true,
+	});
+	await page.getByRole("button", { name: "Save account" }).click();
+	await expect(choice).toBeFocused();
+	await choice.selectOption("Project");
+	await page.getByRole("button", { name: "Save account" }).click();
+	const card = page
+		.getByRole("list", { name: "Accounts records" })
+		.getByRole("listitem");
+	await card.getByText("Custom fields", { exact: true }).click();
+	await expect(card.getByText("Project", { exact: true })).toBeVisible();
+	await card
+		.getByRole("button", { name: "Edit account Synthetic agency" })
+		.click();
+	await expect(choice).toHaveValue("Project");
+	await choice.selectOption("Retainer");
+	await card.getByRole("button", { name: "Save changes" }).click();
+	await expect(
+		card.locator("dd").filter({ hasText: "Retainer" }),
+	).toBeVisible();
+});

@@ -1,6 +1,8 @@
 package ai.athenz.crm.leads;
 
 import ai.athenz.crm.tenancy.Role;
+import ai.athenz.crm.fields.FieldService.FieldValue;
+import ai.athenz.crm.fields.FieldService;
 import ai.athenz.crm.tenancy.WorkspaceService;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import java.nio.charset.StandardCharsets;
@@ -25,7 +27,7 @@ class LeadService {
                     String source, String channel, String provenance, String permissionBasis, String verification,
                     OffsetDateTime createdAt, boolean merged, boolean possibleDuplicate,
                     long version, UUID ownerId, OffsetDateTime archivedAt) {}
-    record LeadEdit(Long version,String name,String company,String email,String phone,String domain) {}
+    record LeadEdit(Long version,String name,String company,String email,String phone,String domain,List<FieldValue> customFields) {}
     record LeadArchive(Long version) {}
     enum State { ACTIVE, ARCHIVED, ALL }
     enum Ownership { ALL, UNASSIGNED }
@@ -51,9 +53,11 @@ class LeadService {
         """;
 
     private final JdbcClient db;
+    private final FieldService customFields;
     private final WorkspaceService workspaces;
 
-    LeadService(JdbcClient db,WorkspaceService workspaces) {
+    LeadService(JdbcClient db,WorkspaceService workspaces,FieldService customFields) {
+        this.customFields = customFields;
         this.db = db;
         this.workspaces = workspaces;
     }
@@ -74,7 +78,7 @@ class LeadService {
         String email = draft.emailKey();
         String phone = draft.phoneKey();
         String domain = draft.domainKey();
-        byte[] fingerprint = digest(draft.fingerprintInput());
+        byte[] fingerprint = digest(draft.fingerprintInput()+FieldService.fingerprintSuffix(draft.customFields()));
         var prior = db.sql("""
             select id,fingerprint from leads
             where tenant_id=:tenant and created_by=actor_id() and request_key=:key
@@ -99,6 +103,7 @@ class LeadService {
             .param("domain",draft.domain()).param("domainKey",domain).param("source",draft.source())
             .param("channel",draft.channel()).param("provenance",draft.provenance())
             .param("permissionBasis",draft.permissionBasis()).query(UUID.class).single();
+        customFields.save(tenant,"leads",id,draft.customFields());
         return new LeadCreated(id);
     }
 
@@ -154,6 +159,7 @@ class LeadService {
             .param("email",draft.email()).param("emailKey",draft.emailKey()).param("phone",draft.phone())
             .param("phoneKey",draft.phoneKey()).param("domain",draft.domain()).param("domainKey",draft.domainKey()).update();
         if (changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        customFields.save(tenant,"leads",lead,input.customFields());
         return visibleLead(tenant,lead);
     }
 

@@ -1,16 +1,18 @@
 package ai.athenz.crm.leads;
 
+import ai.athenz.crm.fields.FieldService.FieldValue;
 import java.net.IDN;
+import java.util.List;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 record LeadDraft(String name, String company, String email, String phone, String domain,
-                 String source, String channel, String provenance, String permissionBasis, Boolean unassigned) {
+                 String source, String channel, String provenance, String permissionBasis, Boolean unassigned, List<FieldValue> customFields) {
     LeadDraft(String name,String company,String email,String phone,String domain,
               String source,String channel,String provenance,String permissionBasis) {
-        this(name,company,email,phone,domain,source,channel,provenance,permissionBasis,null);
+        this(name,company,email,phone,domain,source,channel,provenance,permissionBasis,null,null);
     }
     private static final Pattern EMAIL_LOCAL = Pattern.compile("[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}");
     private static final Set<String> SOURCES = Set.of("REFERRAL","WEBSITE","EVENT","OUTBOUND","OTHER");
@@ -22,14 +24,14 @@ record LeadDraft(String name, String company, String email, String phone, String
         LeadDraft identity = cleanedIdentity();
         return new LeadDraft(identity.name,identity.company,identity.email,identity.phone,identity.domain,
             option("source",source,SOURCES),option("channel",channel,CHANNELS),
-            input("provenance",provenance,500,true),option("permissionBasis",permissionBasis,PERMISSIONS),unassigned);
+            input("provenance",provenance,500,true),option("permissionBasis",permissionBasis,PERMISSIONS),unassigned,customFields);
     }
 
     LeadDraft cleanedIdentity() {
         return new LeadDraft(
             input("name",name,120,true),input("company",company,160,false),
             input("email",email,254,false),input("phone",phone,40,false),
-            input("domain",domain,254,false),source,channel,provenance,permissionBasis,unassigned
+            input("domain",domain,254,false),source,channel,provenance,permissionBasis,unassigned,customFields
         );
     }
 

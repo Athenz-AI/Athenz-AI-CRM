@@ -13,10 +13,13 @@ customer = java.parent / 'customers'
 controller += (customer / 'CustomerController.java').read_text()
 access = java.parent / 'access'
 controller += (access / 'AccessController.java').read_text()
+custom = java.parent / 'fields'
+controller += (custom / 'FieldController.java').read_text()
 service = (java / 'WorkspaceService.java').read_text()
 service += (lead / 'LeadService.java').read_text() + (lead / 'LeadDraft.java').read_text()
 service += (customer / 'CustomerData.java').read_text()
 service += (access / 'AccessService.java').read_text()
+service += (custom / 'FieldService.java').read_text()
 output = root / 'packages/api-contract/openapi.json'
 text = {'type': 'string'}
 uuid = dict(text, format='uuid')
@@ -72,12 +75,20 @@ schemas['TeamDraft'] = record(name=name, memberIds=member_ids)
 schemas['TeamEdit'] = record(name=name, memberIds=member_ids, version=version)
 schemas['TeamView'] = record(id=uuid, name=name, version=version, memberIds=member_ids)
 schemas['RecordAccess'] = record(ownerId=nullable_uuid, version=version, memberIds=member_ids)
-schemas['LeadDraft'] = record(**lead_fields, unassigned={'type': 'boolean'})
+definition = dict(name=name, type=dict(text, enum=['TEXT','NUMBER','DATE','BOOLEAN','CHOICE']),
+                  required={'type':'boolean'}, options={'type':'array','maxItems':30,'uniqueItems':True,'items':name})
+schemas['FieldDraft'] = record(**definition)
+schemas['FieldEdit'] = record(**definition, version=version)
+schemas['FieldView'] = record(id=uuid, **definition, version=version)
+schemas['FieldValue'] = record(fieldId=uuid, version=version, value=dict(text,minLength=1,maxLength=500))
+custom_values = dict(collection('FieldValue'),maxItems=20)
+schemas['LeadDraft'] = record(**lead_fields, unassigned={'type': 'boolean'}, customFields=custom_values)
 schemas['LeadDraft']['required'] = ['name','source','channel','provenance','permissionBasis']
 schemas['LeadView'] = record(id=uuid, **lead_fields, verification=dict(text, enum=['UNVERIFIED']),
                              createdAt=dict(text, format='date-time'), merged={'type':'boolean'}, possibleDuplicate={'type':'boolean'},
                              version=version, ownerId=nullable_uuid, archivedAt=nullable_timestamp)
 schemas['LeadEdit'] = record(version=version, **{field: lead_fields[field] for field in ('name','company','email','phone','domain')})
+schemas['LeadEdit']['properties']['customFields'] = custom_values
 schemas['LeadArchive'] = record(version=version)
 schemas['DuplicateCandidate'] = record(
     id=uuid,name=text,company=text,
@@ -100,9 +111,9 @@ customer_fields = {
 }
 for model, fields in customer_fields.items():
     required = ['name'] if model == 'Account' else ['name', 'provenance']
-    schemas[model+'Draft'] = record(**fields, unassigned={'type':'boolean'})
+    schemas[model+'Draft'] = record(**fields, unassigned={'type':'boolean'}, customFields=custom_values)
     schemas[model+'Draft']['required'] = required
-    schemas[model+'Edit'] = record(**fields, version=version)
+    schemas[model+'Edit'] = record(**fields, version=version, customFields=custom_values)
     schemas[model+'Edit']['required'] = required + ['version']
     schemas[model+'View'] = record(id=uuid, **fields, ownerId=nullable_uuid, version=version,
                                    createdAt=dict(text, format='date-time'), archivedAt=nullable_timestamp)
@@ -117,6 +128,10 @@ routes = [
     ('PUT', '/workspaces/{id}/teams/{team}', 'editTeam', 'TeamEdit', ref('TeamView')),
     ('GET', '/workspaces/{id}/access/{kind}/{record}', 'getRecordAccess', None, ref('RecordAccess')),
     ('PUT', '/workspaces/{id}/access/{kind}/{record}', 'editRecordAccess', 'RecordAccess', ref('RecordAccess')),
+    ('GET', '/workspaces/{id}/fields/{kind}', 'listFields', None, dict(collection('FieldView'),maxItems=20)),
+    ('POST', '/workspaces/{id}/fields/{kind}', 'createField', 'FieldDraft', ref('FieldView')),
+    ('PUT', '/workspaces/{id}/fields/{kind}/{field}', 'editField', 'FieldEdit', ref('FieldView')),
+    ('GET', '/workspaces/{id}/fields/{kind}/records/{record}', 'getFieldValues', None, custom_values),
     ('POST', '/workspaces/{id}/leads', 'createLead', 'LeadDraft', ref('LeadCreated')),
     ('GET', '/workspaces/{id}/leads', 'listLeads', None, collection('LeadView')),
     ('GET', '/workspaces/{id}/leads/{lead}', 'getLead', None, ref('LeadView')),
@@ -171,7 +186,7 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'editLead', 'archiveLead'} | customer_edit | access_edit:
+        if action not in {'editLead', 'archiveLead', 'editField'} | customer_edit | access_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
@@ -187,8 +202,14 @@ for verb, path, action, body, response in routes:
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
                                      description='Invalid record or version')
         op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version or inactive lead')
-    if action in customer_create | {'createTeam'}:
+    if action in customer_create | {'createTeam', 'createField'}:
         op['responses']['201'] = op['responses'].pop('200')
+    if action in {'createField', 'editField', 'listFields', 'getFieldValues'}:
+        op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable workspace, kind, field or record')
+        op['responses']['403'] = dict(json_body(ref('Error')), description='Insufficient field permissions')
+    if action in {'createField', 'editField'}:
+        op['responses']['400'] = dict(json_body(ref('Error')), description='Invalid field definition')
+        op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version, duplicate, incompatible change or field limit')
     if action in access_edit | {'listTeams', 'createTeam', 'getRecordAccess'}:
         op['responses']['403'] = dict(json_body(ref('Error')), description='Owner or administrator required')
         op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable workspace, record, team or member')
