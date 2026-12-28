@@ -25,6 +25,7 @@ services:
     environment:
       KC_HOSTNAME: http://localhost:8180
       KC_HEALTH_ENABLED: "true"
+      KC_SPI_THEME_DEFAULT: athenz
       OIDC_SECRET: ${OIDC_SECRET:?Run scripts/local-init.sh}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?Run scripts/local-init.sh}
     ports: ["127.0.0.1:8180:8080"]
@@ -32,6 +33,7 @@ services:
     volumes:
       - ./.local/keycloak-h2:/opt/keycloak/data/h2
       - ./infra/docker/crm-realm.json:/opt/keycloak/data/import/crm-realm.json:ro
+      - ./infra/docker/athenz:/opt/keycloak/themes/athenz:ro
     healthcheck:
       test:
         - CMD

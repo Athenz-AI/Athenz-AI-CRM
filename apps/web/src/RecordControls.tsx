@@ -1,19 +1,55 @@
 import { useMutation } from "@tanstack/react-query";
+import { Archive, Inbox, Search, SearchX } from "lucide-react";
 import { useState } from "react";
 import { ApiError, type RecordFilters, recordPageSize } from "./api";
+import { useRowMotion } from "./useRowMotion";
 
 const defaultFilters: RecordFilters = { state: "ACTIVE", ownership: "ALL" };
 
 export function useRecordPages() {
+	const [term, setTerm] = useState("");
+	const [order, setOrder] = useState("");
+	const listRef = useRowMotion(term, order);
 	const [filters, setFilters] = useState(defaultFilters);
 	const [history, setHistory] = useState<string[]>([]);
 	return {
+		listRef,
+		term,
+		setTerm,
+		order,
+		setOrder,
+		visible<
+			T extends {
+				name: string;
+				createdAt: string;
+				email?: string;
+				company?: string;
+				phone?: string;
+				domain?: string;
+			},
+		>(rows: T[] = []) {
+			const query = term.trim().toLowerCase();
+			const matches = rows.filter((r) =>
+				[r.name, r.email, r.company, r.phone, r.domain].some((field) =>
+					field?.toLowerCase().includes(query),
+				),
+			);
+			if (order === "name")
+				matches.sort((a, b) => a.name.localeCompare(b.name));
+			if (order === "recent")
+				matches.sort(
+					(a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+				);
+			return matches;
+		},
 		filters: { ...filters, after: history.at(-1) },
 		setFilters(next: RecordFilters) {
 			setHistory([]);
 			setFilters(next);
 		},
 		reset() {
+			setTerm("");
+			setOrder("");
 			setHistory([]);
 			setFilters(defaultFilters);
 		},
@@ -24,6 +60,35 @@ export function useRecordPages() {
 	};
 }
 
+export function RecordEmpty({
+	kind,
+	pages,
+}: {
+	kind: string;
+	pages: ReturnType<typeof useRecordPages>;
+}) {
+	const filtered =
+		pages.term.trim() !== "" ||
+		pages.filters.state !== "ACTIVE" ||
+		pages.filters.ownership !== "ALL";
+	return (
+		<div className="record-empty">
+			{filtered ? <SearchX aria-hidden="true" /> : <Inbox aria-hidden="true" />}
+			<p>
+				{pages.term.trim()
+					? "No matches on this page."
+					: `No ${kind} on this page.`}
+			</p>
+			{filtered ? (
+				<button className="secondary" type="button" onClick={pages.reset}>
+					Clear filters
+				</button>
+			) : (
+				<span>Use New {kind.slice(0, -1)} to add a record.</span>
+			)}
+		</div>
+	);
+}
 export function RecordFilterControls({
 	pages,
 	canSeeUnassigned,
@@ -33,6 +98,16 @@ export function RecordFilterControls({
 }) {
 	return (
 		<div className="record-filters">
+			<label className="page-search">
+				<Search aria-hidden="true" />
+				<input
+					type="search"
+					aria-label="Search records on this page"
+					placeholder="Search this page"
+					value={pages.term}
+					onChange={(event) => pages.setTerm(event.target.value)}
+				/>
+			</label>
 			<label>
 				Record state
 				<select
@@ -63,6 +138,17 @@ export function RecordFilterControls({
 					</select>
 				</label>
 			)}
+			<label>
+				Sort this page
+				<select
+					value={pages.order}
+					onChange={(e) => pages.setOrder(e.target.value)}
+				>
+					<option value="">Default order</option>
+					<option value="name">Name A–Z</option>
+					<option value="recent">Newest first</option>
+				</select>
+			</label>
 		</div>
 	);
 }
@@ -126,7 +212,7 @@ export function ArchiveRecord({
 					if (window.confirm(`Archive ${name}?`)) mutation.mutate();
 				}}
 			>
-				Archive {noun}
+				<Archive aria-hidden="true" /> Archive {noun}
 			</button>
 			<RecordError error={mutation.error} />
 		</div>

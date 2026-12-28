@@ -13,7 +13,7 @@
     "enabled": true,
     "publicClient": false,
     "secret": "${OIDC_SECRET}",
-    "redirectUris": ["http://localhost:5173/login/oauth2/code/keycloak"],
+    "redirectUris": ["http://localhost:5174/login/oauth2/code/keycloak"],
     "standardFlowEnabled": true,
     "implicitFlowEnabled": false,
     "directAccessGrantsEnabled": false,

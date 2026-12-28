@@ -5,6 +5,7 @@ async function login(page: Page, email: string) {
 	const password = process.env.DEMO_PASSWORD;
 	if (!password)
 		throw new Error("DEMO_PASSWORD is required for local Keycloak");
+	expect((await page.request.get("/v1/session")).status()).toBe(401);
 	await page.goto("/");
 	const signIn = page.getByRole("link", { name: "Sign in" });
 	await expect(signIn).toBeVisible();
@@ -17,6 +18,7 @@ async function login(page: Page, email: string) {
 	await expect(
 		page.getByRole("navigation", { name: "Workspaces" }),
 	).toBeVisible();
+	expect((await page.request.get("/v1/session")).status()).toBe(200);
 }
 test("separate OIDC sessions create, invite, join and revoke", async ({
 	page,
@@ -76,6 +78,7 @@ test("separate OIDC sessions create, invite, join and revoke", async ({
 		expect((await invitee.request.get(path)).status()).toBe(403);
 		expect((await invitee.request.get(`${path}?q=bob`)).status()).toBe(403);
 		await page.reload();
+		await page.getByRole("complementary").hover();
 		await page.getByRole("button", { name }).click();
 		const revoke = page.getByRole("button", {
 			name: `Revoke access for ${email}`,
@@ -283,4 +286,40 @@ test("workspace admin manages a sales team and grants, revokes and transfers acc
 	} finally {
 		await context.close();
 	}
+});
+
+test("the sidebar expands on hover without moving the form and stays open only when pinned", async ({
+	page,
+}) => {
+	await login(page, "alice@example.test");
+	const rail = page.getByRole("complementary");
+	const email = page.getByLabel("Email address");
+	await email.fill("draft@example.test");
+	await expect(rail).toHaveCSS("width", "74px");
+	const start = await email.boundingBox();
+	await rail.hover();
+	await expect(rail).toHaveCSS("width", "260px");
+	await expect(rail.getByText("Workspaces", { exact: true })).toBeVisible();
+	expect(await email.boundingBox()).toEqual(start);
+	await page.mouse.move(220, 150);
+	await expect(rail).toHaveCSS("width", "260px");
+	await email.hover();
+	await expect(rail).toHaveCSS("width", "74px");
+	await expect(rail.getByText("Workspaces", { exact: true })).toBeHidden();
+	await rail.hover();
+	await page.getByRole("button", { name: "Pin sidebar" }).click();
+	await email.hover();
+	await expect(rail).toHaveCSS("width", "260px");
+	await page.getByRole("button", { name: "Collapse sidebar" }).click();
+	await expect(rail).toHaveCSS("width", "74px");
+	await expect(email).toHaveValue("draft@example.test");
+	await page.reload();
+	await page.setViewportSize({ width: 1098, height: 510 });
+	await expect(rail).toHaveCSS("width", "74px");
+	const glass = rail.locator(".sidebar-glass");
+	await expect(glass).toHaveCSS("scrollbar-width", "none");
+	await expect(
+		rail.getByRole("button", { name: "Sign out of CRM" }),
+	).toBeInViewport({ ratio: 1 });
+	expect(await glass.evaluate((node) => node.clientWidth)).toBe(64);
 });

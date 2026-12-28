@@ -4,6 +4,12 @@
 
 DEFERRED means scheduled beyond the active gate. BLOCKED means evidence is outstanding for this gate. IMPLEMENTED requires code review, TESTED requires observed passing evidence. APPROVED_EXCEPTION requires named authorization, date, scope and safety rationale. No exceptions recorded. Paths use the /v1 prefix. Evidence references below resolve under `docs/audits/` and are expected locations until a report exists.
 
+## Frontend follow-up
+
+|Requirement and module|Task|Sub-story|Implementation surface|Verification target|Evidence|State|
+|---|---|---|---|---|---|---|
+|CRM-001–005, CRM-007 UI|UI-001|Keycloak sign-in, custom fields, pipelines, flowing SVG waves behind matching glass CRM pages, sticky rounded header, reflective glass navigation and dialogs, member filtering, record search, animated sorting and reduced motion|App.tsx, Leads.tsx, Customers.tsx, Access.tsx, RecordControls.tsx, styles.css, Waves.tsx, workspace.css|App.test.tsx sidebar regression and Playwright hover, pin, workspace, lifecycle and layout tests|CRM-UI.md|TESTED|
+
 ## M0
 
 |Requirement and module|Task|Sub-story|Implementation surface|Verification target|Evidence|State|

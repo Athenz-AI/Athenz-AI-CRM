@@ -4,6 +4,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { Network, ShieldCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import {
 	type AccessKind,
@@ -96,11 +97,26 @@ function selection(form: FormData) {
 export function SalesTeams(scope: Scope) {
 	const [open, setOpen] = useState(false);
 	return (
-		<section aria-label="Sales teams">
-			<h2>Sales teams</h2>
-			<button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-				{open ? "Hide teams" : "Manage teams"}
-			</button>
+		<section aria-label="Sales teams" className="team-management panel">
+			<div className="team-management-heading">
+				<div>
+					<h3>
+						<Network aria-hidden="true" />
+						Sales teams
+					</h3>
+					<p>
+						Sales managers can access records owned by members of their teams.
+					</p>
+				</div>
+				<button
+					type="button"
+					className="secondary"
+					aria-expanded={open}
+					onClick={() => setOpen(!open)}
+				>
+					{open ? "Hide teams" : "Manage teams"}
+				</button>
+			</div>
 			{open && <TeamList {...scope} />}
 		</section>
 	);
@@ -135,8 +151,7 @@ function TeamList(scope: Scope) {
 			/>
 		);
 	return (
-		<div className="panel sales-teams">
-			<p>Sales managers can access records owned by members of their teams.</p>
+		<div className="sales-teams">
 			<button
 				className="primary"
 				type="button"
@@ -274,7 +289,7 @@ export function AccessControl(props: RecordScope) {
 				aria-label={`Manage access for ${props.record.name}`}
 				onClick={() => setOpen(!open)}
 			>
-				Manage access
+				<ShieldCheck aria-hidden="true" /> Manage access
 			</button>
 			{open && <AccessForm {...props} close={() => setOpen(false)} />}
 		</div>

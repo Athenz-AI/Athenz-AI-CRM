@@ -1,5 +1,9 @@
 # Engineering handoff · 28 December 2026
 
+## CRM frontend review
+
+The glass workspace and Keycloak login theme were integrated with the M1-007 backend. The local application uses http://localhost:5174 and proxies the Spring API on port 8081. The full verification run passed 160 cases, including eight browser tests. See the [navigation decision](docs/architecture/ADR/0004-workspace-navigation.md) and [UI checks](docs/audits/CRM-UI.md).
+
 ## M1-007 · Configurable sales pipelines
 
 V13 seeds the Agency pipeline and stores immutable stage revisions. Owners and admins can create multiple pipelines and edit names, order and probabilities. Stage IDs and outcomes survive edits. PostgreSQL applies workspace and role policies and records an audit event with every revision.
