@@ -176,3 +176,48 @@ test("custom choices are required, configurable and preserved through account ed
 		card.locator("dd").filter({ hasText: "Retainer" }),
 	).toBeVisible();
 });
+
+test("pipeline configuration preserves order, probabilities and fixed outcomes", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openWorkspace(page);
+	await page.getByRole("button", { name: "Pipelines", exact: true }).click();
+	await expect(page.getByRole("article", { name: /Agency/i })).toBeVisible();
+	await page.getByRole("button", { name: "New pipeline" }).click();
+	await page.getByLabel("Pipeline name").fill("Renewals");
+	await page.getByLabel("Stage 1 name").fill("Budget");
+	await page.getByRole("button", { name: "Add open stage" }).click();
+	await page.getByLabel("Stage 2 name").fill("Budget");
+	const save = page.getByRole("button", { name: "Save pipeline" });
+	await save.click();
+	await expect(page.getByRole("alert")).toContainText("unique name");
+	await page.getByLabel("Stage 2 name").fill("Review");
+	await page.getByLabel("Probability (%) for stage 2").fill("65");
+	await expect(
+		page.getByLabel("Probability (%) for stage 3"),
+	).not.toBeEditable();
+	await save.click();
+	const card = page.getByRole("article", { name: "Renewals", exact: true });
+	await expect(card.getByRole("listitem").nth(1)).toContainText("65%");
+	await card.getByRole("button", { name: "Edit pipeline Renewals" }).click();
+	await page.getByRole("button", { name: "Move stage 2 up" }).click();
+	await expect(page.getByLabel("Stage 1 name")).toHaveValue("Review");
+	await page.getByLabel("Stage 1 name").fill("Account review");
+	await page.getByRole("button", { name: "Add open stage" }).click();
+	await page.getByLabel("Stage 3 name").fill("Approval");
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= innerWidth,
+		),
+	).toBe(true);
+	await save.click();
+	const stages = card.getByRole("listitem");
+	await expect(stages).toHaveCount(5);
+	await expect(stages.first()).toContainText("Account review");
+	await expect(stages.first()).toContainText("65%");
+	await expect(stages.nth(1)).toContainText("Budget");
+	await expect(stages.nth(2)).toContainText("Approval");
+	await expect(stages.nth(3)).toContainText("100%WON");
+	await expect(stages.nth(4)).toContainText("0%LOST");
+});

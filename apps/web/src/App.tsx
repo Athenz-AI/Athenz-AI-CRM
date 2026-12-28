@@ -26,6 +26,7 @@ import {
 import { Customers } from "./Customers";
 import { RecordFields } from "./Fields";
 import { Leads } from "./Leads";
+import { Pipelines } from "./Pipelines";
 
 const labels: Record<Role, string> = {
 	OWNER: "Owner",
@@ -422,7 +423,7 @@ function Overview({
 }) {
 	const [copy, setCopy] = useState("");
 	const [view, setView] = useState<
-		"settings" | "leads" | "accounts" | "contacts"
+		"settings" | "leads" | "accounts" | "contacts" | "pipelines"
 	>("settings");
 	const canViewRecords =
 		workspace.role !== "READ_ONLY" && workspace.role !== "DELIVERY";
@@ -460,22 +461,24 @@ function Overview({
 			</section>
 			{canViewRecords && (
 				<div className="workspace-views">
-					{(["settings", "leads", "accounts", "contacts"] as const).map(
-						(target) => (
-							<button
-								type="button"
-								key={target}
-								aria-pressed={activeView === target}
-								onClick={() => setView(target)}
-							>
-								{target[0]?.toUpperCase()}
-								{target.slice(1)}
-							</button>
-						),
-					)}
+					{(
+						["settings", "leads", "accounts", "contacts", "pipelines"] as const
+					).map((target) => (
+						<button
+							type="button"
+							key={target}
+							aria-pressed={activeView === target}
+							onClick={() => setView(target)}
+						>
+							{target[0]?.toUpperCase()}
+							{target.slice(1)}
+						</button>
+					))}
 				</div>
 			)}
-			{activeView === "leads" ? (
+			{activeView === "pipelines" ? (
+				<Pipelines workspace={workspace} session={session} />
+			) : activeView === "leads" ? (
 				<RecordFields
 					key={activeView}
 					workspace={workspace}

@@ -1,10 +1,16 @@
 # Engineering handoff · 28 December 2026
 
+## M1-007 · Configurable sales pipelines
+
+V13 seeds the Agency pipeline and stores immutable stage revisions. Owners and admins can create multiple pipelines and edit names, order and probabilities. Stage IDs and outcomes survive edits. PostgreSQL applies workspace and role policies and records an audit event with every revision.
+
+The full gate passed 157 cases with zero failures or skips. Seven of 18 M1 tasks are verified. M1-008 qualification and transactional conversion is next, followed by deal lifecycle and stage moves in M1-009. M0 remains the last accepted milestone.
+
 ## M1-006 · Typed custom fields
 
 V12 adds tenant-scoped definitions and profile values for leads, accounts and contacts. Owners and admins manage text, number, date, boolean and choice definitions. Sales users can edit values through authorized profile writes. Reads follow parent record visibility, and changes are audited in the same transaction.
 
-The full local gate passed 143 tests with zero failures or skips. Next is M1-007 pipeline configuration, followed by conversion and deal lifecycle. Six of 18 tasks are verified. M0 remains the last accepted milestone.
+Commit `72e85f5` is on GitHub main. The full local gate passed 143 tests with zero failures or skips. M1-007 pipeline configuration is in verification, followed by conversion and deal lifecycle. [Hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52264415278). Six of 18 tasks are verified. M0 remains the last accepted milestone.
 
 ## M1-005 · Sales team and record access
 

@@ -15,11 +15,14 @@ access = java.parent / 'access'
 controller += (access / 'AccessController.java').read_text()
 custom = java.parent / 'fields'
 controller += (custom / 'FieldController.java').read_text()
+pipeline = java.parent / 'pipeline'
+controller += (pipeline / 'PipelineController.java').read_text()
 service = (java / 'WorkspaceService.java').read_text()
 service += (lead / 'LeadService.java').read_text() + (lead / 'LeadDraft.java').read_text()
 service += (customer / 'CustomerData.java').read_text()
 service += (access / 'AccessService.java').read_text()
 service += (custom / 'FieldService.java').read_text()
+service += (pipeline / 'PipelineService.java').read_text()
 output = root / 'packages/api-contract/openapi.json'
 text = {'type': 'string'}
 uuid = dict(text, format='uuid')
@@ -75,6 +78,17 @@ schemas['TeamDraft'] = record(name=name, memberIds=member_ids)
 schemas['TeamEdit'] = record(name=name, memberIds=member_ids, version=version)
 schemas['TeamView'] = record(id=uuid, name=name, version=version, memberIds=member_ids)
 schemas['RecordAccess'] = record(ownerId=nullable_uuid, version=version, memberIds=member_ids)
+stage_fields = dict(name=name, probability={'type':'integer','minimum':0,'maximum':100},
+                    outcome=dict(text, enum=['OPEN','WON','LOST']))
+schemas['StageDraft'] = record(id=uuid, **stage_fields)
+schemas['StageDraft']['required'] = list(stage_fields)
+schemas['StageView'] = record(id=uuid, **stage_fields)
+stage_drafts = dict(collection('StageDraft'), minItems=3, maxItems=30,
+                    description='One or more OPEN stages, then WON at 100 and LOST at 0. Retain all prior IDs and outcomes on edit. Omit IDs for new stages.')
+schemas['PipelineDraft'] = record(name=name, stages=stage_drafts)
+schemas['PipelineEdit'] = record(name=name, stages=stage_drafts, version=version)
+schemas['PipelineView'] = record(id=uuid, name=name, version=version,
+                                 stages=dict(collection('StageView'), minItems=3, maxItems=30))
 definition = dict(name=name, type=dict(text, enum=['TEXT','NUMBER','DATE','BOOLEAN','CHOICE']),
                   required={'type':'boolean'}, options={'type':'array','maxItems':30,'uniqueItems':True,'items':name})
 schemas['FieldDraft'] = record(**definition)
@@ -132,6 +146,9 @@ routes = [
     ('POST', '/workspaces/{id}/fields/{kind}', 'createField', 'FieldDraft', ref('FieldView')),
     ('PUT', '/workspaces/{id}/fields/{kind}/{field}', 'editField', 'FieldEdit', ref('FieldView')),
     ('GET', '/workspaces/{id}/fields/{kind}/records/{record}', 'getFieldValues', None, custom_values),
+    ('GET', '/workspaces/{id}/pipelines', 'listPipelines', None, collection('PipelineView')),
+    ('POST', '/workspaces/{id}/pipelines', 'createPipeline', 'PipelineDraft', ref('PipelineView')),
+    ('PUT', '/workspaces/{id}/pipelines/{pipeline}', 'editPipeline', 'PipelineEdit', ref('PipelineView')),
     ('POST', '/workspaces/{id}/leads', 'createLead', 'LeadDraft', ref('LeadCreated')),
     ('GET', '/workspaces/{id}/leads', 'listLeads', None, collection('LeadView')),
     ('GET', '/workspaces/{id}/leads/{lead}', 'getLead', None, ref('LeadView')),
@@ -170,7 +187,7 @@ def parameter(field, location, schema):
 
 for verb, path, action, body, response in routes:
     args = [parameter(p, 'path', record_kind if p=='kind' else uuid) for p in re.findall(r'{(\w+)}', path)]
-    if action in {'members', 'session', 'listTeams'} | record_lists:
+    if action in {'members', 'session', 'listTeams', 'listPipelines'} | record_lists:
         args.append(parameter('after', 'query', uuid))
     if action in record_lists:
         args.extend([
@@ -186,7 +203,7 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'editLead', 'archiveLead', 'editField'} | customer_edit | access_edit:
+        if action not in {'editLead', 'archiveLead', 'editField', 'editPipeline'} | customer_edit | access_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
@@ -202,8 +219,14 @@ for verb, path, action, body, response in routes:
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
                                      description='Invalid record or version')
         op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version or inactive lead')
-    if action in customer_create | {'createTeam', 'createField'}:
+    if action in customer_create | {'createTeam', 'createField', 'createPipeline'}:
         op['responses']['201'] = op['responses'].pop('200')
+    if action in {'listPipelines', 'createPipeline', 'editPipeline'}:
+        op['responses']['403'] = dict(json_body(ref('Error')), description='Sales access for reading, owner or administrator for writing')
+        op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable workspace, pipeline, cursor or stage')
+    if action in {'createPipeline', 'editPipeline'}:
+        op['responses']['400'] = dict(json_body(ref('Error')), description='Invalid name, stage order, outcome, probability or version')
+        op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version, duplicate name, conflicting replay or incompatible stage change')
     if action in {'createField', 'editField', 'listFields', 'getFieldValues'}:
         op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable workspace, kind, field or record')
         op['responses']['403'] = dict(json_body(ref('Error')), description='Insufficient field permissions')

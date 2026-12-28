@@ -2,7 +2,13 @@
 
 Status is in progress. M0 is verified. M1 starts at `ba34be3`.
 
-The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-007 through M1-018 remain open.
+The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-008 through M1-018 remain open.
+
+## M1-007 configurable pipelines
+
+V13 seeds the Agency template for existing and new workspaces. PipelineIT verifies stage validation, supported roles, revocation, isolation, replay and stale or competing edits. The Chromium journey verifies multiple pipelines, invalid names, reordering and edits at 390px.
+
+Local `make verify-milestone` exited 0 with 39 Java unit, 80 PostgreSQL integration, 31 frontend and 7 Chromium passes, zero failures or skips. Coverage was 945/971 lines and 500/624 branches. Log is `.local/m1-007-gate.log`.
 
 ## M1-006 typed custom fields
 

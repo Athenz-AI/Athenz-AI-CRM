@@ -76,3 +76,9 @@ The record create and edit commands accept `customFields` entries containing `fi
 See [ADR 0003](ADR/0003-sales-access-and-fields.md) for visibility, storage and audit decisions.
 
 A merge does not attest identity or transfer consent. Before enabling outbound activity for canonical records, reconciliation must consult the retained sources and resolve any conflicting or restrictive permission markers explicitly.
+
+## Sales pipelines
+
+V13 stores tenant-local pipeline definitions and immutable ordered stage revisions. Workspace creation and migration of existing workspaces seed the Agency template. Owners and admins can configure several pipelines through `/v1/workspaces/{id}/pipelines`. Sales roles can read the current revision. The list uses an exclusive pipeline ID cursor with up to 100 pipelines per page.
+
+Stages have integer probabilities and a stable ID within the pipeline. A revision has one or more open stages followed by Won and Lost. Edits may rename and reorder stages and add open stages. They preserve existing stage IDs and outcomes so future deal history can refer to the original revision. The service and database check the stage sequence and retain every revision. Each revision writes a redacted audit event in the same transaction.

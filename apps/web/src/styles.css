@@ -832,3 +832,46 @@ dialog .primary {
 	font-weight: 600;
 	margin-bottom: 0.5rem;
 }
+.pipeline {
+	padding: 1rem;
+	overflow-wrap: anywhere;
+}
+.pipeline h3 {
+	min-width: 0;
+	margin: 0;
+}
+.pipeline ol {
+	padding-inline-start: 1.75rem;
+}
+.pipeline-stage {
+	padding: 0.45rem 0;
+	border-bottom: 1px solid var(--line);
+}
+.pipeline li span {
+	margin-inline-start: 0.75rem;
+}
+.pipeline fieldset {
+	display: grid;
+	gap: 1rem;
+	min-width: 0;
+	border: 0;
+	padding: 0;
+	margin: 0;
+}
+.stage-editor {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) minmax(0, 1.5fr);
+	align-items: end;
+	gap: 0.75rem;
+}
+.stage-editor .status-badge {
+	justify-self: start;
+	align-self: center;
+}
+@media (max-width: 1000px) {
+	.stage-editor {
+		grid-template-columns: minmax(0, 1fr);
+		border-top: 1px solid var(--line);
+		padding-top: 0.75rem;
+	}
+}

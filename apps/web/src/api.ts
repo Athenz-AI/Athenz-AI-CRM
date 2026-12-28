@@ -9,6 +9,19 @@ const role = z.enum([
 	"READ_ONLY",
 ]);
 const entry = z.object({ id: z.uuid() });
+const stage = entry.extend({
+	name: z.string(),
+	probability: z.int().min(0).max(100),
+	outcome: z.enum(["OPEN", "WON", "LOST"]),
+});
+const pipeline = entry.extend({
+	name: z.string(),
+	version: z.int().positive(),
+	stages: z.array(stage).min(3).max(30),
+});
+export type Pipeline = z.infer<typeof pipeline>;
+export type StageDraft = Omit<z.infer<typeof stage>, "id"> & { id?: string };
+export type PipelineDraft = { name: string; stages: StageDraft[] };
 const field = entry.extend({
 	name: z.string(),
 	type: z.enum(["TEXT", "NUMBER", "DATE", "BOOLEAN", "CHOICE"]),
@@ -214,6 +227,40 @@ function updateRecord<T>(
 	});
 }
 export const api = {
+	pipelines: (workspace: string, signal: AbortSignal, cursor: Cursor) =>
+		request(
+			`/v1/workspaces/${workspace}/pipelines${query(cursor)}`,
+			z.array(pipeline).max(100),
+			{ signal },
+		),
+	createPipeline: (
+		workspace: string,
+		draft: PipelineDraft,
+		key: string,
+		csrf: string,
+	) =>
+		request(`/v1/workspaces/${workspace}/pipelines`, pipeline, {
+			method: "POST",
+			headers: {
+				"X-CSRF-TOKEN": csrf,
+				"Content-Type": "application/json",
+				"Idempotency-Key": key,
+			},
+			body: JSON.stringify(draft),
+		}),
+	editPipeline: (
+		workspace: string,
+		id: string,
+		body: PipelineDraft & { version: number },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/pipelines/${id}`,
+			pipeline,
+			"PUT",
+			body,
+			csrf,
+		),
 	fields: (workspace: string, kind: AccessKind, signal: AbortSignal) =>
 		request(`/v1/workspaces/${workspace}/fields/${kind}`, z.array(field), {
 			signal,
@@ -447,6 +494,8 @@ export const api = {
 };
 
 export const wireSchemas = {
+	PipelineView: pipeline,
+	StageView: stage,
 	FieldView: field,
 	FieldValue: fieldValue,
 	TeamView: team,
