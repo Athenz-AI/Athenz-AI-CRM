@@ -323,3 +323,22 @@ test("the sidebar expands on hover without moving the form and stays open only w
 	).toBeInViewport({ ratio: 1 });
 	expect(await glass.evaluate((node) => node.clientWidth)).toBe(64);
 });
+
+test("public shell keeps private APIs and server configuration inaccessible", async ({
+	request,
+}) => {
+	const shell = await request.get("/");
+	expect(shell.status()).toBe(200);
+	const session = await request.get("/v1/session");
+	expect(session.status()).toBe(401);
+	expect(session.headers()["cache-control"]).toContain("no-store");
+	if (process.env.CRM_PACKAGED === "true") {
+		expect((await request.get("/application.properties")).ok()).toBe(false);
+		expect(shell.headers()["content-security-policy"]).toContain(
+			"frame-ancestors 'none'",
+		);
+		expect(shell.headers()["referrer-policy"]).toBe("no-referrer");
+		expect(shell.headers()["cache-control"]).toContain("no-store");
+		expect((await request.post("/index.html")).status()).toBe(403);
+	}
+});

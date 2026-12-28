@@ -1,0 +1,10 @@
+# Replace the example UUID in both places and the hostname on both routes.
+tunnel: 00000000-0000-4000-8000-000000000000
+credentials-file: /etc/cloudflared/00000000-0000-4000-8000-000000000000.json
+ingress:
+  - hostname: crm.example.com
+    path: ^/actuator(/.*)?$
+    service: http_status:404
+  - hostname: crm.example.com
+    service: http://127.0.0.1:8080
+  - service: http_status:404

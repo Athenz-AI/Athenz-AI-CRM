@@ -34,6 +34,12 @@ public class HttpBoundary extends OncePerRequestFilter {
         UUID requestId = UUID.randomUUID();
         req.setAttribute("requestId", requestId);
         res.setHeader("X-Request-ID", requestId.toString());
+        res.setHeader("Cache-Control", "private, no-store");
+        res.setHeader("Referrer-Policy", "no-referrer");
+        res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; "
+                + "img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; "
+                + "frame-ancestors 'none'; form-action 'self'");
         MDC.put("request_id",requestId.toString());
         try {
             if (req.getRequestURI().startsWith("/v1/") &&

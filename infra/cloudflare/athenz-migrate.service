@@ -1,0 +1,21 @@
+[Unit]
+Description=Athenz CRM one-time schema migration
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=athenz-migrate
+Group=athenz-migrate
+WorkingDirectory=/opt/athenz
+EnvironmentFile=/etc/athenz/migrate.env
+ExecStart=/usr/bin/env java -jar /opt/athenz/crm.jar --migrate
+TimeoutStartSec=300
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+LimitCORE=0

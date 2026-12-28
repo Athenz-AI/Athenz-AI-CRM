@@ -8,9 +8,12 @@ export default defineConfig({
 	},
 	timeout: 60000,
 	reporter: [["list"], ["junit", { outputFile: "reports/playwright.xml" }]],
-	webServer: {
-		command: "npm run dev",
-		url: baseURL,
-		reuseExistingServer: !process.env.CI,
-	},
+	webServer:
+		process.env.CRM_PACKAGED === "true"
+			? undefined
+			: {
+					command: "npm run dev",
+					url: baseURL,
+					reuseExistingServer: !process.env.CI,
+				},
 });

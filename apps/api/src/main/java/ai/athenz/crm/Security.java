@@ -12,6 +12,8 @@ class Security {
         var csrf = new org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository();
         return http.authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health","/actuator/health/**").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/", "/index.html", "/assets/**").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.HEAD, "/", "/index.html", "/assets/**").permitAll()
                 .requestMatchers("/v1/**").authenticated()
                 .anyRequest().denyAll())
             .requestCache(c -> c.disable())

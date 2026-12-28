@@ -1,5 +1,7 @@
 # Requirement traceability
 
+**OPS-CF-01 · TESTED locally.** The public shell must keep /v1/session private. Production startup must reject unsafe roles and unverified database TLS. ReleaseSettingsTest, workspace.spec.ts and scripts/release-smoke.sh cover these controls through V13. See [evidence](../audits/CLOUDFLARE.md).
+
 [Blueprint §9](Athenz_AI_CRM_Market_Research_and_Developer_Blueprint.md#9-developer-requirements-and-acceptance-criteria) supplies the full acceptance criteria. [Tasks](../../TASKS.md) share these IDs. Each row is a sub-story. All rows for an epic and its affected regression paths must pass before closing it. Module and schema names, HTTP paths, UI surfaces and tests are targets until supported by evidence. Record the exact migration, test method and artifact when delivered.
 
 DEFERRED means scheduled beyond the active gate. BLOCKED means evidence is outstanding for this gate. IMPLEMENTED requires code review, TESTED requires observed passing evidence. APPROVED_EXCEPTION requires named authorization, date, scope and safety rationale. No exceptions recorded. Paths use the /v1 prefix. Evidence references below resolve under `docs/audits/` and are expected locations until a report exists.

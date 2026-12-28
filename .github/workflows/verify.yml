@@ -23,7 +23,7 @@ jobs:
           node-version: '26.14.0'
       - run: make bootstrap
       - run: source scripts/tooling-env.sh && cd apps/web && npx --no-install playwright install-deps chromium
-      - run: make verify-milestone
+      - run: make release
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: synthetic-m0-evidence

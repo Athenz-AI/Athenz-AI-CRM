@@ -37,6 +37,7 @@ test:
 	source scripts/tooling-env.sh && cd apps/web && npm test
 
 test-integration:
+	source scripts/tooling-env.sh && cd apps/web && npm run build
 	scripts/integration.sh
 
 test-e2e: build
@@ -50,9 +51,14 @@ contract:
 	python3 scripts/contract.py --check
 
 verify-milestone: contract lint typecheck test-security
-	source scripts/tooling-env.sh && cd apps/web && npm test && npm run build
-	scripts/app.sh test-e2e
+	source scripts/tooling-env.sh && cd apps/web && npm test
+	CRM_PACKAGED=true scripts/app.sh test-e2e
 	python3 scripts/evidence.py
+
+.PHONY: release
+release: verify-milestone
+	cd apps/api/target && sha256sum crm-*.jar > SHA256SUMS
+	scripts/release-smoke.sh
 
 test-ai-eval test-load backup restore-test:
 	@echo "Unavailable at M0. See ROADMAP.md for evaluation, recovery (M3) and representative capacity gates (M5)." >&2

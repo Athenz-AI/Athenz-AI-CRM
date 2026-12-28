@@ -1,0 +1,32 @@
+[Unit]
+Description=Athenz CRM private origin
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=exec
+User=athenz
+Group=athenz
+WorkingDirectory=/opt/athenz
+EnvironmentFile=/etc/athenz/runtime.env
+ExecStart=/usr/bin/env java -XX:MaxRAMPercentage=70 -jar /opt/athenz/crm.jar --spring.profiles.active=prod
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

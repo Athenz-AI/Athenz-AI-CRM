@@ -1,5 +1,9 @@
 # Engineering handoff · 28 December 2026
 
+## Cloudflare staging candidate
+
+Local `make release` passed 164 cases and the production smoke test. M1 remains open. No live deployment or customer release. See the [audit](docs/audits/CLOUDFLARE.md) and [runbook](infra/cloudflare/README.md).
+
 ## CRM frontend review
 
 The glass workspace and Keycloak login theme were integrated with the M1-007 backend. The local application uses http://localhost:5174 and proxies the Spring API on port 8081. The full verification run passed 160 cases, including eight browser tests. See the [navigation decision](docs/architecture/ADR/0004-workspace-navigation.md) and [UI checks](docs/audits/CRM-UI.md).
