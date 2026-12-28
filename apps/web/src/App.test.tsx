@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { AccessControl } from "./Access";
 import { App, allowed } from "./App";
 
 const workspaces = [
@@ -23,6 +24,60 @@ function mount() {
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+});
+
+it("waits for current editors and membership before submitting an access version", async () => {
+	const workspace = crypto.randomUUID();
+	const record = { id: crypto.randomUUID(), name: "Example account" };
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	const member = {
+		id: crypto.randomUUID(),
+		email: "rep@example.test",
+		role: "REP",
+		status: "ACTIVE",
+	};
+	const old = {
+		...member,
+		email: "removed@example.test",
+		id: crypto.randomUUID(),
+	};
+	const updated = { ownerId: member.id, memberIds: [member.id], version: 3 };
+	client.setQueryData(["sales-members", workspace, session.email], [old]);
+	client.setQueryData(
+		["record-access", workspace, session.email, "accounts", record.id],
+		{ ownerId: old.id, memberIds: [old.id], version: 2 },
+	);
+	let resolveAccess: (value: Response) => void = () => {};
+	const incoming = new Promise<Response>((resolve) => {
+		resolveAccess = resolve;
+	});
+	const save = vi.fn();
+	vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+		if (path.endsWith("/members")) return Response.json([member]);
+		if (init.method !== "PUT") return incoming;
+		save(JSON.parse(String(init.body)));
+		return Response.json({ ...updated, version: 4 });
+	});
+	const user = userEvent.setup();
+	render(
+		<QueryClientProvider client={client}>
+			<AccessControl
+				workspace={workspace}
+				record={record}
+				kind="accounts"
+				session={{ ...session, workspaces: [] }}
+				onChanged={async () => {}}
+			/>
+		</QueryClientProvider>,
+	);
+	await user.click(screen.getByRole("button", { name: /Manage access/ }));
+	expect(screen.queryByRole("button", { name: "Save access" })).toBeNull();
+	expect(screen.queryByText(/removed@example/)).toBeNull();
+	resolveAccess(Response.json(updated));
+	await user.click(await screen.findByRole("button", { name: "Save access" }));
+	expect(save).toHaveBeenCalledWith(updated);
 });
 
 it("renders a sign-in link on 401", async () => {

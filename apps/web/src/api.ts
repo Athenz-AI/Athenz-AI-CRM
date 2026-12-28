@@ -9,6 +9,16 @@ const role = z.enum([
 	"READ_ONLY",
 ]);
 const entry = z.object({ id: z.uuid() });
+const team = entry.extend({
+	name: z.string(),
+	version: z.int().positive(),
+	memberIds: z.array(z.uuid()),
+});
+const access = z.object({
+	ownerId: z.uuid().nullable(),
+	version: z.int().positive(),
+	memberIds: z.array(z.uuid()),
+});
 const workspace = entry.extend({ name: z.string(), role });
 const members = z.array(
 	entry.extend({
@@ -102,6 +112,9 @@ export type Role = z.infer<typeof role>;
 export type Workspace = z.infer<typeof workspace>;
 export type Session = z.infer<typeof session>;
 export type Member = z.infer<typeof members>[number];
+export type TeamView = z.infer<typeof team>;
+export type RecordAccess = z.infer<typeof access>;
+export type AccessKind = CustomerKind | "leads";
 
 export class ApiError extends Error {
 	constructor(
@@ -185,6 +198,63 @@ function updateRecord<T>(
 	});
 }
 export const api = {
+	teams: (workspace: string, signal: AbortSignal, cursor: Cursor) =>
+		request(
+			`/v1/workspaces/${workspace}/teams${query(cursor)}`,
+			z.array(team).max(100),
+			{ signal },
+		),
+	createTeam: (
+		workspace: string,
+		body: Pick<TeamView, "name" | "memberIds">,
+		key: string,
+		csrf: string,
+	) =>
+		request(`/v1/workspaces/${workspace}/teams`, team, {
+			method: "POST",
+			headers: {
+				"X-CSRF-TOKEN": csrf,
+				"Content-Type": "application/json",
+				"Idempotency-Key": key,
+			},
+			body: JSON.stringify(body),
+		}),
+	editTeam: (
+		workspace: string,
+		id: string,
+		body: Omit<TeamView, "id">,
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/teams/${id}`,
+			team,
+			"PUT",
+			body,
+			csrf,
+		),
+	access: (
+		workspace: string,
+		kind: AccessKind,
+		id: string,
+		signal: AbortSignal,
+	) =>
+		request(`/v1/workspaces/${workspace}/access/${kind}/${id}`, access, {
+			signal,
+		}),
+	saveAccess: (
+		workspace: string,
+		kind: AccessKind,
+		id: string,
+		body: RecordAccess,
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/access/${kind}/${id}`,
+			access,
+			"PUT",
+			body,
+			csrf,
+		),
 	mergeLead: (
 		workspace: string,
 		source: string,
@@ -316,6 +386,8 @@ export const api = {
 };
 
 export const wireSchemas = {
+	TeamView: team,
+	RecordAccess: access,
 	Session: session,
 	Workspace: workspace,
 	Member: members.element,

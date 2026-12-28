@@ -5,6 +5,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
+import { AccessControl } from "./Access";
 import {
 	type Account,
 	api,
@@ -93,6 +94,7 @@ export function Customers({
 							<CustomerCard
 								key={record.id}
 								record={record}
+								canManageAccess={canLeaveUnassigned}
 								kind={kind}
 								workspace={workspace.id}
 								session={session}
@@ -110,12 +112,14 @@ export function Customers({
 
 function CustomerCard({
 	record,
+	canManageAccess,
 	kind,
 	workspace,
 	session,
 	onChanged,
 }: {
 	record: Customer;
+	canManageAccess: boolean;
 	kind: CustomerKind;
 	workspace: string;
 	session: Session;
@@ -209,6 +213,15 @@ function CustomerCard({
 						</div>
 					)}
 				</div>
+			)}
+			{!record.archivedAt && canManageAccess && (
+				<AccessControl
+					workspace={workspace}
+					session={session}
+					kind={kind}
+					record={record}
+					onChanged={onChanged}
+				/>
 			)}
 		</li>
 	);

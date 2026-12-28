@@ -11,9 +11,12 @@ lead = java.parent / 'leads'
 controller += (lead / 'LeadController.java').read_text()
 customer = java.parent / 'customers'
 controller += (customer / 'CustomerController.java').read_text()
+access = java.parent / 'access'
+controller += (access / 'AccessController.java').read_text()
 service = (java / 'WorkspaceService.java').read_text()
 service += (lead / 'LeadService.java').read_text() + (lead / 'LeadDraft.java').read_text()
 service += (customer / 'CustomerData.java').read_text()
+service += (access / 'AccessService.java').read_text()
 output = root / 'packages/api-contract/openapi.json'
 text = {'type': 'string'}
 uuid = dict(text, format='uuid')
@@ -64,6 +67,11 @@ lead_fields = {
 version = {'type': 'integer', 'minimum': 1}
 nullable_uuid = {'anyOf': [uuid, {'type': 'null'}]}
 nullable_timestamp = {'anyOf': [dict(text, format='date-time'), {'type': 'null'}]}
+member_ids = {'type':'array', 'items':uuid, 'maxItems':100, 'uniqueItems':True}
+schemas['TeamDraft'] = record(name=name, memberIds=member_ids)
+schemas['TeamEdit'] = record(name=name, memberIds=member_ids, version=version)
+schemas['TeamView'] = record(id=uuid, name=name, version=version, memberIds=member_ids)
+schemas['RecordAccess'] = record(ownerId=nullable_uuid, version=version, memberIds=member_ids)
 schemas['LeadDraft'] = record(**lead_fields, unassigned={'type': 'boolean'})
 schemas['LeadDraft']['required'] = ['name','source','channel','provenance','permissionBasis']
 schemas['LeadView'] = record(id=uuid, **lead_fields, verification=dict(text, enum=['UNVERIFIED']),
@@ -104,6 +112,11 @@ routes = [
     ('GET', '/workspaces/{id}/members', 'members', None, collection('Member')),
     ('POST', '/workspaces/{id}/members', 'invite', 'Invite', ref('Created')),
     ('POST', '/workspaces/{id}/accept', 'accept', 'Accept', ref('Created')),
+    ('GET', '/workspaces/{id}/teams', 'listTeams', None, collection('TeamView')),
+    ('POST', '/workspaces/{id}/teams', 'createTeam', 'TeamDraft', ref('TeamView')),
+    ('PUT', '/workspaces/{id}/teams/{team}', 'editTeam', 'TeamEdit', ref('TeamView')),
+    ('GET', '/workspaces/{id}/access/{kind}/{record}', 'getRecordAccess', None, ref('RecordAccess')),
+    ('PUT', '/workspaces/{id}/access/{kind}/{record}', 'editRecordAccess', 'RecordAccess', ref('RecordAccess')),
     ('POST', '/workspaces/{id}/leads', 'createLead', 'LeadDraft', ref('LeadCreated')),
     ('GET', '/workspaces/{id}/leads', 'listLeads', None, collection('LeadView')),
     ('GET', '/workspaces/{id}/leads/{lead}', 'getLead', None, ref('LeadView')),
@@ -127,6 +140,8 @@ for model in customer_fields:
 customer_create = {'createAccount', 'createContact'}
 customer_edit = {'editAccount', 'archiveAccount', 'editContact', 'archiveContact'}
 record_lists = {'listLeads', 'listAccounts', 'listContacts'}
+access_edit = {'editTeam', 'editRecordAccess'}
+record_kind = dict(text, enum=['leads','accounts','contacts'])
 paths = {}
 
 
@@ -139,8 +154,8 @@ def parameter(field, location, schema):
 
 
 for verb, path, action, body, response in routes:
-    args = [parameter(p, 'path', uuid) for p in re.findall(r'{(\w+)}', path)]
-    if action in {'members', 'session'} | record_lists:
+    args = [parameter(p, 'path', record_kind if p=='kind' else uuid) for p in re.findall(r'{(\w+)}', path)]
+    if action in {'members', 'session', 'listTeams'} | record_lists:
         args.append(parameter('after', 'query', uuid))
     if action in record_lists:
         args.extend([
@@ -156,7 +171,7 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'editLead', 'archiveLead'} | customer_edit:
+        if action not in {'editLead', 'archiveLead'} | customer_edit | access_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
@@ -172,8 +187,14 @@ for verb, path, action, body, response in routes:
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
                                      description='Invalid record or version')
         op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version or inactive lead')
-    if action in customer_create:
+    if action in customer_create | {'createTeam'}:
         op['responses']['201'] = op['responses'].pop('200')
+    if action in access_edit | {'listTeams', 'createTeam', 'getRecordAccess'}:
+        op['responses']['403'] = dict(json_body(ref('Error')), description='Owner or administrator required')
+        op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable workspace, record, team or member')
+    if action in access_edit | {'createTeam'}:
+        op['responses']['400'] = dict(json_body(ref('Error')), description='Invalid name, membership list or version')
+        op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version, inactive record or conflicting replay')
     if action in customer_create | customer_edit | {'listAccounts', 'listContacts'}:
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('CustomerError')]}),
                                      description='Invalid record, version or pagination parameters')

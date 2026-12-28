@@ -59,4 +59,12 @@ V10 checks visibility of the previous account before unlinking or replacing it. 
 
 The [API contract](../../packages/api-contract/openapi.json) defines lead, account and contact profile and archive requests. List endpoints accept state, ownership, a page limit from 1 to 100 and an exclusive record ID cursor within the selected visible set. Ordering is descending by creation time and ID. A stale write returns 409. A record outside the caller's scope returns 404. Deals depend on the pipeline and conversion work. Team shares and reassignment are tracked in M1-005.
 
+## Sales teams and object access
+
+V11 grants managers access to sales records owned by active members of their teams. Representatives can access their own records and explicit shares. Sharing grants the existing record editing and archive permissions. Workspace owners and administrators retain exclusive control of access and lead merges. A record with no owner is visible to owners, admins and explicitly granted sales editors. Delivery and read-only roles have no sales access.
+
+Owners and admins manage sales teams through `/v1/workspaces/{id}/teams` and the record owner and shared editors through `/v1/workspaces/{id}/access/{kind}/{record}`. Both membership lists are sets of up to 100 active sales membership IDs. Updates replace the set and use the current version. Team names are unique within a workspace ignoring case. Revocation disables grants through the active membership check. A new membership cannot inherit grants from a revoked ID.
+
+Record access updates bump the profile version. V11 logs grant changes, team changes and ownership transitions in the same transaction. The database checks owner reassignment privileges independently of profile edit permission. Record shares use generated foreign keys for tenant consistency. Access loss hides a prior creation receipt. The unique constraint prevents reuse, and the same creation request resolves to its original ID when visibility returns. V10 still governs changing an existing contact link.
+
 A merge does not attest identity or transfer consent. Before enabling outbound activity for canonical records, reconciliation must consult the retained sources and resolve any conflicting or restrictive permission markers explicitly.

@@ -93,6 +93,28 @@ BEGIN
               'name','owner_id','phone','provenance','service_fit','version']
     )
   THEN RAISE EXCEPTION 'Account or contact audit invariant failed'; END IF;
+  IF NOT EXISTS (SELECT FROM sales_access_audit WHERE operation='owner.changed')
+    OR NOT EXISTS (SELECT FROM sales_access_audit WHERE operation='share.revoked')
+    OR EXISTS (
+      SELECT FROM sales_teams t WHERE t.version<>(
+        SELECT count(*) FROM sales_access_audit a WHERE a.tenant_id=t.tenant_id AND a.resource_id=t.id
+          AND a.kind='sales_teams' AND a.operation IN ('team.created','team.edited')
+      )
+    ) OR EXISTS (
+      WITH events AS (
+        SELECT tenant_id,kind,resource_id,coalesce(next_member,previous_member) member_id,
+          sum(CASE WHEN operation IN ('share.granted','team.added') THEN 1 ELSE -1 END) balance
+        FROM sales_access_audit WHERE operation IN ('share.granted','share.revoked','team.added','team.removed')
+        GROUP BY 1,2,3,4
+      ), grants AS (
+        SELECT tenant_id,kind,record_id AS resource_id,member_id FROM record_shares
+        UNION ALL
+        SELECT tenant_id,'sales_team_members',team_id,member_id FROM sales_team_members
+      )
+      SELECT FROM events FULL JOIN grants USING(tenant_id,kind,resource_id,member_id)
+      WHERE events.balance IS DISTINCT FROM (grants.resource_id IS NOT NULL)::int
+    )
+  THEN RAISE EXCEPTION 'Sales access event reconciliation failed'; END IF;
 END
 $$;
 SQL

@@ -195,3 +195,92 @@ test("manual lead intake keeps provenance and flags duplicates without merging",
 		await otherContext.close();
 	}
 });
+
+test("workspace admin manages a sales team and grants, revokes and transfers account access", async ({
+	page,
+	browser,
+	baseURL,
+}) => {
+	const context = await browser.newContext({
+		baseURL,
+		viewport: { width: 390, height: 844 },
+	});
+	try {
+		const rep = await context.newPage();
+		const email = "bob@example.test";
+		const name = `Access ${crypto.randomUUID().slice(0, 8)}`;
+		await login(page, "alice@example.test");
+		await page.getByRole("button", { name: "New workspace" }).click();
+		await page.getByLabel("Workspace name").fill(name);
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: "Create workspace" })
+			.click();
+		await expect(page.getByRole("heading", { name })).toBeVisible();
+		const tenant = await page.locator("code").innerText();
+		await page.getByLabel("Email address").fill(email);
+		await page.getByRole("button", { name: "Invite member" }).click();
+		await expect(page.getByText("Invited", { exact: true })).toBeVisible();
+		await login(rep, email);
+		await rep.getByRole("button", { name: "Join workspace" }).click();
+		await rep.getByLabel("Workspace ID", { exact: true }).fill(tenant);
+		await rep
+			.getByRole("dialog")
+			.getByRole("button", { name: "Join workspace" })
+			.click();
+		await expect(rep.getByRole("heading", { name })).toBeVisible();
+		await expect(rep.getByRole("button", { name: "Manage teams" })).toHaveCount(
+			0,
+		);
+		await page.getByRole("button", { name: "Manage teams" }).click();
+		await page.getByRole("button", { name: "New team" }).click();
+		await page.getByLabel("Team name").fill("North");
+		await page.getByRole("checkbox", { name: /bob@example\.test/ }).check();
+		await page.getByRole("button", { name: "Save team" }).click();
+		await page.getByRole("button", { name: "Edit team North" }).click();
+		await expect(
+			page.getByRole("checkbox", { name: /bob@example\.test/ }),
+		).toBeChecked();
+		await page.getByLabel("Team name").fill("North region");
+		await page.getByRole("button", { name: "Save team" }).click();
+		await expect(
+			page.getByRole("button", { name: "Edit team North region" }),
+		).toBeVisible();
+		await page.getByRole("button", { name: "Accounts", exact: true }).click();
+		await page.getByRole("button", { name: "New account" }).click();
+		await page.getByLabel("Account name").fill("North agency");
+		await page.getByRole("button", { name: "Save account" }).click();
+		const manage = page.getByRole("button", {
+			name: "Manage access for North agency",
+		});
+		const editors = page.getByRole("checkbox", { name: /bob@example\.test/ });
+		const save = page.getByRole("button", { name: "Save access" });
+		const path = `/v1/workspaces/${tenant}/accounts`;
+		await expect(manage).toBeVisible();
+		await expect((await rep.request.get(path)).json()).resolves.toEqual([]);
+		await manage.click();
+		await editors.check();
+		await save.click();
+		await expect(save).toHaveCount(0);
+		await rep.getByRole("button", { name: "Accounts", exact: true }).click();
+		await expect(rep.getByText("North agency", { exact: true })).toBeVisible();
+		await expect(
+			rep.getByRole("button", { name: /Manage access/ }),
+		).toHaveCount(0);
+		await manage.click();
+		await expect(editors).toBeChecked();
+		await editors.uncheck();
+		await save.click();
+		await expect(save).toHaveCount(0);
+		await expect((await rep.request.get(path)).json()).resolves.toEqual([]);
+		await manage.click();
+		await page.getByLabel("Record owner").selectOption({ label: email });
+		await save.click();
+		await expect(save).toHaveCount(0);
+		await expect((await rep.request.get(path)).json()).resolves.toMatchObject([
+			{ name: "North agency" },
+		]);
+	} finally {
+		await context.close();
+	}
+});

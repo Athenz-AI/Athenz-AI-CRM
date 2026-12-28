@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
+import { AccessControl } from "./Access";
 import {
 	ApiError,
 	api,
@@ -582,6 +583,15 @@ export function Leads({
 										workspace={workspace.id}
 										csrf={session.csrf}
 										lead={lead}
+										onChanged={changed}
+									/>
+								)}
+								{!lead.archivedAt && !lead.merged && canSeeUnassigned && (
+									<AccessControl
+										workspace={workspace.id}
+										session={session}
+										kind="leads"
+										record={lead}
 										onChanged={changed}
 									/>
 								)}

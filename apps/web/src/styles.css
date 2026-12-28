@@ -798,3 +798,31 @@ dialog .primary {
 .record-checkbox input {
 	width: auto;
 }
+.sales-teams,
+.access-form {
+	display: grid;
+	gap: 1rem;
+	padding: 1rem;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.sales-teams > .primary {
+	justify-self: start;
+}
+.sales-teams .row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 0.5rem;
+}
+.access-form select {
+	width: 100%;
+}
+.access-form .member-options {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+	gap: 0.65rem;
+}
+.member-options legend {
+	font-weight: 600;
+	margin-bottom: 0.5rem;
+}

@@ -1,5 +1,11 @@
 # Engineering handoff · 28 December 2026
 
+## M1-005 · Sales team and record access
+
+Started from `2578894`. V11, AccessService, Access.tsx and the OpenAPI routes add team management, explicit sharing, and assignment for leads, accounts and contacts. The local gate passed 132 cases with zero failures or skips. See [M1 evidence](docs/audits/M1-ACCEPTANCE.md). The independent audit below describes the earlier four-task baseline.
+
+Remaining batches follow [TASKS.md](TASKS.md). Start with M1-006 typed custom fields. Then configure pipelines and implement conversion and deals (007–009), activity and tasks (010–011), CSV preview, import and export (012–014), scoped search, audit and paging (015–017), and contact matching (018). Extend object access to deals when introduced. Repeat the independent acceptance audit after all 18 tasks. M0 remains the last accepted milestone.
+
 ## Independent M1 audit
 
 **FAIL for formal M1 acceptance.** The [audit report](docs/audits/M1-INDEPENDENT-AUDIT.md) maps all 18 tasks to original requirements. GitHub main matched `9905e8afbbbeeeb20b09da2290771aa69ac667de` at audit start and [hosted CI passed](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52215980280). M0 remains the last accepted milestone.

@@ -341,6 +341,23 @@ class LeadIT {
         mvc.perform(actor(get(path(tenant)+"/"+lead),owner)).andExpect(jsonPath("$.version").value(2));
     }
 
+    @Test void transferHidesOriginalReceiptUntilVisibilityReturns() throws Exception {
+        UUID rep = workspaces.invite(owner,tenant,other.email(),Role.REP,UUID.randomUUID(),UUID.randomUUID());
+        workspaces.accept(other,tenant,UUID.randomUUID(),UUID.randomUUID());
+        UUID key = UUID.randomUUID();
+        String lead = created(submit(other,tenant,key,DRAFT));
+        String access = "/v1/workspaces/"+tenant+"/access/leads/"+lead;
+        mvc.perform(actor(put(access),owner).with(csrf()).contentType("application/json")
+            .content("{\"ownerId\":null,\"version\":1,\"memberIds\":[]}")).andExpect(status().isOk());
+        mvc.perform(actor(get(path(tenant)+"/"+lead),other)).andExpect(status().isNotFound());
+        submit(other,tenant,key,DRAFT).andExpect(status().isConflict())
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(lead))));
+        mvc.perform(actor(get(path(tenant)),owner)).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(actor(put(access),owner).with(csrf()).contentType("application/json")
+            .content("{\"ownerId\":\""+rep+"\",\"version\":2,\"memberIds\":[]}")).andExpect(status().isOk());
+        assertThat(created(submit(other,tenant,key,DRAFT))).isEqualTo(lead);
+    }
+
     @Test void runtimeRoleCannotReadUnscopedOrBypassAudit() throws Exception {
         created(submit(owner,tenant,UUID.randomUUID(),DRAFT));
         assertThat(db.queryForObject("select count(*) from leads",Integer.class)).isZero();

@@ -2,7 +2,15 @@
 
 Status is in progress. M0 is verified. M1 starts at `ba34be3`.
 
-The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-005 through M1-018 remain open.
+The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-006 through M1-018 remain open.
+
+## M1-005 team and record access
+
+V11 and AccessService extend record visibility to active managers of an owner's team and explicit shared editors. Owners and admins manage team membership, sharing and reassignment. Active membership IDs, tenant-matched references and workspace locks protect mutations. Revoking and re-inviting a member creates a new identity for grants. The existing V10 link protection and integer version checks remain in the gate.
+
+The first integration run failed one test. RLS rejected a rep's reassignment before the owner-change trigger could run. The revised test checks both the RLS denial and an independent trigger denial while the rep retains visibility via a share. The sandboxed Vitest workers timed out during startup. The host rerun passed all 27 tests.
+
+Local `make verify-milestone` exited 0 with 39 Java unit, 61 PostgreSQL integration, 27 frontend and 5 Chromium cases, zero failures or skips. Coverage was 702/722 lines and 321/401 branches. AccessIT covers six roles, three record kinds, ownership races, team removal, revocation, invalid grants, replay, CSRF and SQL denials. LeadIT checks creation receipt visibility after transfer. SQL reconciles grants against audit events. Browser tests exercise two sessions, team creation and editing, sharing, revocation, transfer, and the earlier six-width merge checks. The frontend test also submits an access form after stale cache replacement. Local log is `.local/m1-005-gate.log`.
 
 ## Disposable PostgreSQL database investigation
 

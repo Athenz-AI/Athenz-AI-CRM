@@ -14,7 +14,7 @@ public enum Role {
         return managesTeam();
     }
 
-    boolean managesTeam() {
+    public boolean managesTeam() {
         return this == OWNER || this == ADMIN;
     }
 

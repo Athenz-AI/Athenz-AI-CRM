@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { z } from "zod";
+import { SalesTeams } from "./Access";
 import {
 	ApiError,
 	api,
@@ -22,7 +23,6 @@ import {
 	type Session,
 	type Workspace,
 } from "./api";
-
 import { Customers } from "./Customers";
 import { Leads } from "./Leads";
 
@@ -641,6 +641,7 @@ function Team({
 					))}
 				</ul>
 			</div>
+			<SalesTeams workspace={workspace.id} session={session} />
 		</>
 	);
 }
