@@ -1567,3 +1567,53 @@ dialog .primary {
 		padding-top: 0.75rem;
 	}
 }
+
+.deal-board {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+	gap: 12px;
+}
+.deal-panel,
+.deal-column,
+.deal-table {
+	overflow-wrap: anywhere;
+	padding: 16px;
+	min-width: 0;
+	margin-block: 12px;
+}
+.deal-panel {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+.deal-tile {
+	display: grid;
+	width: 100%;
+	white-space: normal;
+	text-align: left;
+	justify-items: start;
+	margin-top: 10px;
+	border: 1px solid var(--line);
+	background: var(--canvas);
+}
+.deal-tile[draggable="true"] {
+	cursor: grab;
+}
+.deal-table {
+	overflow-x: auto;
+}
+.deal-table table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+	min-width: 34rem;
+}
+.deal-table th,
+.deal-table td {
+	text-align: left;
+	padding: 10px 6px;
+	border-bottom: 1px solid var(--line);
+}
+.deal-table th:last-child {
+	width: 8rem;
+}

@@ -13,7 +13,7 @@ import {
 	recordPageSize,
 	type Session,
 } from "./api";
-import { useNewCustomerFields } from "./Fields";
+import { useNewRecordFields } from "./Fields";
 import { RecordError } from "./RecordControls";
 
 type Scope = {
@@ -140,52 +140,22 @@ function ConversionForm({
 	saved: (result: ConversionView) => Promise<void>;
 }) {
 	const retry = useRef<{ payload: string; key: string } | null>(null);
-	const [accountId, setAccountId] = useState("");
-	const [contactId, setContactId] = useState("");
-	const pipelines = useInfiniteQuery({
-		queryKey: ["pipelines", workspace, session.email],
-		initialPageParam: undefined as string | undefined,
-		queryFn: ({ pageParam, signal }) =>
-			api.pipelines(
-				workspace,
-				signal,
-				pageParam ? { after: pageParam } : undefined,
-			),
-		getNextPageParam: (page) =>
-			page.length === 100 ? page.at(-1)?.id : undefined,
-	});
-	const accounts = useInfiniteQuery({
-		queryKey: ["accounts", workspace, session.email, "picker"],
-		initialPageParam: undefined as string | undefined,
-		queryFn: ({ signal, pageParam }) =>
-			api.accounts(
-				workspace,
-				{ state: "ACTIVE", ownership: "ALL", after: pageParam },
-				signal,
-			),
-		getNextPageParam: (page) =>
-			page.length === recordPageSize ? page.at(-1)?.id : undefined,
-	});
-	const contacts = useInfiniteQuery({
-		queryKey: ["contacts", workspace, session.email, "picker"],
-		initialPageParam: undefined as string | undefined,
-		queryFn: ({ signal, pageParam }) =>
-			api.contacts(
-				workspace,
-				{ state: "ACTIVE", ownership: "ALL", after: pageParam },
-				signal,
-			),
-		getNextPageParam: (page) =>
-			page.length === recordPageSize ? page.at(-1)?.id : undefined,
-		enabled: !!accountId,
-	});
-	const accountFields = useNewCustomerFields(
+	const pipelines = usePipelinePages(workspace, session);
+	const picker = useCustomerPicker(workspace, session);
+	const { accountId, contactId, missingSelection } = picker;
+	const dealFields = useNewRecordFields(
+		workspace,
+		session.email,
+		"deals",
+		true,
+	);
+	const accountFields = useNewRecordFields(
 		workspace,
 		session.email,
 		"accounts",
 		!accountId,
 	);
-	const contactFields = useNewCustomerFields(
+	const contactFields = useNewRecordFields(
 		workspace,
 		session.email,
 		"contacts",
@@ -208,23 +178,16 @@ function ConversionForm({
 	});
 	const pending =
 		pipelines.isPending ||
-		accounts.isPending ||
-		(!!accountId && contacts.isPending) ||
+		picker.pending ||
+		dealFields.pending ||
 		accountFields.pending ||
 		contactFields.pending;
 	const error =
 		pipelines.error ??
-		accounts.error ??
-		(accountId ? contacts.error : accountFields.error) ??
+		picker.error ??
+		dealFields.error ??
+		(!accountId ? accountFields.error : null) ??
 		(!contactId ? contactFields.error : null);
-	const linked =
-		contacts.data?.pages
-			.flat()
-			.filter((contact) => contact.accountId === accountId) ?? [];
-	const missingSelection =
-		(!!accountId &&
-			!accounts.data?.pages.flat().some((a) => a.id === accountId)) ||
-		(!!contactId && !linked.some((c) => c.id === contactId));
 	return (
 		<form
 			aria-label="Convert qualified lead"
@@ -239,6 +202,7 @@ function ConversionForm({
 					pipelineId: String(data.get("pipelineId")),
 					accountId: accountId || undefined,
 					contactId: contactId || undefined,
+					dealCustomFields: dealFields.extract(data),
 					accountCustomFields: accountId
 						? undefined
 						: accountFields.extract(data),
@@ -281,59 +245,8 @@ function ConversionForm({
 						More pipelines
 					</button>
 				)}
-				<label>
-					Account
-					<select
-						value={accountId}
-						onChange={(event) => {
-							setAccountId(event.target.value);
-							setContactId("");
-						}}
-					>
-						<option value="">
-							Create account · {lead.company || lead.name}
-						</option>
-						{accounts.data?.pages.flat().map((a) => (
-							<option key={a.id} value={a.id}>
-								{a.name} · {a.domain || a.id.slice(0, 8)}
-							</option>
-						))}
-					</select>
-				</label>
-				{accounts.hasNextPage && (
-					<button
-						type="button"
-						disabled={accounts.isFetching}
-						onClick={() => accounts.fetchNextPage()}
-					>
-						More accounts
-					</button>
-				)}
-				{!accountId && accountFields.inputs}
-				<label>
-					Contact
-					<select
-						value={contactId}
-						onChange={(event) => setContactId(event.target.value)}
-					>
-						<option value="">Create contact · {lead.name}</option>
-						{linked.map((c) => (
-							<option key={c.id} value={c.id}>
-								{c.name} · {c.email || c.id.slice(0, 8)}
-							</option>
-						))}
-					</select>
-				</label>
-				{accountId && contacts.hasNextPage && (
-					<button
-						type="button"
-						disabled={contacts.isFetching}
-						onClick={() => contacts.fetchNextPage()}
-					>
-						More contacts
-					</button>
-				)}
-				{!contactId && contactFields.inputs}
+				{dealFields.inputs}
+				{picker.inputs(lead, accountFields.inputs, contactFields.inputs)}
 				<button
 					type="submit"
 					className="primary"
@@ -351,4 +264,134 @@ function ConversionForm({
 			<RecordError error={error || convert.error} />
 		</form>
 	);
+}
+
+export function usePipelinePages(workspace: string, session: Session) {
+	return useInfiniteQuery({
+		queryKey: ["pipelines", workspace, session.email],
+		initialPageParam: undefined as string | undefined,
+		queryFn: ({ pageParam, signal }) =>
+			api.pipelines(
+				workspace,
+				signal,
+				pageParam ? { after: pageParam } : undefined,
+			),
+		getNextPageParam: (page) =>
+			page.length === 100 ? page.at(-1)?.id : undefined,
+	});
+}
+export function useCustomerPicker(workspace: string, session: Session) {
+	const [accountId, setAccountId] = useState("");
+	const [contactId, setContactId] = useState("");
+	const accounts = useInfiniteQuery({
+		queryKey: ["accounts", workspace, session.email, "picker"],
+		initialPageParam: undefined as string | undefined,
+		queryFn: ({ signal, pageParam }) =>
+			api.accounts(
+				workspace,
+				{ state: "ACTIVE", ownership: "ALL", after: pageParam },
+				signal,
+			),
+		getNextPageParam: (page) =>
+			page.length === recordPageSize ? page.at(-1)?.id : undefined,
+	});
+	const contacts = useInfiniteQuery({
+		queryKey: ["contacts", workspace, session.email, "picker"],
+		initialPageParam: undefined as string | undefined,
+		queryFn: ({ signal, pageParam }) =>
+			api.contacts(
+				workspace,
+				{ state: "ACTIVE", ownership: "ALL", after: pageParam },
+				signal,
+			),
+		getNextPageParam: (page) =>
+			page.length === recordPageSize ? page.at(-1)?.id : undefined,
+		enabled: !!accountId,
+	});
+	const linked =
+		contacts.data?.pages
+			.flat()
+			.filter((contact) => contact.accountId === accountId) ?? [];
+	const missingSelection =
+		(!!accountId &&
+			!accounts.data?.pages.flat().some((a) => a.id === accountId)) ||
+		(!!contactId && !linked.some((c) => c.id === contactId));
+	return {
+		accountId,
+		contactId,
+		missingSelection,
+		pending: accounts.isPending || (!!accountId && contacts.isPending),
+		error: accounts.error ?? (accountId ? contacts.error : null),
+		inputs: (
+			lead?: Lead,
+			accountInputs?: React.ReactNode,
+			contactInputs?: React.ReactNode,
+		) => (
+			<>
+				<label>
+					Account
+					<select
+						name="accountId"
+						required={!lead}
+						value={accountId}
+						onChange={(event) => {
+							setAccountId(event.target.value);
+							setContactId("");
+						}}
+					>
+						<option value="">
+							{lead
+								? `Create account · ${lead.company || lead.name}`
+								: "Choose an account"}
+						</option>
+						{accounts.data?.pages.flat().map((a) => (
+							<option key={a.id} value={a.id}>
+								{a.name} · {a.domain || a.id.slice(0, 8)}
+							</option>
+						))}
+					</select>
+				</label>
+				{accounts.hasNextPage && (
+					<button
+						type="button"
+						disabled={accounts.isFetching}
+						onClick={() => accounts.fetchNextPage()}
+					>
+						More accounts
+					</button>
+				)}
+				{!accountId && accountInputs}
+				<label>
+					Contact
+					<select
+						name="contactId"
+						required={!lead}
+						value={contactId}
+						onChange={(event) => setContactId(event.target.value)}
+					>
+						<option value="">
+							{lead
+								? `Create contact · ${lead.name}`
+								: "Choose a linked contact"}
+						</option>
+						{linked.map((c) => (
+							<option key={c.id} value={c.id}>
+								{c.name} · {c.email || c.id.slice(0, 8)}
+							</option>
+						))}
+					</select>
+				</label>
+				{accountId && contacts.hasNextPage && (
+					<button
+						type="button"
+						disabled={contacts.isFetching}
+						onClick={() => contacts.fetchNextPage()}
+					>
+						More contacts
+					</button>
+				)}
+				{!contactId && contactInputs}
+			</>
+		),
+	};
 }

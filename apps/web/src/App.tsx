@@ -3,6 +3,7 @@ import {
 	ArrowRight,
 	Bell,
 	BookUser,
+	BriefcaseBusiness,
 	Building2,
 	Check,
 	CheckCheck,
@@ -41,6 +42,7 @@ import {
 	type Workspace,
 } from "./api";
 import { Customers } from "./Customers";
+import { Deals } from "./Deals";
 import { RecordFields } from "./Fields";
 import { Leads } from "./Leads";
 import { Pipelines } from "./Pipelines";
@@ -370,6 +372,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 										aria-pressed={activeView === id}
 										onClick={() => {
 											setView(id);
+											setHovering(false);
 											document.documentElement.scrollTop = 0;
 										}}
 									>
@@ -599,6 +602,7 @@ const workspaceViews = [
 	{ id: "leads", label: "Leads", icon: ScanLine },
 	{ id: "accounts", label: "Accounts", icon: Building2 },
 	{ id: "contacts", label: "Contacts", icon: BookUser },
+	{ id: "deals", label: "Deals", icon: BriefcaseBusiness },
 	{ id: "pipelines", label: "Pipelines", icon: GitBranch },
 	{ id: "settings", label: "Settings", icon: Settings },
 ] as const;
@@ -842,7 +846,13 @@ function Overview({
 						session={session}
 						kind={activeView}
 					>
-						{activeView === "leads" ? (
+						{activeView === "deals" ? (
+							<Deals
+								key={workspace.id}
+								workspace={workspace}
+								session={session}
+							/>
+						) : activeView === "leads" ? (
 							<Leads
 								key={workspace.id}
 								workspace={workspace}

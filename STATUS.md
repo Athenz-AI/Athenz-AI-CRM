@@ -12,7 +12,13 @@ Local conversion commit `987e76e` and remote UI and Keycloak commit `c307f9a` ar
 
 The merged gate passed 173 tests with zero failures or skips in a fresh synthetic stack using alternate loopback ports. The existing development data and Keycloak realm stayed in place. The remote commit's hosted run timed out in the custom fields browser journey. All nine browser journeys passed locally on the merged revision. Existing local Keycloak realms imported before the port change need the 5174 callback described in [the infrastructure guide](infra/README.md).
 
-The unverified M1-009 draft is saved locally at stash commit `5df26c16ddcbd732e2111b529ebdae8cf438d8fd`. It contains V15, the deal service and partial frontend changes. Apply it to the synchronized checkout, reconcile the workspace navigation, complete the deal journeys and security tests, then rerun the gate.
+GitHub Actions passed on merge commit `445a6a4`. [Hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52307217241).
+
+## M1-009 · Deal lifecycle and stage history
+
+V15 and the deal API support creation, edits, archival, stage moves, owner assignment, sharing and typed custom fields. Table and Kanban views expose record detail and stage history. Stage moves commit together with required closing fields and the audit trail.
+
+The full isolated gate passed 184 tests with zero failures or skips. Selecting a section now dismisses the temporary sidebar overlay so it cannot intercept the next content action. The merge checkpoint `445a6a4` passed [hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52307217241). Nine of 18 M1 tasks are verified. M1-010 activities and timeline is next. M0 remains the last accepted milestone.
 
 ## CRM frontend review
 

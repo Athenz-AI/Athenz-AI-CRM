@@ -138,6 +138,7 @@ test("custom choices are required, configurable and preserved through account ed
 }) => {
 	await openWorkspace(page);
 	await page.getByRole("button", { name: "Accounts", exact: true }).click();
+	await expect(page.getByRole("complementary")).toHaveCSS("width", "74px");
 	await page.getByRole("button", { name: "Manage custom fields" }).click();
 	await page.getByRole("button", { name: "New field" }).click();
 	await page.getByLabel("Field name").fill("Engagement");
@@ -277,4 +278,102 @@ test("qualification and conversion create linked customers and expose the deal r
 	await page.getByRole("button", { name: "Leads", exact: true }).click();
 	await page.getByRole("button", { name: "Conversion details" }).press("Enter");
 	await expect(receipt.locator("dd")).toHaveText(ids);
+});
+
+test("deals move by keyboard, retain closing history across reopening and archive", async ({
+	page,
+}) => {
+	await openWorkspace(page);
+	const press = (name: string) =>
+		page.getByRole("button", { name, exact: true }).press("Enter");
+	await press("Accounts");
+	await press("New account");
+	await page.getByLabel("Account name").fill("Mercury Studio");
+	await page.getByLabel("Company domain").fill("mercury.example.test");
+	await press("Save account");
+	await expect(page.getByText("Mercury Studio", { exact: true })).toBeVisible();
+	await press("Contacts");
+	await press("New contact");
+	await page.getByLabel("Contact name").fill("Jules Example");
+	await page.getByLabel("Contact email").fill("jules@example.test");
+	await page.getByLabel("Source details").fill("Synthetic referral");
+	await page
+		.getByLabel("Linked account")
+		.selectOption({ label: "Mercury Studio" });
+	await press("Save contact");
+	await expect(page.getByText("Jules Example", { exact: true })).toBeVisible();
+	await press("Deals");
+	await press("New deal");
+	const create = page.getByRole("form", { name: "New deal" });
+	await create.getByLabel("Deal title").fill("Consulting");
+	await create
+		.locator('select[name="accountId"]')
+		.selectOption({ label: "Mercury Studio · mercury.example.test" });
+	await create
+		.locator('select[name="contactId"]')
+		.selectOption({ label: "Jules Example · jules@example.test" });
+	await press("Save deal");
+	await press("Open deal Consulting");
+	await press("Edit deal");
+	await page.getByLabel("Deal title").fill("Consulting renewal");
+	await press("Save changes");
+	await expect(page.getByRole("table", { name: "Deals" })).toContainText(
+		"Consulting renewal",
+	);
+	await press("Kanban");
+	const open = () => press("Open deal Consulting renewal");
+	const target = page.getByLabel("Move to stage");
+	const history = page.getByRole("list", { name: "Stage history" });
+	await open();
+	await target.selectOption({ label: "Lost · LOST" });
+	await press("Move deal");
+	await expect(page.getByLabel("Lost reason")).toHaveJSProperty(
+		"required",
+		true,
+	);
+	await page.getByLabel("Lost reason").fill("Budget paused");
+	await press("Move deal");
+	await expect(
+		page.getByRole("region", { name: "Lost", exact: true }),
+	).toContainText("Consulting renewal");
+	await open();
+	await expect(history).toContainText("Budget paused");
+	await target.selectOption({ label: "Negotiation · OPEN" });
+	await press("Move deal");
+	await expect(
+		page.getByRole("region", { name: "Negotiation", exact: true }),
+	).toContainText("Consulting renewal");
+	await open();
+	await target.selectOption({ label: "Won · WON" });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.getByLabel("Amount").fill("499.95");
+	await page.getByLabel("Currency (ISO code)").fill("USD");
+	await press("Move deal");
+	await expect(page.getByLabel("Close date")).toHaveJSProperty(
+		"required",
+		true,
+	);
+	await page.getByLabel("Close date").fill("2026-10-31");
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= innerWidth,
+		),
+	).toBe(true);
+	await press("Move deal");
+	await expect(
+		page.getByRole("region", { name: "Won", exact: true }),
+	).toContainText("USD 499.95");
+	await press("Table");
+	await page.getByLabel("Filter by stage").selectOption({ label: "Won" });
+	await open();
+	await expect(history).toContainText("Negotiation → Won");
+	await expect(history).toContainText("Budget paused");
+	await expect(history).toContainText("2026-10-31");
+	page.once("dialog", (dialog) => dialog.accept());
+	await press("Archive deal Consulting renewal");
+	await expect(page.getByText("Deal archived.", { exact: true })).toBeVisible();
+	await page.getByLabel("Record state").selectOption("ARCHIVED");
+	await open();
+	await expect(history).toContainText("USD 499.95");
+	await expect(target).toHaveCount(0);
 });

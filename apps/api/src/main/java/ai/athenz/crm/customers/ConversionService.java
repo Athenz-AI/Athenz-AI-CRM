@@ -23,7 +23,7 @@ import static ai.athenz.crm.customers.CustomerService.Kind.*;
 class ConversionService {
     record Qualification(Long version) {}
     record ConversionDraft(Long version,UUID pipelineId,String dealTitle,UUID accountId,UUID contactId,
-                           List<FieldValue> accountCustomFields,List<FieldValue> contactCustomFields) {}
+                           List<FieldValue> accountCustomFields,List<FieldValue> contactCustomFields,List<FieldValue> dealCustomFields) {}
     record ConversionView(UUID leadId,long version,String status,UUID accountId,UUID contactId,UUID dealId) {}
     private record Source(long version,boolean qualified,boolean inactive,boolean converted,
                           String name,String company,String domain,String email,String phone,String provenance) {}
@@ -33,11 +33,13 @@ class ConversionService {
     private final JdbcClient db;
     private final WorkspaceService workspaces;
     private final CustomerService customers;
+    private final FieldService fields;
 
-    ConversionService(JdbcClient db,WorkspaceService workspaces,CustomerService customers) {
+    ConversionService(JdbcClient db,WorkspaceService workspaces,CustomerService customers,FieldService fields) {
         this.db = db;
         this.workspaces = workspaces;
         this.customers = customers;
+        this.fields = fields;
     }
 
     public ConversionView status(Principal user,UUID tenant,UUID lead) {
@@ -113,6 +115,7 @@ class ConversionService {
                     actor_id(),:title,:account,:contact,:pipeline,:revision,:stage) returning id
             """).param("tenant",tenant).param("title",title).param("account",account).param("contact",contact)
             .param("pipeline",input.pipelineId()).param("revision",stage.version()).param("stage",stage.id()).query(UUID.class).single();
+        fields.save(tenant,"deals",deal,input.dealCustomFields());
         int updated = db.sql("""
             update leads set version=version+1
             where tenant_id=? and id=? and version=? and qualified_at is not null and archived_at is null and merged_at is null
@@ -165,6 +168,9 @@ class ConversionService {
         String material = String.join("\u0000",lead.toString(),input.version().toString(),input.pipelineId().toString(),title,
             String.valueOf(input.accountId()),String.valueOf(input.contactId()),
             FieldService.fingerprintSuffix(input.accountCustomFields()),FieldService.fingerprintSuffix(input.contactCustomFields()));
+        // Preserve receipts created before deals supported custom fields.
+        String dealFields = FieldService.fingerprintSuffix(input.dealCustomFields());
+        if (!dealFields.isEmpty()) material += "\u0000deal"+dealFields;
         try {
             return MessageDigest.getInstance("SHA-256").digest(material.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException failure) {

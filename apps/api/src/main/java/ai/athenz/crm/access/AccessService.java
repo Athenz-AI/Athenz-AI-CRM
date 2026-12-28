@@ -130,6 +130,7 @@ class AccessService {
             case "leads" -> "leads";
             case "accounts" -> "accounts";
             case "contacts" -> "contacts";
+            case "deals" -> "deals";
             default -> throw missing();
         };
     }

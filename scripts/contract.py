@@ -18,6 +18,8 @@ custom = java.parent / 'fields'
 controller += (custom / 'FieldController.java').read_text()
 pipeline = java.parent / 'pipeline'
 controller += (pipeline / 'PipelineController.java').read_text()
+deals = java.parent / 'deals'
+controller += (deals / 'DealController.java').read_text()
 service = (java / 'WorkspaceService.java').read_text()
 service += (lead / 'LeadService.java').read_text() + (lead / 'LeadDraft.java').read_text()
 service += (customer / 'CustomerData.java').read_text()
@@ -25,6 +27,7 @@ service += (customer / 'ConversionService.java').read_text()
 service += (access / 'AccessService.java').read_text()
 service += (custom / 'FieldService.java').read_text()
 service += (pipeline / 'PipelineService.java').read_text()
+service += (deals / 'DealService.java').read_text()
 output = root / 'packages/api-contract/openapi.json'
 text = {'type': 'string'}
 uuid = dict(text, format='uuid')
@@ -98,10 +101,35 @@ schemas['FieldEdit'] = record(**definition, version=version)
 schemas['FieldView'] = record(id=uuid, **definition, version=version)
 schemas['FieldValue'] = record(fieldId=uuid, version=version, value=dict(text,minLength=1,maxLength=500))
 custom_values = dict(collection('FieldValue'),maxItems=20)
+deal_title = dict(text, minLength=1, maxLength=160)
+closing = dict(amount={'type':['string','null'], 'pattern':r'^(0|[1-9][0-9]{0,14})([.][0-9]{1,4})?$'},
+               currency={'type':['string','null'],'pattern':'^[A-Z]{3}$'},
+               closeDate={'type':['string','null'],'format':'date'},
+               lostReason={'type':['string','null'],'minLength':1,'maxLength':500})
+schemas['DealDraft'] = record(title=deal_title, accountId=uuid, contactId=uuid, pipelineId=uuid,
+                              customFields=custom_values, unassigned={'type':'boolean'})
+schemas['DealDraft']['required'] = ['title','accountId','contactId','pipelineId']
+schemas['DealDraft']['description'] = 'Use an active account and its active contact. Only administrators and owners may create unassigned deals.'
+schemas['DealEdit'] = record(version=version, title=deal_title, customFields=custom_values)
+schemas['DealEdit']['required'] = ['version','title']
+schemas['DealArchive'] = record(version=version)
+schemas['DealMove'] = record(version=version, stageId=uuid, **closing)
+schemas['DealMove']['required'] = ['version','stageId']
+schemas['DealMove']['description'] = (
+    'Move to a different stage on the current pipeline. WON requires a positive decimal string, ISO 4217 currency and date. '
+    'LOST requires a reason. Omit unrelated closing fields. Reopening clears closing data and preserves history.')
+schemas['DealView'] = record(id=uuid, title=deal_title, accountId=nullable_uuid, contactId=nullable_uuid,
+                             ownerId=nullable_uuid, pipelineId=uuid, stageId=uuid, stageName=name,
+                             outcome=stage_fields['outcome'], **closing, createdAt=dict(text,format='date-time'),
+                             archivedAt=nullable_timestamp, version=version)
+schemas['DealHistory'] = record(version=version, fromStageId=nullable_uuid,
+                                fromStageName={'anyOf':[name,{'type':'null'}]}, toStageId=uuid, toStageName=name,
+                                outcome=stage_fields['outcome'], **closing, createdAt=dict(text,format='date-time'))
 schemas['Qualification'] = record(version=version)
 schemas['ConversionDraft'] = record(version=version, pipelineId=uuid, dealTitle=dict(text,minLength=1,maxLength=160),
                                     accountId=nullable_uuid, contactId=nullable_uuid,
-                                    accountCustomFields=custom_values, contactCustomFields=custom_values)
+                                    accountCustomFields=custom_values, contactCustomFields=custom_values,
+                                    dealCustomFields=custom_values)
 schemas['ConversionDraft']['required'] = ['version', 'pipelineId', 'dealTitle']
 schemas['ConversionDraft']['description'] = (
     'Select an existing account with an optional contact linked to that account, or omit both for new records. '
@@ -158,6 +186,13 @@ routes = [
     ('POST', '/workspaces/{id}/fields/{kind}', 'createField', 'FieldDraft', ref('FieldView')),
     ('PUT', '/workspaces/{id}/fields/{kind}/{field}', 'editField', 'FieldEdit', ref('FieldView')),
     ('GET', '/workspaces/{id}/fields/{kind}/records/{record}', 'getFieldValues', None, custom_values),
+    ('GET', '/workspaces/{id}/deals', 'listDeals', None, collection('DealView')),
+    ('POST', '/workspaces/{id}/deals', 'createDeal', 'DealDraft', ref('DealView')),
+    ('GET', '/workspaces/{id}/deals/{deal}', 'getDeal', None, ref('DealView')),
+    ('PUT', '/workspaces/{id}/deals/{deal}', 'editDeal', 'DealEdit', ref('DealView')),
+    ('PATCH', '/workspaces/{id}/deals/{deal}', 'moveDeal', 'DealMove', ref('DealView')),
+    ('POST', '/workspaces/{id}/deals/{deal}/archive', 'archiveDeal', 'DealArchive', ref('DealView')),
+    ('GET', '/workspaces/{id}/deals/{deal}/history', 'dealHistory', None, collection('DealHistory')),
     ('GET', '/workspaces/{id}/pipelines', 'listPipelines', None, collection('PipelineView')),
     ('POST', '/workspaces/{id}/pipelines', 'createPipeline', 'PipelineDraft', ref('PipelineView')),
     ('PUT', '/workspaces/{id}/pipelines/{pipeline}', 'editPipeline', 'PipelineEdit', ref('PipelineView')),
@@ -186,9 +221,10 @@ for model in customer_fields:
     ])
 customer_create = {'createAccount', 'createContact'}
 customer_edit = {'editAccount', 'archiveAccount', 'editContact', 'archiveContact'}
-record_lists = {'listLeads', 'listAccounts', 'listContacts'}
+record_lists = {'listLeads', 'listAccounts', 'listContacts', 'listDeals'}
+deal_edit = {'editDeal','moveDeal','archiveDeal'}
 access_edit = {'editTeam', 'editRecordAccess'}
-record_kind = dict(text, enum=['leads','accounts','contacts'])
+record_kind = dict(text, enum=['leads','accounts','contacts','deals'])
 paths = {}
 
 
@@ -210,6 +246,10 @@ for verb, path, action, body, response in routes:
             parameter('ownership', 'query', dict(text, enum=['ALL','UNASSIGNED'], default='ALL')),
             parameter('limit', 'query', {'type':'integer', 'minimum':1, 'maximum':100, 'default':25}),
         ])
+    if action == 'listDeals':
+        args.extend([parameter('pipelineId','query',uuid), parameter('stageId','query',uuid)])
+    if action == 'dealHistory':
+        args.append(parameter('after','query',dict(version,description='Return up to 100 events older than this version, newest first.')))
     if action == 'session':
         args.append(parameter('focus', 'query', uuid))
     if action == 'members':
@@ -218,7 +258,7 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit:
+        if action not in {'editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
@@ -234,8 +274,14 @@ for verb, path, action, body, response in routes:
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
                                      description='Invalid record or version')
         op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version or inactive lead')
-    if action in customer_create | {'createTeam', 'createField', 'createPipeline', 'convertLead'}:
+    if action in customer_create | {'createTeam', 'createField', 'createPipeline', 'convertLead', 'createDeal'}:
         op['responses']['201'] = op['responses'].pop('200')
+    if action in deal_edit | {'createDeal','listDeals','getDeal','dealHistory'}:
+        op['responses']['400'] = dict(json_body(ref('Error')), description='Invalid deal, pagination or stage close input')
+        op['responses']['403'] = dict(json_body(ref('Error')), description='Insufficient sales or assignment permissions')
+        op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable record, stage, cursor or workspace')
+    if action in deal_edit | {'createDeal'}:
+        op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version, incompatible link, inactive record, unchanged stage or conflicting replay')
     if action in {'getConversion', 'qualifyLead', 'convertLead'}:
         op['responses']['403'] = dict(json_body(ref('Error')), description='Sales access required')
         op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable workspace, record, field or pipeline')

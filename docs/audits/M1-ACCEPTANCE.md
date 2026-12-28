@@ -2,7 +2,15 @@
 
 Status is in progress. M0 is verified. M1 starts at `ba34be3`.
 
-The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-009 through M1-018 remain open.
+The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-010 through M1-018 remain open.
+
+## M1-009 deals and atomic stage moves
+
+DealIT covers version and closing validation, concurrent moves, rollback, replay, list scope, role changes and hidden customer links. Chromium exercises table and keyboard Kanban journeys, closure, reopening, archival and a 390px layout. V15 also upgraded a disposable V14 database and backfilled two existing conversion deals.
+
+The first independent audit query failed because its subquery returned multiple columns. The corrected query joins the latest stage history row and compares it with the deal. The first full gate reproduced an upstream browser timeout when the expanded sidebar intercepted Manage custom fields after navigation. Selecting a section now closes hover preview. The browser test verifies the rail width and retains the required-choice assertions.
+
+Final `make verify-milestone` exited 0 with 39 Java unit, 99 PostgreSQL integration, 36 frontend and 10 Chromium passes. There were zero failures, skips or npm audit findings. Coverage was 1184/1214 lines and 645/818 branches. Log is `.local/m1-sync/.local/m1-009-release.log`.
 
 ## M1-008 qualification and conversion
 

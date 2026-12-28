@@ -300,10 +300,10 @@ export function useFieldInputs(record?: { id: string; version: number }) {
 	return fieldInputs(useId(), definitions, values, !!record);
 }
 
-export function useNewCustomerFields(
+export function useNewRecordFields(
 	workspace: string,
 	email: string,
-	kind: CustomerKind,
+	kind: CustomerKind | "deals",
 	enabled: boolean,
 ) {
 	const definitions = useQuery({

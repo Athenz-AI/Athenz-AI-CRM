@@ -29,7 +29,7 @@ public class FieldService {
     record FieldView(UUID id,String name,String type,boolean required,List<String> options,long version) {}
     public record FieldValue(UUID fieldId,Long version,String value) {}
     private record Receipt(UUID id,byte[] fingerprint) {}
-    private static final Set<String> KINDS = Set.of("leads","accounts","contacts");
+    private static final Set<String> KINDS = Set.of("leads","accounts","contacts","deals");
     private static final Set<String> TYPES = Set.of("TEXT","NUMBER","DATE","BOOLEAN","CHOICE");
     private static final int MAX_FIELDS = 20;
     private final WorkspaceService workspaces;

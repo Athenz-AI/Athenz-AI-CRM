@@ -72,6 +72,47 @@ const recordMeta = entry.extend({
 	createdAt: z.iso.datetime({ offset: true }),
 	archivedAt: z.iso.datetime({ offset: true }).nullable(),
 });
+const closing = z.object({
+	outcome: stage.shape.outcome,
+	amount: z.string().nullable(),
+	currency: z.string().nullable(),
+	closeDate: z.string().nullable(),
+	lostReason: z.string().nullable(),
+});
+const deal = recordMeta.omit({ name: true }).extend({
+	title: z.string(),
+	accountId: z.uuid().nullable(),
+	contactId: z.uuid().nullable(),
+	pipelineId: z.uuid(),
+	stageId: z.uuid(),
+	stageName: z.string(),
+	...closing.shape,
+});
+const dealHistory = closing.extend({
+	version: z.int().positive(),
+	fromStageId: z.uuid().nullable(),
+	fromStageName: z.string().min(1).nullable(),
+	toStageId: z.uuid(),
+	toStageName: z.string(),
+	createdAt: recordMeta.shape.createdAt,
+});
+export type Deal = z.infer<typeof deal>;
+export type DealMove = {
+	version: number;
+	stageId: string;
+	amount?: string;
+	currency?: string;
+	closeDate?: string;
+	lostReason?: string;
+};
+export type DealDraft = {
+	title: string;
+	accountId: string;
+	contactId: string;
+	pipelineId: string;
+	customFields?: FieldValue[];
+	unassigned?: boolean;
+};
 const lead = recordMeta.extend({
 	company: z.string(),
 	email: z.string(),
@@ -121,6 +162,7 @@ export type ConversionDraft = {
 	contactId?: string;
 	accountCustomFields?: FieldValue[];
 	contactCustomFields?: FieldValue[];
+	dealCustomFields?: FieldValue[];
 };
 const duplicateCandidate = entry.extend({
 	name: z.string(),
@@ -161,7 +203,7 @@ export type Session = z.infer<typeof session>;
 export type Member = z.infer<typeof members>[number];
 export type TeamView = z.infer<typeof team>;
 export type RecordAccess = z.infer<typeof access>;
-export type AccessKind = CustomerKind | "leads";
+export type AccessKind = CustomerKind | "leads" | "deals";
 
 export class ApiError extends Error {
 	constructor(
@@ -247,6 +289,80 @@ function updateRecord<T>(
 	});
 }
 export const api = {
+	deals: (
+		workspace: string,
+		filters: RecordFilters,
+		pipelineId: string,
+		stageId: string,
+		signal: AbortSignal,
+	) => {
+		const params = new URLSearchParams(recordQuery(filters));
+		params.set("pipelineId", pipelineId);
+		if (stageId) params.set("stageId", stageId);
+		return request(
+			`/v1/workspaces/${workspace}/deals?${params}`,
+			z.array(deal).max(recordPageSize),
+			{ signal },
+		);
+	},
+	deal: (workspace: string, id: string, signal: AbortSignal) =>
+		request(`/v1/workspaces/${workspace}/deals/${id}`, deal, { signal }),
+	dealHistory: (
+		workspace: string,
+		id: string,
+		after: number | undefined,
+		signal: AbortSignal,
+	) =>
+		request(
+			`/v1/workspaces/${workspace}/deals/${id}/history${after ? `?after=${after}` : ""}`,
+			z.array(dealHistory).max(100),
+			{ signal },
+		),
+	createDeal: (
+		workspace: string,
+		draft: DealDraft,
+		key: string,
+		csrf: string,
+	) =>
+		request(`/v1/workspaces/${workspace}/deals`, deal, {
+			method: "POST",
+			headers: {
+				"X-CSRF-TOKEN": csrf,
+				"Content-Type": "application/json",
+				"Idempotency-Key": key,
+			},
+			body: JSON.stringify(draft),
+		}),
+	editDeal: (
+		workspace: string,
+		id: string,
+		body: { version: number; title: string; customFields?: FieldValue[] },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/deals/${id}`,
+			deal,
+			"PUT",
+			body,
+			csrf,
+		),
+	moveDeal: (workspace: string, id: string, body: DealMove, csrf: string) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/deals/${id}`,
+			deal,
+			"PATCH",
+			body,
+			csrf,
+		),
+	archiveDeal: (workspace: string, id: string, version: number, csrf: string) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/deals/${id}/archive`,
+			deal,
+			"POST",
+			{ version },
+			csrf,
+		),
+
 	conversion: (workspace: string, lead: string, signal: AbortSignal) =>
 		request(
 			`/v1/workspaces/${workspace}/leads/${lead}/conversion`,
@@ -548,6 +664,8 @@ export const api = {
 };
 
 export const wireSchemas = {
+	DealView: deal,
+	DealHistory: dealHistory,
 	ConversionView: conversion,
 	PipelineView: pipeline,
 	StageView: stage,

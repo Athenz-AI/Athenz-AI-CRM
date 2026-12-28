@@ -140,9 +140,25 @@ BEGIN
      )
      OR EXISTS (
        SELECT FROM deals d LEFT JOIN lead_conversions r ON r.tenant_id=d.tenant_id AND r.deal_id=d.id
-       WHERE r.deal_id IS NULL
+       WHERE r.deal_id IS NULL AND d.request_key IS NULL
      )
   THEN RAISE EXCEPTION 'Lead conversion audit reconciliation failed'; END IF;
+  IF NOT EXISTS (SELECT FROM deal_stage_history WHERE from_stage_id IS NOT NULL)
+     OR EXISTS (
+       SELECT FROM deals d
+       LEFT JOIN LATERAL (
+         SELECT h.* FROM deal_stage_history h WHERE h.tenant_id=d.tenant_id AND h.deal_id=d.id
+         ORDER BY h.version DESC LIMIT 1
+       ) latest ON true
+       WHERE latest.version IS NULL OR d.version <> (
+         SELECT count(*) FROM deal_audit a WHERE a.tenant_id=d.tenant_id AND a.deal_id=d.id
+       )
+       OR (d.stage_id,d.pipeline_version,d.outcome,d.amount,d.currency,d.close_date,d.lost_reason)
+          IS DISTINCT FROM
+          (latest.to_stage_id,latest.to_pipeline_version,latest.outcome,latest.amount,
+           latest.currency,latest.close_date,latest.lost_reason)
+     )
+  THEN RAISE EXCEPTION 'Deal stage and audit reconciliation failed'; END IF;
 END
 $$;
 SQL
