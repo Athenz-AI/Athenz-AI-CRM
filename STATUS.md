@@ -6,6 +6,18 @@ V14 adds versioned qualification and atomic conversion to an authorized account,
 
 The full local gate passed 170 tests with zero failures or skips. Earlier browser failures are recorded in the acceptance evidence. Eight of 18 M1 tasks are verified. Next is M1-009 deal lifecycle and atomic stage moves, followed by activities and follow-up tasks. M0 remains the last accepted milestone.
 
+## Synchronization checkpoint
+
+Local conversion commit `987e76e` and remote UI and Keycloak commit `c307f9a` are the two parents of this integration. The lead card retains the remote record tools layout and shows conversion actions and receipt details. Converted sources stay excluded from merge actions.
+
+The merged gate passed 173 tests with zero failures or skips in a fresh synthetic stack using alternate loopback ports. The existing development data and Keycloak realm stayed in place. The remote commit's hosted run timed out in the custom fields browser journey. All nine browser journeys passed locally on the merged revision. Existing local Keycloak realms imported before the port change need the 5174 callback described in [the infrastructure guide](infra/README.md).
+
+The unverified M1-009 draft is saved locally at stash commit `5df26c16ddcbd732e2111b529ebdae8cf438d8fd`. It contains V15, the deal service and partial frontend changes. Apply it to the synchronized checkout, reconcile the workspace navigation, complete the deal journeys and security tests, then rerun the gate.
+
+## CRM frontend review
+
+The glass workspace and Keycloak login theme were integrated with the M1-007 backend. The local application uses http://localhost:5174 and proxies the Spring API on port 8081. The full verification run passed 160 cases, including eight browser tests. See the [navigation decision](docs/architecture/ADR/0004-workspace-navigation.md) and [UI checks](docs/audits/CRM-UI.md).
+
 ## M1-007 · Configurable sales pipelines
 
 V13 seeds the Agency pipeline and stores immutable stage revisions. Owners and admins can create multiple pipelines and edit names, order and probabilities. Stage IDs and outcomes survive edits. PostgreSQL applies workspace and role policies and records an audit event with every revision.

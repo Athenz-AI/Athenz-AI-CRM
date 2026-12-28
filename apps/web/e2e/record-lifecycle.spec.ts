@@ -271,9 +271,10 @@ test("qualification and conversion create linked customers and expose the deal r
 	await expect(page.getByText("Services", { exact: true })).toBeVisible();
 	await page.getByRole("button", { name: "Contacts", exact: true }).click();
 	await expect(page.getByText("Erin Example", { exact: true })).toBeVisible();
-	await page.getByText("Contact details", { exact: true }).click();
+	// Keyboard activation also works while the sidebar is temporarily expanded.
+	await page.getByText("Contact details", { exact: true }).press("Enter");
 	await expect(page.getByText("Solar agency", { exact: true })).toBeVisible();
 	await page.getByRole("button", { name: "Leads", exact: true }).click();
-	await page.getByRole("button", { name: "Conversion details" }).click();
+	await page.getByRole("button", { name: "Conversion details" }).press("Enter");
 	await expect(receipt.locator("dd")).toHaveText(ids);
 });

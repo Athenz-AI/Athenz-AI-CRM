@@ -1,17 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	ArrowRight,
+	Bell,
+	BookUser,
 	Building2,
+	Check,
+	CheckCheck,
+	ChevronRight,
 	Copy,
+	Crown,
+	Ellipsis,
+	GitBranch,
+	Info,
 	KeyRound,
 	LogOut,
+	Mail,
+	PanelLeftClose,
+	PanelLeftOpen,
+	PanelsTopLeft,
 	Plus,
+	ScanLine,
+	Search,
+	Settings,
 	ShieldCheck,
+	UserMinus,
 	UserPlus,
 	Users,
 	X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { SalesTeams } from "./Access";
 import {
@@ -27,6 +44,7 @@ import { Customers } from "./Customers";
 import { RecordFields } from "./Fields";
 import { Leads } from "./Leads";
 import { Pipelines } from "./Pipelines";
+import { useRowMotion } from "./useRowMotion";
 
 const labels: Record<Role, string> = {
 	OWNER: "Owner",
@@ -41,6 +59,25 @@ export function allowed(role: Role): Role[] {
 	if (role === "OWNER") return [...roles, "ADMIN"];
 	return role === "ADMIN" ? roles : [];
 }
+// Local coordinates keep the glint aligned as the sidebar changes width.
+function reflectPointer({
+	currentTarget,
+	clientX,
+	clientY,
+	pointerType,
+}: PointerEvent<HTMLElement>) {
+	if (
+		pointerType !== "mouse" ||
+		!window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches
+	)
+		return;
+	const bounds = currentTarget.getBoundingClientRect();
+	currentTarget.style.setProperty(
+		"--reflection",
+		`${Math.round(clientX - bounds.left)}px ${Math.round(clientY - bounds.top)}px`,
+	);
+}
+
 function Message({ error }: { error: Error | null }) {
 	return error ? (
 		<p role="alert">
@@ -59,38 +96,10 @@ function Brand() {
 					d="M0 32 16 2h5l-4 15-8 15zm13 0 10-26L36 32h-9l-5-11-2 5h3l2 6z"
 				/>
 			</svg>
-			Athenz <span>CRM</span>
+			<span>
+				Athenz <span className="brand-product">CRM</span>
+			</span>
 		</div>
-	);
-}
-function Art() {
-	return (
-		<svg className="art" aria-hidden="true" viewBox="0 0 440 380">
-			<defs>
-				<linearGradient id="wing" x2="1" y2="1">
-					<stop stopColor="white" />
-					<stop offset="1" stopColor="#9df9ff" />
-				</linearGradient>
-			</defs>
-			<g stroke="white" opacity=".4" fill="none">
-				{[140, 181, 233, 293, 370].map((r) => (
-					<circle key={r} cx="198" cy="214" r={r} />
-				))}
-				<path
-					strokeDasharray="5 7"
-					d="M-60 352C191 340 195 153 97 211S132 392 225 199"
-				/>
-			</g>
-			<path fill="#1261da" d="m88 158 290-98-201 196-21-70z" />
-			<path fill="url(#wing)" d="m88 158 290-98-222 126z" />
-			<path fill="#5ddce9" d="M177 256l12-63 189-133z" />
-			<path fill="url(#wing)" d="m189 193 189-133-99 208z" />
-			<g fill="#fff">
-				<circle cx="58" cy="214" r="4" />
-				<circle cx="338" cy="214" r="4" />
-				<circle cx="198" cy="33" r="3" />
-			</g>
-		</svg>
 	);
 }
 function usePages() {
@@ -162,25 +171,28 @@ export function App() {
 		refetchInterval: 30000,
 	});
 	if (session.isPending)
-		return <main aria-busy="true">Loading your workspaces…</main>;
+		return (
+			<main className="loading panel" aria-busy="true">
+				Loading your workspaces…
+			</main>
+		);
 	if (session.isError) {
 		const login =
 			session.error instanceof ApiError && session.error.status === 401;
 		return (
 			<main className="entry">
-				<div className="welcome">
+				<div className="welcome panel">
 					<Brand />
 					<div>
-						<h1>{login ? "Welcome back" : "Connection interrupted"}</h1>
+						<h1>{login ? "Sign in to Athenz" : "Connection interrupted"}</h1>
 						{login ? (
 							<>
-								<p>Sign in to manage your sales workspace and team.</p>
+								<p>Use your work account to access your sales workspace.</p>
 								<a className="primary" href="/oauth2/authorization/keycloak">
 									Sign in <ArrowRight />
 								</a>
 								<small>
-									<ShieldCheck /> Continue with your organization’s identity
-									provider.
+									<ShieldCheck /> Your identity provider handles sign-in.
 								</small>
 							</>
 						) : (
@@ -196,9 +208,6 @@ export function App() {
 							</>
 						)}
 					</div>
-				</div>
-				<div className="sky">
-					<Art />
 				</div>
 			</main>
 		);
@@ -236,12 +245,69 @@ function useAction(csrf: string) {
 		},
 	});
 }
+function revealWorkspace(button: HTMLButtonElement | null) {
+	button?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}
+
+type View = (typeof workspaceViews)[number]["id"];
+
+function readSidebarPreference() {
+	try {
+		return localStorage.getItem("athenz.sidebar") !== "expanded";
+	} catch {
+		return false;
+	}
+}
+
 function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 	const query = useQueryClient();
 	const [selection, select] = useState<string | undefined>(pages.focus);
 	const workspace = selection
 		? session.workspaces.find((w) => w.id === selection)
 		: session.workspaces[0];
+	const workspaceNav = useRef<HTMLElement>(null);
+	const [view, setView] = useState<View>("settings");
+	const [preferCompact, setCollapsed] = useState(readSidebarPreference);
+	const autoSidebar = preferCompact && !!workspace;
+	const [hovering, setHovering] = useState(false);
+	const [workspaceFocus, setWorkspaceFocus] = useState(false);
+	const preview = autoSidebar && (hovering || workspaceFocus);
+	const collapsed = autoSidebar && !preview;
+	useEffect(() => {
+		if (!hovering) return;
+		function dismiss(event: KeyboardEvent) {
+			if (event.key === "Escape") setHovering(false);
+		}
+		document.addEventListener("keydown", dismiss);
+		return () => document.removeEventListener("keydown", dismiss);
+	}, [hovering]);
+	const canViewRecords =
+		workspace &&
+		workspace.role !== "DELIVERY" &&
+		workspace.role !== "READ_ONLY";
+	const activeView = canViewRecords ? view : "settings";
+	const toggleLabel = preview
+		? "Pin sidebar"
+		: collapsed
+			? "Expand sidebar"
+			: "Collapse sidebar";
+	function toggleSidebar() {
+		setHovering(false);
+		setWorkspaceFocus(false);
+		setCollapsed(!autoSidebar);
+		try {
+			localStorage.setItem(
+				"athenz.sidebar",
+				autoSidebar ? "expanded" : "compact",
+			);
+		} catch {
+			// The current session still supports the toggle when storage is blocked.
+		}
+	}
+	function chooseWorkspace(id: string) {
+		if (workspace?.id !== id) setView("settings");
+		select(id);
+	}
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [join, setJoin] = useState(false);
 	const [invalid, setInvalid] = useState(false);
@@ -256,66 +322,181 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 	}
 	const label = join ? "Join workspace" : "Create workspace";
 	return (
-		<div className="shell">
-			<aside>
-				<Brand />
-				<nav aria-label="Workspaces">
-					<strong>Workspaces</strong>
-					<Pager pages={pages} items={session.workspaces} label="workspaces" />
-					<div className="workspaces">
-						{session.workspaces.map((w) => (
+		<div className={autoSidebar ? "shell auto-sidebar" : "shell"}>
+			<aside
+				id="sidebar"
+				className={collapsed ? "compact" : undefined}
+				onPointerEnter={(event) => {
+					if (
+						autoSidebar &&
+						event.pointerType === "mouse" &&
+						window.matchMedia?.("(min-width: 741px)").matches
+					)
+						setHovering(true);
+				}}
+				onPointerLeave={() => setHovering(false)}
+				onPointerCancel={() => setHovering(false)}
+			>
+				<div className="sidebar-glass" onPointerMove={reflectPointer}>
+					<div className="sidebar-top">
+						<Brand />
+						<button
+							type="button"
+							className="collapse"
+							disabled={!workspace}
+							aria-label={toggleLabel}
+							title={toggleLabel}
+							aria-expanded={!collapsed}
+							aria-controls="sidebar"
+							onClick={toggleSidebar}
+						>
+							{autoSidebar ? <PanelLeftOpen /> : <PanelLeftClose />}
+							{preview && <span>Pin sidebar</span>}
+						</button>
+					</div>
+					{workspace && (
+						<fieldset
+							className="workspace-views"
+							aria-label="Workspace sections"
+						>
+							{workspaceViews
+								.filter(({ id }) => canViewRecords || id === "settings")
+								.map(({ id, label, icon: Icon }) => (
+									<button
+										type="button"
+										key={id}
+										title={label}
+										aria-label={label}
+										aria-pressed={activeView === id}
+										onClick={() => {
+											setView(id);
+											document.documentElement.scrollTop = 0;
+										}}
+									>
+										<Icon aria-hidden="true" />
+										<span>{label}</span>
+									</button>
+								))}
+						</fieldset>
+					)}
+					<nav ref={workspaceNav} aria-label="Workspaces">
+						<strong className="workspace-heading">Workspaces</strong>
+						<Pager
+							pages={pages}
+							items={session.workspaces}
+							label="workspaces"
+						/>
+						<div className="workspaces">
+							{session.workspaces.map((w) => (
+								<button
+									type="button"
+									key={w.id}
+									onFocus={(event) =>
+										setWorkspaceFocus(
+											event.currentTarget.matches(":focus-visible"),
+										)
+									}
+									onBlur={() => setWorkspaceFocus(false)}
+									aria-current={w === workspace}
+									ref={w === workspace ? revealWorkspace : undefined}
+									aria-label={w.name}
+									title={w.name}
+									onClick={() => chooseWorkspace(w.id)}
+								>
+									<span
+										className="workspace-icon"
+										aria-hidden="true"
+										data-initial={Array.from(w.name)[0]?.toUpperCase()}
+									/>
+									<span className="workspace-name">{w.name}</span>
+									{w === workspace && (
+										<Check className="current-check" aria-hidden="true" />
+									)}
+								</button>
+							))}
+						</div>
+						{collapsed && workspace && (
 							<button
+								className="show-workspaces"
 								type="button"
-								key={w.id}
-								aria-current={w === workspace}
-								onClick={() => select(w.id)}
+								title="Show workspaces"
+								aria-label="Show workspaces"
+								onClick={() => {
+									toggleSidebar();
+									requestAnimationFrame(() =>
+										workspaceNav.current
+											?.querySelector<HTMLButtonElement>(
+												'[aria-current="true"]',
+											)
+											?.focus(),
+									);
+								}}
 							>
 								<Building2 />
-								{w.name}
 							</button>
-						))}
-					</div>
-					<button type="button" onClick={() => open(false)}>
-						<Plus />
-						New workspace
-					</button>
-					<button type="button" onClick={() => open(true)}>
-						<KeyRound />
-						Join workspace
-					</button>
-				</nav>
-				<div className="account">
-					<b>{session.email}</b>
-					<button
-						type="button"
-						disabled={logout.isPending}
-						onClick={() =>
-							logout.mutate(
-								{ method: "POST", path: "/logout" },
-								{
-									onSuccess: () => {
-										query.clear();
-										window.location.replace("/");
+						)}
+						<div className="workspace-actions">
+							<button
+								type="button"
+								title="New workspace"
+								aria-label="New workspace"
+								onClick={() => open(false)}
+							>
+								<Plus />
+								<span>New workspace</span>
+							</button>
+							<button
+								type="button"
+								title="Join workspace"
+								aria-label="Join workspace"
+								onClick={() => open(true)}
+							>
+								<KeyRound />
+								<span>Join workspace</span>
+							</button>
+						</div>
+					</nav>
+					<div className="account">
+						<div className="account-identity">
+							<span className="avatar" aria-hidden="true">
+								{session.email[0]?.toUpperCase()}
+							</span>
+							<b title={session.email}>{session.email}</b>
+						</div>
+						<button
+							type="button"
+							disabled={logout.isPending}
+							aria-label="Sign out of CRM"
+							title="Sign out of CRM"
+							onClick={() =>
+								logout.mutate(
+									{ method: "POST", path: "/logout" },
+									{
+										onSuccess: () => {
+											query.clear();
+											window.location.replace("/");
+										},
 									},
-								},
-							)
-						}
-					>
-						<LogOut />
-						Sign out of CRM
-					</button>
-					<Message error={logout.error} />
+								)
+							}
+						>
+							<LogOut />
+						</button>
+						<Message error={logout.error} />
+					</div>
 				</div>
 			</aside>
 			<main>
 				{workspace ? (
 					<Overview
 						key={workspace.id}
+						onSelect={chooseWorkspace}
+						activeView={activeView}
 						session={session}
 						workspace={workspace}
 					/>
 				) : (
-					<>
+					<div className="no-workspace panel">
 						<h1>
 							{selection
 								? "Workspace unavailable"
@@ -335,7 +516,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 							<Plus />
 							Create workspace
 						</button>
-					</>
+					</div>
 				)}
 			</main>
 			<dialog
@@ -414,103 +595,278 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 		</div>
 	);
 }
-function Overview({
+const workspaceViews = [
+	{ id: "leads", label: "Leads", icon: ScanLine },
+	{ id: "accounts", label: "Accounts", icon: Building2 },
+	{ id: "contacts", label: "Contacts", icon: BookUser },
+	{ id: "pipelines", label: "Pipelines", icon: GitBranch },
+	{ id: "settings", label: "Settings", icon: Settings },
+] as const;
+
+function useMembers(session: Session, workspace: Workspace, pages: Pages) {
+	return useQuery({
+		queryKey: ["members", session.email, workspace.id, pages.cursor],
+		queryFn: ({ signal }) => api.members(workspace.id, signal, pages.cursor),
+		refetchInterval: 30000,
+	});
+}
+
+function InvitationUpdates({
 	session,
 	workspace,
 }: {
 	session: Session;
 	workspace: Workspace;
 }) {
+	const pages = usePages();
+	const members = useMembers(session, workspace, pages);
+	if (members.isPending) return <p role="status">Checking invitations…</p>;
+	if (members.isError) return <Message error={members.error} />;
+	const invitations = members.data.filter(
+		(member) => member.status !== "ACTIVE",
+	);
+	return (
+		<>
+			{!invitations.length && (
+				<p>No pending or expired invitations on this page.</p>
+			)}
+			<ul className="invitation-list">
+				{invitations.map((member) => (
+					<li key={member.id}>
+						{member.email}
+						<span className="pending">
+							{member.status === "INVITED" ? "Pending" : "Expired"}
+						</span>
+					</li>
+				))}
+			</ul>
+			<Pager pages={pages} items={members.data} label="members" />
+		</>
+	);
+}
+
+type WorkspaceProps = {
+	session: Session;
+	workspace: Workspace;
+	onSelect: (id: string) => void;
+};
+
+function focusSearch(input: HTMLInputElement | null) {
+	input?.focus();
+}
+
+function WorkspaceTools({ session, workspace, onSelect }: WorkspaceProps) {
+	const [tool, setTool] = useState<"search" | "invitations">();
+	const [term, setTerm] = useState("");
+	const dialog = useRef<HTMLDialogElement>(null);
+	const canManage = allowed(workspace.role).length > 0;
+	const searchButton = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		function searchShortcut(event: KeyboardEvent) {
+			if (
+				(event.ctrlKey || event.metaKey) &&
+				event.key.toLowerCase() === "k" &&
+				!document.querySelector("dialog[open]")
+			) {
+				event.preventDefault();
+				searchButton.current?.click();
+			}
+		}
+		window.addEventListener("keydown", searchShortcut);
+		return () => window.removeEventListener("keydown", searchShortcut);
+	}, []);
+	const searchList = useRowMotion(term);
+	const matches = session.workspaces.filter((item) =>
+		item.name.toLowerCase().includes(term.trim().toLowerCase()),
+	);
+	return (
+		<div className="workspace-tools">
+			<button
+				type="button"
+				ref={searchButton}
+				className="search-trigger"
+				title="Search workspaces"
+				aria-label="Search workspaces"
+				aria-keyshortcuts="Control+k Meta+k"
+				onClick={() => {
+					setTerm("");
+					setTool("search");
+					dialog.current?.showModal();
+				}}
+			>
+				<Search />
+				<span>Search workspaces</span>
+				<kbd
+					data-shortcut={
+						navigator.platform.startsWith("Mac") ? "⌘ K" : "Ctrl K"
+					}
+				/>
+			</button>
+			{canManage && (
+				<button
+					type="button"
+					title="Invitation updates"
+					aria-label="Invitation updates"
+					onClick={() => {
+						setTool("invitations");
+						dialog.current?.showModal();
+					}}
+				>
+					<Bell />
+				</button>
+			)}
+			<dialog
+				ref={dialog}
+				aria-labelledby="tools-title"
+				onClose={() => setTool(undefined)}
+			>
+				<div className="row">
+					<h2 id="tools-title">
+						{tool === "search" ? "Search workspaces" : "Invitation updates"}
+					</h2>
+					<button
+						type="button"
+						aria-label="Close"
+						onClick={() => dialog.current?.close()}
+					>
+						<X />
+					</button>
+				</div>
+				{tool === "search" && (
+					<>
+						<label>
+							Workspace name on this page
+							<input
+								type="search"
+								value={term}
+								onChange={(event) => setTerm(event.target.value)}
+								ref={focusSearch}
+							/>
+						</label>
+						{!matches.length && <p role="status">No matching workspaces.</p>}
+						<ul ref={searchList} className="search-results">
+							{matches.map((item) => (
+								<li key={item.id}>
+									<button
+										type="button"
+										onClick={() => {
+											dialog.current?.close();
+											onSelect(item.id);
+										}}
+									>
+										<Building2 />
+										{item.name}
+									</button>
+								</li>
+							))}
+						</ul>
+					</>
+				)}
+				{tool === "invitations" && canManage && (
+					<InvitationUpdates session={session} workspace={workspace} />
+				)}
+			</dialog>
+		</div>
+	);
+}
+
+function Overview({
+	session,
+	workspace,
+	onSelect,
+	activeView,
+}: WorkspaceProps & { activeView: View }) {
 	const [copy, setCopy] = useState("");
-	const [view, setView] = useState<
-		"settings" | "leads" | "accounts" | "contacts" | "pipelines"
-	>("settings");
-	const canViewRecords =
-		workspace.role !== "READ_ONLY" && workspace.role !== "DELIVERY";
-	const activeView = canViewRecords ? view : "settings";
+	useEffect(() => {
+		if (copy !== "Copied") return;
+		const timer = window.setTimeout(() => setCopy(""), 2200);
+		return () => window.clearTimeout(timer);
+	}, [copy]);
 	const grants = allowed(workspace.role);
 	return (
 		<>
-			<header>
-				<Building2 /> Workspace settings
+			<header onPointerMove={reflectPointer}>
+				<PanelsTopLeft aria-hidden="true" />
+				<h1 title={workspace.name}>{workspace.name}</h1>
+				<ChevronRight aria-hidden="true" />
+				<span className="workspace-location" key={activeView}>
+					{workspaceViews.find(({ id }) => id === activeView)?.label}
+				</span>
+				<WorkspaceTools
+					session={session}
+					workspace={workspace}
+					onSelect={onSelect}
+				/>
+				<span className="avatar profile" title={session.email}>
+					{session.email[0]?.toUpperCase()}
+				</span>
 			</header>
-			<section className="banner">
-				<div>
-					<span className="pill">{labels[workspace.role]}</span>
-					<h1>{workspace.name}</h1>
-					<div className="identifier">
-						<code>{workspace.id}</code>
-						<button
-							type="button"
-							aria-label="Copy workspace ID"
-							onClick={async () => {
-								try {
-									await navigator.clipboard.writeText(workspace.id);
-									setCopy("Copied");
-								} catch {
-									setCopy("Select the ID to copy manually");
-								}
-							}}
-						>
-							<Copy />
-						</button>
-						<span role="status">{copy}</span>
+			<div className="content" key={activeView}>
+				{activeView === "settings" && (
+					<div className="settings-heading">
+						<div className="title-line">
+							<h2>Workspace settings</h2>
+							<span className="role-label">
+								{workspace.role === "OWNER" && <Crown aria-hidden="true" />}
+								{labels[workspace.role]}
+							</span>
+						</div>
+						<div className="identifier">
+							<span>Workspace ID</span>
+							<code>{workspace.id}</code>
+							<button
+								type="button"
+								aria-label="Copy workspace ID"
+								title="Copy workspace ID"
+								onClick={async () => {
+									try {
+										await navigator.clipboard.writeText(workspace.id);
+										setCopy("Copied");
+									} catch {
+										setCopy("Select the ID to copy manually");
+									}
+								}}
+							>
+								{copy === "Copied" ? <CheckCheck /> : <Copy />}
+							</button>
+							<span role="status">{copy}</span>
+						</div>
 					</div>
-				</div>
-				<Art />
-			</section>
-			{canViewRecords && (
-				<div className="workspace-views">
-					{(
-						["settings", "leads", "accounts", "contacts", "pipelines"] as const
-					).map((target) => (
-						<button
-							type="button"
-							key={target}
-							aria-pressed={activeView === target}
-							onClick={() => setView(target)}
-						>
-							{target[0]?.toUpperCase()}
-							{target.slice(1)}
-						</button>
-					))}
-				</div>
-			)}
-			{activeView === "pipelines" ? (
-				<Pipelines workspace={workspace} session={session} />
-			) : activeView === "leads" ? (
-				<RecordFields
-					key={activeView}
-					workspace={workspace}
-					session={session}
-					kind={activeView}
-				>
-					<Leads key={workspace.id} workspace={workspace} session={session} />
-				</RecordFields>
-			) : activeView === "accounts" || activeView === "contacts" ? (
-				<RecordFields
-					key={activeView}
-					workspace={workspace}
-					session={session}
-					kind={activeView}
-				>
-					<Customers
+				)}
+				{activeView === "pipelines" ? (
+					<Pipelines workspace={workspace} session={session} />
+				) : activeView !== "settings" ? (
+					<RecordFields
 						key={activeView}
-						kind={activeView}
 						workspace={workspace}
 						session={session}
+						kind={activeView}
+					>
+						{activeView === "leads" ? (
+							<Leads
+								key={workspace.id}
+								workspace={workspace}
+								session={session}
+							/>
+						) : (
+							<Customers
+								kind={activeView}
+								workspace={workspace}
+								session={session}
+							/>
+						)}
+					</RecordFields>
+				) : grants.length ? (
+					<Team
+						key={workspace.role}
+						workspace={workspace}
+						session={session}
+						grants={grants}
 					/>
-				</RecordFields>
-			) : grants.length ? (
-				<Team
-					key={workspace.role}
-					workspace={workspace}
-					session={session}
-					grants={grants}
-				/>
-			) : (
-				<p>Ask a workspace administrator to manage your team’s access.</p>
-			)}
+				) : (
+					<p>Ask a workspace administrator to manage your team’s access.</p>
+				)}
+			</div>
 		</>
 	);
 }
@@ -524,14 +880,13 @@ function Team({
 	grants: Role[];
 }) {
 	const pages = usePages();
-	const members = useQuery({
-		queryKey: ["members", session.email, workspace.id, pages.cursor],
-		queryFn: ({ signal }) => api.members(workspace.id, signal, pages.cursor),
-		refetchInterval: 30000,
-	});
+	const members = useMembers(session, workspace, pages);
 	const path = `/v1/workspaces/${workspace.id}/members`;
 	const invite = useAction(session.csrf);
 	const revoke = useAction(session.csrf);
+	const [memberTerm, setMemberTerm] = useState("");
+	const [status, setStatus] = useState("");
+	const memberList = useRowMotion(memberTerm, status);
 	function remove(member: Member) {
 		if (
 			window.confirm(`Revoke access for ${member.email} in ${workspace.name}?`)
@@ -552,13 +907,95 @@ function Team({
 				</button>
 			</>
 		);
+	const directory = members.data.filter(
+		(member) =>
+			(!status || member.status === status) &&
+			member.email.toLowerCase().includes(memberTerm.trim().toLowerCase()),
+	);
 	return (
-		<>
-			<h2>
-				<Users />
-				Team access
-			</h2>
-			<div className="panel">
+		<div className="settings-grid">
+			<section className="panel team-access">
+				<div className="directory-title">
+					<h3>
+						<Users aria-hidden="true" />
+						Team access
+					</h3>
+					<span className="result-count" key={directory.length}>
+						{directory.length} on this page
+					</span>
+				</div>
+				<div className="directory-controls">
+					<label className="page-search">
+						<Search aria-hidden="true" />
+						<input
+							type="search"
+							aria-label="Search members on this page"
+							placeholder="Find a member"
+							value={memberTerm}
+							onChange={(e) => setMemberTerm(e.target.value)}
+						/>
+					</label>
+					<select
+						aria-label="Filter members by status"
+						value={status}
+						onChange={(e) => setStatus(e.target.value)}
+					>
+						<option value="">All statuses</option>
+						<option value="ACTIVE">Active members</option>
+						<option value="INVITED">Invitations</option>
+						<option value="EXPIRED">Expired invitations</option>
+					</select>
+				</div>
+				<Message error={revoke.error} />
+				<Pager pages={pages} items={members.data} label="members" />
+				<div className="member-columns" aria-hidden="true">
+					<span>Member</span>
+					<span>Role</span>
+					<span>Status</span>
+				</div>
+				<ul ref={memberList} aria-label="Team members">
+					{directory.map((member) => (
+						<li key={member.id}>
+							<b>
+								<span className="avatar" aria-hidden="true">
+									{member.email[0]?.toUpperCase()}
+								</span>
+								<span>{member.email}</span>
+								{member.email === session.email && (
+									<span className="self">You</span>
+								)}
+							</b>
+							<span>{labels[member.role]}</span>
+							<span
+								className={member.status === "ACTIVE" ? "active" : "pending"}
+							>
+								{
+									{ ACTIVE: "Active", INVITED: "Invited", EXPIRED: "Expired" }[
+										member.status
+									]
+								}
+							</span>
+							{grants.includes(member.role) ? (
+								<button
+									type="button"
+									className="danger"
+									aria-label={`Revoke access for ${member.email}`}
+									disabled={revoke.isPending}
+									onClick={() => remove(member)}
+								>
+									<UserMinus aria-hidden="true" /> Revoke
+								</button>
+							) : (
+								<MemberDetails member={member} />
+							)}
+						</li>
+					))}
+				</ul>
+				{!directory.length && (
+					<p className="directory-empty">No matching members on this page.</p>
+				)}
+			</section>
+			<section className="panel invite-panel">
 				<form
 					onSubmit={(e) => {
 						e.preventDefault();
@@ -576,12 +1013,18 @@ function Team({
 							{
 								onSuccess: () => {
 									form.reset();
+									setStatus("");
+									setMemberTerm("");
 									return members.refetch();
 								},
 							},
 						);
 					}}
 				>
+					<h3>
+						<Mail aria-hidden="true" />
+						Invite a teammate
+					</h3>
 					<div className="fields">
 						<label>
 							Email address
@@ -613,8 +1056,9 @@ function Team({
 						</button>
 					</div>
 					<small>
-						Share the workspace ID directly. Invitations expire in 48 hours. No
-						email will be sent.
+						<Info aria-hidden="true" />
+						Share the workspace ID directly. Invitations expire in 48 hours and
+						no email is sent.
 					</small>
 					{invite.isSuccess && (
 						<p role="status">
@@ -623,43 +1067,54 @@ function Team({
 					)}
 					<Message error={invite.error} />
 				</form>
-				<Message error={revoke.error} />
-				<Pager pages={pages} items={members.data} label="members" />
-				<ul aria-label="Team members">
-					{members.data.map((member) => (
-						<li key={member.id}>
-							<b>
-								<span className="avatar" aria-hidden="true">
-									{member.email[0]?.toUpperCase()}
-								</span>
-								{member.email}
-							</b>
-							<span>{labels[member.role]}</span>
-							<span
-								className={member.status === "ACTIVE" ? "active" : "pending"}
-							>
-								{
-									{ ACTIVE: "Active", INVITED: "Invited", EXPIRED: "Expired" }[
-										member.status
-									]
-								}
-							</span>
-							{grants.includes(member.role) && (
-								<button
-									type="button"
-									className="danger"
-									aria-label={`Revoke access for ${member.email}`}
-									disabled={revoke.isPending}
-									onClick={() => remove(member)}
-								>
-									Revoke
-								</button>
-							)}
-						</li>
-					))}
-				</ul>
-			</div>
+			</section>
 			<SalesTeams workspace={workspace.id} session={session} />
+		</div>
+	);
+}
+
+function MemberDetails({ member }: { member: Member }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<>
+			<button
+				type="button"
+				className="member-details"
+				aria-label={`Member details for ${member.email}`}
+				onClick={() => setOpen(true)}
+			>
+				<Ellipsis />
+			</button>
+			{open && (
+				<dialog
+					ref={(node) => node?.showModal()}
+					aria-label="Member details"
+					onClose={() => setOpen(false)}
+				>
+					<div className="row">
+						<h2>Member details</h2>
+						<button
+							type="button"
+							aria-label="Close"
+							onClick={(event) =>
+								event.currentTarget.closest("dialog")?.close()
+							}
+						>
+							<X />
+						</button>
+					</div>
+					<dl className="record-details">
+						<dt>Email address</dt>
+						<dd>{member.email}</dd>
+						<dt>Role</dt>
+						<dd>{labels[member.role]}</dd>
+						<dt>Member ID</dt>
+						<dd>
+							<code>{member.id}</code>
+						</dd>
+					</dl>
+				</dialog>
+			)}
 		</>
 	);
 }

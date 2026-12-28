@@ -1,0 +1,1157 @@
+:root {
+	--header-height: 65px;
+	--header-inset: 5px;
+	scroll-padding-top: calc(var(--header-height) + var(--header-inset) + 10px);
+	--ink: #0b2045;
+	--text: #122949;
+	--danger: #82132a;
+	--muted: #102747;
+	--glass: var(--rail);
+	--rim: #ffffffc9;
+	--frost: none;
+	background: #bcdcff;
+}
+body::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	background:
+		linear-gradient(118deg, #236ae880, #559aff4d 43%, #1453da85),
+		radial-gradient(ellipse at 28% 42%, #edf5ff, #afcffb 92%);
+}
+.waves {
+	position: fixed;
+	inset: auto 0 0;
+	width: 100%;
+	height: 36vh;
+	z-index: -1;
+	pointer-events: none;
+}
+main,
+dialog {
+	--shadow:
+		inset 0 1px 1px #ffffff8c, 0 8px 24px #16499218, 0 2px 5px #1649920a;
+	--line: #244e872b;
+	--field: #28599747;
+	--surface: #ffffff75;
+	--hover: #ffffff80;
+	--tint: #d4e8ff96;
+	--blue: #123f9e;
+	--canvas: #e5f2ff70;
+}
+header {
+	position: sticky;
+	top: var(--header-inset);
+	z-index: 1;
+	margin: var(--header-inset) var(--header-inset) 0;
+	padding-inline: clamp(16px, 3.25vw - 5px, 55px);
+	min-height: var(--header-height);
+}
+header > svg:where(:first-child) {
+	color: var(--blue);
+}
+.profile {
+	background: #1b335d;
+	color: white;
+	margin-left: 5px;
+	box-shadow:
+		0 0 0 2px white,
+		0 0 0 3px #dfe7f4;
+}
+.search-trigger {
+	background: var(--surface);
+	min-height: 38px;
+	border-radius: 10px;
+	box-shadow: var(--shadow);
+}
+.content {
+	isolation: isolate;
+	max-width: 1344px;
+	padding: 38px clamp(20px, 3.25vw, 60px) 60px;
+}
+.content h2 {
+	font-size: clamp(1.65rem, 2.5vw, 2.12rem);
+	font-weight: 680;
+	letter-spacing: -0.045em;
+}
+.settings-heading,
+.directory-title,
+.directory-controls,
+.page-title {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.settings-heading,
+.directory-title {
+	justify-content: space-between;
+}
+.settings-heading {
+	margin-bottom: 26px;
+}
+.identifier {
+	margin: 0;
+	font-size: 0.78rem;
+	gap: 6px;
+}
+.identifier code {
+	font-size: 0.75rem;
+}
+.identifier button {
+	background: var(--surface);
+	border-color: var(--line);
+	color: var(--text);
+	border-radius: 8px;
+}
+.identifier [role="status"]:empty {
+	display: none;
+}
+.role-label {
+	border: 1px solid #d5e3ff;
+	background: #ebf2ff;
+	color: #21489d;
+	border-radius: 20px;
+}
+.role-label svg {
+	width: 14px;
+	height: 14px;
+}
+.settings-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(300px, 30%);
+	gap: 20px;
+	align-items: start;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+	@media not all and (prefers-reduced-transparency: reduce) {
+		:root {
+			--glass: linear-gradient(
+				160deg,
+				rgb(94 124 162 / 17%),
+				rgb(63 86 117 / 23%) 53%,
+				rgb(98 126 165 / 18%)
+			);
+			--frost: blur(4px) saturate(145%);
+		}
+	}
+}
+.sidebar-glass,
+.panel,
+.lead-list,
+.record-empty,
+header,
+dialog {
+	background: var(--glass);
+	-webkit-backdrop-filter: var(--frost);
+	backdrop-filter: var(--frost);
+}
+.sidebar-glass,
+header,
+.panel,
+.lead-list,
+.record-empty,
+dialog {
+	border-color: transparent;
+	border-radius: 18px;
+	box-shadow:
+		inset 0 1px 1px #ffffffea,
+		inset 0 -1px 1px #ffffffa6,
+		inset 0 0 0 1px #ffffff70,
+		inset 0 0 10px #ffffff29,
+		var(--rail-shadow);
+}
+.panel h3 {
+	font-size: 1.06rem;
+	font-weight: 650;
+	letter-spacing: -0.025em;
+}
+.panel :where(h3) svg {
+	width: 20px;
+	height: 20px;
+	color: #405475;
+}
+.directory-title {
+	padding: 23px 24px 0;
+}
+.team-access h3 {
+	padding: 0;
+}
+.result-count {
+	font-size: 0.8rem;
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+}
+.directory-controls {
+	padding: 19px 24px 21px;
+}
+.directory-controls select {
+	width: auto;
+	max-width: 100%;
+}
+.page-search {
+	position: relative;
+	flex: 1 1 180px;
+	min-width: 0;
+}
+.page-search svg {
+	z-index: 1;
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	left: 12px;
+	color: var(--muted);
+	pointer-events: none;
+	width: 16px;
+}
+.page-search input {
+	padding-left: 37px;
+}
+.member-columns,
+[aria-label="Team members"] > li {
+	grid-template-columns: minmax(0, 1fr) minmax(106px, 17%) 82px 82px;
+	gap: 8px;
+	padding-inline: 24px;
+}
+.member-columns {
+	background: #ffffff29;
+	color: #233e62;
+	font-size: 0.77rem;
+}
+[aria-label="Team members"] > li {
+	padding-block: 13px;
+	font-size: 0.84rem;
+}
+[aria-label="Team members"] > li:last-child {
+	border-radius: 0 0 18px 18px;
+}
+[aria-label="Team members"] .danger {
+	font-size: 0.76rem;
+	padding: 5px 6px;
+	gap: 5px;
+}
+:where([aria-label="Team members"]) .danger svg {
+	width: 15px;
+}
+[aria-label="Team members"] .danger:where(:hover) {
+	background: #fff0f2;
+}
+.directory-empty {
+	margin: 24px;
+	text-align: center;
+}
+.invite-panel {
+	padding: 23px 22px 21px;
+}
+.invite-panel :where(h3) svg {
+	color: var(--blue);
+}
+.invite-panel small {
+	font-size: 0.78rem;
+	line-height: 1.55;
+	align-items: flex-start;
+	margin-top: 16px;
+}
+.invite-panel :where(small) svg {
+	margin-top: 2px;
+}
+.fields {
+	grid-template-columns: minmax(0, 1fr);
+	margin-top: 20px;
+	gap: 16px;
+}
+:where(.fields) .primary {
+	margin-top: 3px;
+	min-height: 42px;
+}
+.team-management {
+	margin: 0;
+	grid-column: 1 / -1;
+}
+.team-management-heading {
+	padding: 23px 24px;
+}
+.team-management-heading p {
+	margin: 6px 0 0 30px;
+}
+.content :is(input:not([type="checkbox"]), select, textarea),
+dialog :is(input, select, textarea) {
+	border-radius: 9px;
+	box-shadow:
+		inset 0 1px 1px white,
+		0 2px 5px #19385b0a;
+}
+.content :is(input, select, textarea):focus,
+dialog :is(input, select, textarea):focus {
+	border-color: #4973d8;
+	box-shadow: 0 0 0 4px #2f67e317;
+}
+:is(main, dialog) :is(.primary, .secondary) {
+	border-radius: 9px;
+}
+:is(main, dialog) .primary {
+	background: linear-gradient(#2a65e6, #1c50c5);
+	border-color: #194bbd;
+	box-shadow:
+		inset 0 1px 0 #ffffff40,
+		0 2px 4px #164ea923;
+}
+:is(main, dialog) .primary:where(:hover) {
+	background: linear-gradient(#225ade, #1644ae);
+	box-shadow: 0 4px 10px #164ea933;
+}
+@media not all and (prefers-reduced-transparency: reduce) {
+	:is(main, dialog) .primary {
+		background: linear-gradient(#1956cede, #093baaeb);
+		border-color: #ffffff70;
+		box-shadow:
+			inset 0 1px 1px #ffffff75,
+			0 3px 9px #1249ad36;
+	}
+	:is(main, dialog) .primary:where(:hover) {
+		background: #103eaad9;
+	}
+}
+:is(.lead-toolbar, .team-management-heading) [aria-expanded="true"] {
+	background: var(--surface);
+	color: var(--ink);
+	border-color: var(--field);
+	box-shadow: var(--shadow);
+}
+.record-filters {
+	gap: 12px;
+	margin: 24px 0 18px;
+}
+.record-filters .page-search {
+	flex-basis: 225px;
+}
+.record-filters label:not(.page-search) {
+	font-size: 0.78rem;
+	color: var(--muted);
+}
+.lead-list > .lead-card {
+	padding: 20px 24px 12px;
+	gap: 12px 18px;
+}
+.lead-card:first-child {
+	border-top-left-radius: 18px;
+	border-top-right-radius: 18px;
+}
+.lead-card:last-child {
+	border-bottom-left-radius: 18px;
+	border-bottom-right-radius: 18px;
+}
+.lead-identity[data-letter] {
+	position: relative;
+	padding-left: 52px;
+	min-height: 40px;
+	display: grid;
+	align-content: center;
+}
+.lead-identity[data-letter]::before {
+	content: attr(data-letter) / "";
+	position: absolute;
+	left: 0;
+	top: 1px;
+	width: 38px;
+	height: 38px;
+	border-radius: 12px;
+	display: grid;
+	place-items: center;
+	font-size: 1rem;
+	font-weight: 650;
+	color: #214caa;
+	background: #e8efff;
+}
+li:nth-child(4n + 2) .lead-identity[data-letter]::before,
+[aria-label="Team members"] li:nth-child(4n + 2) .avatar {
+	background: #dff4ed;
+	color: #11644f;
+}
+li:nth-child(4n + 3) .lead-identity[data-letter]::before,
+[aria-label="Team members"] li:nth-child(4n + 3) .avatar {
+	background: #f1eafe;
+	color: #6642a3;
+}
+li:nth-child(4n + 4) .lead-identity[data-letter]::before,
+[aria-label="Team members"] li:nth-child(4n + 4) .avatar {
+	background: #ffeddf;
+	color: #954913;
+}
+.lead-card p,
+.lead-contact-values {
+	font-size: 0.84rem;
+}
+.record-tools {
+	border-top: 1px solid #244e8720;
+	padding-top: 8px;
+	gap: 4px 10px;
+}
+.record-tools :where(button:not(.primary), summary) {
+	font-weight: 510;
+}
+.record-tools :where(button:not(.primary), summary):hover {
+	background: var(--hover);
+	color: #1a48ad;
+}
+.lead-form h3 {
+	margin-bottom: 20px;
+}
+.lead-form fieldset {
+	gap: 19px;
+}
+.lead-form .record-actions {
+	border-top: 1px solid var(--line);
+	padding-top: 16px;
+}
+.record-empty {
+	display: grid;
+	place-items: center;
+	padding: 64px 16px;
+	gap: 12px;
+	color: var(--muted);
+}
+.record-empty svg {
+	width: 42px;
+	height: 42px;
+	stroke-width: 1.35;
+	color: #5974a5;
+}
+.record-empty p {
+	margin: 0;
+	color: var(--ink);
+	font-weight: 610;
+	font-size: 1rem;
+}
+main p[role="status"]:not(:empty),
+main p[role="alert"] {
+	padding: 11px 14px;
+	border-radius: 9px;
+	background: #e2f5ed;
+	color: #105f46;
+	font-size: 0.84rem;
+}
+main p[role="alert"] {
+	color: var(--danger);
+	background: #ffedf0;
+}
+dialog {
+	padding: 26px;
+}
+dialog::backdrop {
+	background: #bbd6ff91;
+	backdrop-filter: blur(14px);
+}
+.search-results {
+	max-height: 52dvh;
+	overflow: auto;
+	padding: 5px;
+}
+.search-results button {
+	gap: 12px;
+	padding: 12px;
+}
+.welcome h1 {
+	letter-spacing: -0.04em;
+	font-size: 1.85rem;
+	line-height: 1.16;
+}
+.entry .welcome .primary {
+	border-radius: 999px;
+}
+.record-details {
+	gap: 15px;
+	padding: 8px 12px 12px;
+}
+.record-details dt {
+	font-size: 0.77rem;
+	font-weight: 550;
+	margin-bottom: 4px;
+}
+.lead-source[open] {
+	border-radius: 10px;
+}
+.lead-source summary {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	list-style: none;
+}
+.lead-source summary::-webkit-details-marker {
+	display: none;
+}
+.lead-source summary::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	transform: rotate(-45deg);
+}
+.lead-source[open] summary::before {
+	transform: rotate(45deg);
+}
+@media (min-width: 741px) {
+	.customer-list > .lead-card {
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.8fr);
+	}
+	.customer-list > .lead-card > :nth-child(3) {
+		grid-column: auto;
+		display: flex;
+		gap: 6px;
+		flex-wrap: wrap;
+	}
+}
+@media (min-width: 741px) and (max-width: 1100px) {
+	.lead-card > :nth-child(3) {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.lead-card > :nth-child(3) p {
+		margin: 0;
+	}
+	.lead-list > .lead-card {
+		gap: 8px 18px;
+		padding: 16px 20px 10px;
+	}
+}
+@media (min-width: 1001px) and (max-width: 1150px) {
+	.auto-sidebar .settings-grid {
+		grid-template-columns: minmax(0, 1fr) 292px;
+		gap: 16px;
+	}
+	.auto-sidebar .invite-panel {
+		grid-row: auto;
+	}
+	.auto-sidebar .fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.auto-sidebar :is(.member-columns, [aria-label="Team members"] > li) {
+		padding-inline: 16px;
+		grid-template-columns: minmax(0, 1fr) 106px 76px 74px;
+	}
+	.auto-sidebar .directory-controls,
+	.auto-sidebar .directory-title {
+		padding-inline: 16px;
+	}
+}
+@media (max-width: 1150px) {
+	.settings-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.invite-panel {
+		grid-row: 1;
+	}
+	.fields {
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+		margin-top: 16px;
+	}
+	.settings-grid .fields label:where(:first-child) {
+		grid-column: auto;
+	}
+	.content .record-filters label:where(:not(.page-search)) {
+		flex: 1 1 auto;
+	}
+}
+@media (max-width: 1000px) {
+	.fields {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.settings-grid .fields label:first-child {
+		grid-column: 1 / -1;
+	}
+	.content {
+		padding-top: 26px;
+	}
+}
+@media (max-width: 740px) {
+	:root {
+		--header-height: 54px;
+	}
+	header .workspace-tools {
+		gap: 5px;
+	}
+	header {
+		padding-inline: 14px 5px;
+	}
+	.profile {
+		display: none;
+	}
+	.content {
+		padding: 20px 14px 46px;
+	}
+	.content h2 {
+		font-size: 1.4rem;
+	}
+	.settings-heading {
+		gap: 7px;
+		margin-bottom: 18px;
+	}
+	.identifier {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		width: 100%;
+	}
+	.settings-grid {
+		gap: 14px;
+	}
+	.invite-panel,
+	.team-management-heading {
+		padding: 18px 16px;
+	}
+	.directory-title {
+		padding: 18px 16px 0;
+	}
+	.directory-controls {
+		padding: 16px;
+		gap: 10px;
+	}
+	.directory-controls select {
+		flex: 1 1 auto;
+	}
+	.fields,
+	.lead-form fieldset {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 13px;
+	}
+	.team-management-heading p {
+		margin-left: 0;
+	}
+	.page-title {
+		gap: 4px;
+		flex-direction: column;
+		align-items: flex-start;
+	}
+	.record-filters {
+		margin: 16px 0;
+		gap: 10px;
+	}
+	.record-filters .page-search {
+		flex: 1 1 100%;
+	}
+	.lead-list > .lead-card {
+		padding: 16px;
+	}
+	.record-tools {
+		gap: 2px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.lead-source summary::before {
+		transition: transform 190ms ease-out;
+	}
+	@supports (interpolate-size: allow-keywords) {
+		.lead-source::details-content {
+			interpolate-size: allow-keywords;
+			block-size: 0;
+			overflow: clip;
+			transition:
+				block-size 220ms ease-out,
+				content-visibility 220ms allow-discrete;
+		}
+		.lead-source[open]::details-content {
+			block-size: auto;
+		}
+	}
+	@keyframes copied {
+		from {
+			transform: scale(0.7) rotate(-14deg);
+		}
+		to {
+			transform: scale(1) rotate(0deg);
+		}
+	}
+	.identifier .lucide-check-check {
+		animation: copied 250ms ease-out;
+		color: #116747;
+	}
+
+	@keyframes surface-in {
+		from {
+			transform: translateY(7px);
+		}
+		to {
+			transform: none;
+		}
+	}
+	@keyframes dialog-in {
+		from {
+			transform: translateY(10px) scale(0.975);
+		}
+		to {
+			transform: none;
+		}
+	}
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	.welcome,
+	.page-title,
+	.settings-heading,
+	.record-filters {
+		animation: surface-in 240ms cubic-bezier(0.2, 0.75, 0.25, 1);
+	}
+	.team-management,
+	.lead-form,
+	.duplicate-panel,
+	.merge-confirmation,
+	.sales-teams,
+	.lead-source[open] > :not(summary),
+	.record-empty {
+		animation: surface-in 230ms ease-out backwards;
+	}
+	.invite-panel h3,
+	.team-access h3 {
+		animation: surface-in 260ms ease-out backwards;
+	}
+	.team-management {
+		animation-delay: 85ms;
+	}
+	.lead-card,
+	[aria-label="Team members"] > li,
+	.search-results li {
+		animation: surface-in 220ms ease-out backwards;
+		transition: background-color 140ms ease;
+	}
+	:is(.lead-list, [aria-label="Team members"], .search-results)
+		> li:nth-child(2) {
+		animation-delay: 35ms;
+	}
+	:is(.lead-list, [aria-label="Team members"], .search-results)
+		> li:nth-child(3) {
+		animation-delay: 65ms;
+	}
+	:is(.lead-list, [aria-label="Team members"], .search-results)
+		> li:nth-child(n + 4) {
+		animation-delay: 95ms;
+	}
+	dialog[open] {
+		animation: dialog-in 200ms cubic-bezier(0.18, 0.8, 0.27, 1);
+	}
+	dialog[open]::backdrop {
+		animation: fade-in 160ms ease-out;
+	}
+	main p[role],
+	.identifier [role="status"]:not(:empty) {
+		animation: surface-in 180ms ease-out;
+	}
+	:is(main, dialog) :is(button, a, input, textarea, select) {
+		transition:
+			background-color 150ms ease,
+			border-color 160ms ease,
+			box-shadow 180ms ease,
+			transform 160ms ease;
+	}
+	:is(main, dialog) :is(button, a):active:not(:disabled) {
+		transform: scale(0.975);
+	}
+	.welcome :where(a) svg,
+	.record-tools svg,
+	.team-management-heading svg {
+		transition: transform 190ms ease;
+	}
+	.welcome a:hover svg {
+		transform: translateX(4px);
+	}
+	.record-tools button:hover svg {
+		transform: translateY(-1px);
+	}
+}
+@media (hover: hover) {
+	:is(.lead-card, [aria-label="Team members"] > li):hover {
+		background-color: #ffffff3d;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	@keyframes section-arrive {
+		from {
+			translate: -10px 0;
+		}
+		to {
+			translate: 0 0;
+		}
+	}
+	@keyframes count-change {
+		from {
+			translate: 0 5px;
+			color: var(--blue);
+		}
+		55% {
+			translate: 0 -1px;
+		}
+		to {
+			translate: 0 0;
+		}
+	}
+	@keyframes panel-arrive {
+		from {
+			translate: 0 14px;
+			scale: 0.988;
+		}
+		to {
+			translate: 0 0;
+			scale: 1;
+		}
+	}
+	@keyframes draw-line {
+		from {
+			scale: 0 1;
+		}
+		to {
+			scale: 1 1;
+		}
+	}
+	@keyframes ring-bell {
+		20% {
+			rotate: 14deg;
+		}
+		45% {
+			rotate: -10deg;
+		}
+		70% {
+			rotate: 5deg;
+		}
+		90% {
+			rotate: -2deg;
+		}
+	}
+	@keyframes open-action {
+		from {
+			rotate: -65deg;
+			scale: 0.72;
+		}
+		to {
+			rotate: 0deg;
+			scale: 1;
+		}
+	}
+	@keyframes field-in {
+		from {
+			translate: 0 9px;
+		}
+		to {
+			translate: 0 0;
+		}
+	}
+	@keyframes mark-change {
+		from {
+			scale: 0.84;
+		}
+		65% {
+			scale: 1.07;
+		}
+		to {
+			scale: 1;
+		}
+	}
+	.workspace-location {
+		animation: section-arrive 285ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+	.result-count {
+		animation: count-change 330ms ease-out;
+	}
+	.team-access,
+	.invite-panel small {
+		animation: panel-arrive 320ms cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+	}
+	.invite-panel small {
+		animation-delay: 55ms;
+	}
+	.team-management {
+		animation-delay: 105ms;
+	}
+	.lead-form :where(fieldset) > label,
+	.lead-form .lead-option,
+	:where(dialog)[open] label,
+	.sales-teams .row {
+		animation: field-in 290ms cubic-bezier(0.18, 0.78, 0.28, 1) backwards;
+	}
+	:is(.lead-form fieldset, .sales-teams) > :nth-child(2) {
+		animation-delay: 40ms;
+	}
+	:is(.lead-form fieldset, .sales-teams) > :nth-child(3) {
+		animation-delay: 75ms;
+	}
+	:is(.lead-form fieldset, .sales-teams) > :nth-child(n + 4) {
+		animation-delay: 110ms;
+	}
+	.lead-toolbar :where(button) svg,
+	:where(dialog[open]) .row svg {
+		animation: open-action 320ms cubic-bezier(0.2, 0.8, 0.23, 1);
+	}
+	.content .avatar,
+	.content :is(.active, .pending)::before,
+	.lead-identity[data-letter]::before {
+		animation: mark-change 360ms ease-out backwards;
+	}
+	:is(.lead-card, [aria-label="Team members"] > li)
+		:is(.avatar, .lead-identity)::before,
+	[aria-label="Team members"] .avatar {
+		transition:
+			scale 200ms ease,
+			rotate 200ms ease;
+	}
+	.page-search svg {
+		transition:
+			color 160ms ease,
+			scale 200ms ease,
+			rotate 200ms ease;
+	}
+	.page-search:where(:focus-within) svg {
+		color: var(--blue);
+		scale: 1.13;
+		rotate: -12deg;
+	}
+	.lead-form label:where(:focus-within),
+	.fields label:where(:focus-within) {
+		color: var(--blue);
+	}
+	:is(.fields, .lead-form) label {
+		transition: color 180ms ease;
+	}
+	.content :is(input[type="checkbox"]:checked) {
+		animation: mark-change 240ms ease-out;
+	}
+	.team-management-heading:where(:has([aria-expanded="true"])) svg {
+		animation: mark-change 350ms ease-out;
+	}
+	.content p:is([role="status"], [role="alert"]) {
+		position: relative;
+		overflow: hidden;
+	}
+	.content p:is([role="status"], [role="alert"]):not(:empty)::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 0;
+		height: 2px;
+		background: currentColor;
+		opacity: 0.4;
+		transform-origin: left;
+		animation: draw-line 420ms ease-out;
+	}
+	@media (hover: hover) {
+		.workspace-tools button:hover .lucide-bell {
+			transform-origin: 50% 12%;
+			animation: ring-bell 490ms ease-in-out;
+		}
+		.lead-card:hover .lead-identity[data-letter]::before,
+		[aria-label="Team members"] > li:hover .avatar {
+			scale: 1.07;
+			rotate: -4deg;
+		}
+		:is(main, dialog)
+			:is(.primary, .secondary):hover:not(:disabled):not(:active) {
+			transform: translateY(-2px);
+		}
+		.search-results button svg {
+			transition: translate 160ms ease;
+		}
+		.search-results button:where(:hover) svg {
+			translate: 3px 0;
+		}
+		dialog button[aria-label="Close"] svg {
+			transition: rotate 230ms ease;
+		}
+		dialog button[aria-label="Close"]:hover svg {
+			rotate: 90deg;
+		}
+	}
+}
+
+.record-filters :is(input, select),
+.search-trigger,
+.identifier button,
+.secondary {
+	border-color: var(--rim);
+}
+:is(main, dialog) :is(input, textarea, select):focus {
+	background-color: #ffffffed;
+}
+select option {
+	background: #f3f9ff;
+	color: var(--ink);
+}
+.merge-record,
+main kbd {
+	background: var(--surface);
+}
+main .status-badge:not(.status-badge--success, .status-badge--warning) {
+	background: #e5efff54;
+	color: var(--text);
+}
+@media not all and (prefers-reduced-transparency: reduce) {
+	main,
+	dialog {
+		--surface: #ffffff47;
+		--field: #ffffff85;
+		--danger: #590b22;
+		--blue: #082e72;
+		--text: #071b38;
+		--muted: #0a203f;
+		--canvas: #ffffff29;
+	}
+	.settings-heading .role-label,
+	:is(main, dialog) :is(.active, .pending, .avatar, .status-badge) {
+		box-shadow:
+			inset 0 1px 1px #ffffffb3,
+			inset 0 0 0 1px #ffffff52;
+	}
+	.settings-heading .role-label {
+		background: var(--surface);
+		color: #102e68;
+		border-color: var(--field);
+	}
+	.lead-identity[data-letter]::before,
+	.settings-grid .avatar {
+		background: #daeaff9e;
+		color: #133c93;
+	}
+	li:nth-child(4n + 2) .lead-identity[data-letter]::before,
+	.settings-grid li:nth-child(4n + 2) .avatar {
+		background: #bff7e799;
+		color: #004231;
+	}
+	li:nth-child(4n + 3) .lead-identity[data-letter]::before,
+	.settings-grid li:nth-child(4n + 3) .avatar {
+		background: #ecdcffb3;
+		color: #46217c;
+	}
+	li:nth-child(4n + 4) .lead-identity[data-letter]::before,
+	.settings-grid li:nth-child(4n + 4) .avatar {
+		background: #ffe1bdb3;
+		color: #662d05;
+	}
+	main .active,
+	main .status-badge--success {
+		background: #bbffdf99;
+		color: #003d2b;
+	}
+	main .pending,
+	main .status-badge--warning {
+		background: #ffe7aab8;
+		color: #5a2904;
+	}
+	:is(main, dialog)
+		:is(
+			input:not([type="checkbox"]),
+			select,
+			textarea,
+			.secondary,
+			.candidate-action,
+			.search-trigger
+		),
+	.settings-heading .identifier button {
+		backdrop-filter: var(--frost);
+		box-shadow:
+			inset 0 1px 1px #ffffff91,
+			0 2px 5px #10285212;
+	}
+}
+@media (prefers-reduced-transparency: reduce) {
+	:root {
+		--glass: #f6faff;
+		--frost: none;
+	}
+	.waves {
+		display: none;
+	}
+	body::before {
+		background: #c9e1ff;
+	}
+	header,
+	dialog {
+		background: #edf6ff;
+	}
+	main,
+	dialog {
+		--surface: white;
+	}
+}
+
+/* Navigation floats over both records and open canvas. Keep its optics local
+   so dialogs and the record panels retain their own material. */
+header,
+.sidebar-glass {
+	border-radius: 27px;
+}
+.sidebar-glass button,
+header .workspace-tools > button,
+header kbd {
+	border-radius: 999px;
+}
+.sidebar-glass .workspace-views button[aria-pressed="true"] {
+	background: linear-gradient(165deg, #3572e8, #154ac6 55%, #143fb0);
+	box-shadow:
+		inset 0 1px 2px #ffffffaa,
+		inset 0 -2px 4px #07368066,
+		0 3px 8px #123b8938;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+	@media not all and (prefers-reduced-transparency: reduce) {
+		header,
+		.welcome,
+		.sidebar-glass {
+			--glint: transparent;
+			background:
+				radial-gradient(
+					120px circle at var(--reflection, 50% 50%),
+					var(--glint),
+					transparent
+				),
+				linear-gradient(
+					125deg,
+					#ffffff54,
+					#e6f6ff24 35%,
+					#b1d6ff26 68%,
+					#ffffff45
+				);
+			-webkit-backdrop-filter: blur(8px) saturate(160%);
+			backdrop-filter: blur(8px) saturate(160%);
+			box-shadow:
+				inset 1px 1px 1px #ffffffeb,
+				inset -1px -1px 1px #ffffff96,
+				inset 2px 3px 6px #ffffff54,
+				inset -2px -3px 6px #29559526,
+				inset 0 -2px 1px #e0faff70,
+				0 2px 4px #153b771a,
+				0 9px 24px #10316a24;
+		}
+		.sidebar-glass button:where(:hover) {
+			box-shadow:
+				inset 0 1px 1px #ffffffb3,
+				0 2px 6px #143c781a;
+		}
+		header .workspace-tools > button {
+			background: #ffffff36;
+			border-color: #ffffff69;
+			box-shadow:
+				inset 0 1px 2px #ffffff85,
+				0 2px 6px #143c781a;
+		}
+		header .workspace-tools > button:hover {
+			background: #ffffff70;
+		}
+		header .profile {
+			box-shadow:
+				0 0 0 2px #ffffffb5,
+				0 3px 8px #0f357533;
+		}
+	}
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	:is(header, .sidebar-glass):hover {
+		--glint: #ffffff3d;
+	}
+	:is(.workspace-views, .workspace-tools) > button:active {
+		scale: 0.96;
+	}
+}

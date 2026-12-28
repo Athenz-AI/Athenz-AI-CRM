@@ -10,6 +10,12 @@ ConversionIT checks role and tenant boundaries, version conflicts, concurrent re
 
 The first gate found a receipt refresh race. The fix preserved the results when the query moved to the new lead version. The second gate passed conversion but timed out waiting for the workspace list before the six-width layout test. A bounded 15-second login wait resolved that startup failure. The third `make verify-milestone` exited 0 with 39 Java unit, 91 PostgreSQL integration, 32 frontend and 8 Chromium passes. There were zero failures, skips or npm audit findings. Coverage was 1032/1060 lines and 557/708 branches. Log is `.local/m1-008-release.log`.
 
+### Integration with the workspace UI update
+
+The merged revision combines `987e76e` and `c307f9a`. An isolated PostgreSQL, Keycloak and object-store stack used ports 15434, 18180 and 18333 for verification. Repository port defaults were restored. Bootstrap passed after the initial database checkpoint outlasted the health check. The first merged gate found that the hover sidebar intercepted the Contact details click. The conversion journey now activates record details with the keyboard and checks the same linked values.
+
+The final merged gate passed 39 Java unit, 91 PostgreSQL integration, 34 frontend and 9 Chromium tests, with zero failures, skips or npm audit findings. Six-width layout, merge confirmation and conversion passed. Coverage was 1032/1060 lines and 557/708 branches. Log is `.local/m1-sync/.local/m1-merge-release.log` from the original checkout.
+
 ## M1-007 configurable pipelines
 
 V13 seeds the Agency template for existing and new workspaces. PipelineIT verifies stage validation, supported roles, revocation, isolation, replay and stale or competing edits. The Chromium journey verifies multiple pipelines, invalid names, reordering and edits at 390px.

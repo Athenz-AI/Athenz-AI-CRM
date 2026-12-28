@@ -19,6 +19,7 @@ test("lead cards and expanded duplicate review fit six viewport widths", async (
 }) => {
 	await login(page);
 	await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+	await page.getByRole("complementary").hover();
 	const workspaceButton = page
 		.getByRole("navigation", { name: "Workspaces" })
 		.getByRole("button")

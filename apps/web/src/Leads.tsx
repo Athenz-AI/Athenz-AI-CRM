@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CopyCheck, Pencil, Plus, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { AccessControl } from "./Access";
 import {
@@ -11,9 +12,10 @@ import {
 	type Workspace,
 } from "./api";
 import { Conversion } from "./Conversion";
-import { FieldDetails, useFieldInputs } from "./Fields";
+import { FieldDetails, FieldSettings, useFieldInputs } from "./Fields";
 import {
 	ArchiveRecord,
+	RecordEmpty,
 	RecordError,
 	RecordFilterControls,
 	RecordPager,
@@ -232,7 +234,7 @@ function DuplicateReview({
 					setOpen(!open);
 				}}
 			>
-				Review duplicates
+				<CopyCheck aria-hidden="true" /> Review duplicates
 			</button>
 			{open && (
 				<div className="duplicate-panel">
@@ -363,6 +365,7 @@ export function Leads({
 		queryFn: ({ signal }) => api.leads(workspace.id, pages.filters, signal),
 		refetchInterval: 30000,
 	});
+	const visible = pages.visible(rows.data);
 	const form = useRef<HTMLFormElement>(null);
 	const retry = useRef<{ body: string; key: string } | null>(null);
 	const formHeading = useId();
@@ -404,7 +407,14 @@ export function Leads({
 	return (
 		<section className="lead-section" aria-label="Leads">
 			<div className="lead-toolbar">
-				<h2>Leads</h2>
+				<div className="page-title">
+					<h2>Leads</h2>
+					{rows.isSuccess && (
+						<span className="result-count" key={visible.length}>
+							{visible.length} on this page
+						</span>
+					)}
+				</div>
 				<button
 					className="primary"
 					type="button"
@@ -415,9 +425,10 @@ export function Leads({
 						setShowForm(!showForm);
 					}}
 				>
-					{showForm ? "Close form" : "New lead"}
+					{showForm ? <X /> : <Plus />} {showForm ? "Close form" : "New lead"}
 				</button>
 			</div>
+			<FieldSettings />
 			{notice && <p role="status">{notice}</p>}
 			<RecordFilterControls pages={pages} canSeeUnassigned={canSeeUnassigned} />
 			{showForm && (
@@ -509,13 +520,20 @@ export function Leads({
 				</p>
 			)}
 			{rows.isSuccess &&
-				(rows.data.length === 0 ? (
-					<p>No leads on this page.</p>
+				(visible.length === 0 ? (
+					<RecordEmpty pages={pages} kind="leads" />
 				) : (
-					<ul className="panel lead-list" aria-label="Lead records">
-						{rows.data.map((lead) => (
+					<ul
+						ref={pages.listRef}
+						className="lead-list"
+						aria-label="Lead records"
+					>
+						{visible.map((lead) => (
 							<li key={lead.id} className="lead-card">
-								<div className="lead-identity">
+								<div
+									className="lead-identity"
+									data-letter={Array.from(lead.name)[0]?.toUpperCase()}
+								>
 									<strong className="lead-name" title={lead.name}>
 										{lead.name}
 									</strong>
@@ -543,7 +561,18 @@ export function Leads({
 									</p>
 								</div>
 								<div>
-									<p>{permissions[lead.permissionBasis]}</p>
+									<p>
+										Permission ·{" "}
+										<span
+											className={
+												lead.permissionBasis === "DO_NOT_CONTACT"
+													? "danger"
+													: undefined
+											}
+										>
+											{permissions[lead.permissionBasis]}
+										</span>
+									</p>
 									<StatusBadge>Unverified</StatusBadge>
 									{lead.converted && (
 										<StatusBadge tone="success">Converted</StatusBadge>
@@ -556,62 +585,64 @@ export function Leads({
 										<StatusBadge tone="warning">Possible duplicate</StatusBadge>
 									)}
 								</div>
-								{!lead.archivedAt && !lead.merged && !lead.converted && (
-									<DuplicateReview
-										workspace={workspace.id}
-										session={session}
-										lead={lead}
-										canMerge={
-											workspace.role === "OWNER" || workspace.role === "ADMIN"
-										}
-										onMerged={async () => {
-											setNotice(
-												"Lead merged. The selected survivor is active.",
-											);
-											pages.reset();
-											await Promise.all([
-												queryClient.invalidateQueries({ queryKey: scope }),
-												queryClient.invalidateQueries({
-													queryKey: [
-														"lead-candidates",
-														workspace.id,
-														session.email,
-													],
-												}),
-											]);
-										}}
-									/>
-								)}
-								<FieldDetails record={lead} />
-								{!lead.merged && (!lead.archivedAt || lead.converted) && (
-									<Conversion
-										lead={lead}
-										workspace={workspace.id}
-										session={session}
-										onChanged={changed}
-									/>
-								)}
-								<details className="lead-source">
-									<summary>Source details</summary>
-									<p>{lead.provenance}</p>
-								</details>
-								{!lead.archivedAt && !lead.merged && (
-									<LeadLifecycle
-										workspace={workspace.id}
-										csrf={session.csrf}
-										lead={lead}
-										onChanged={changed}
-									/>
-								)}
-								{!lead.archivedAt && !lead.merged && canSeeUnassigned && (
-									<AccessControl
-										workspace={workspace.id}
-										session={session}
-										kind="leads"
-										record={lead}
-										onChanged={changed}
-									/>
-								)}
+								<div className="record-tools">
+									{!lead.archivedAt && !lead.merged && !lead.converted && (
+										<DuplicateReview
+											workspace={workspace.id}
+											session={session}
+											lead={lead}
+											canMerge={
+												workspace.role === "OWNER" || workspace.role === "ADMIN"
+											}
+											onMerged={async () => {
+												setNotice(
+													"Lead merged. The selected survivor is active.",
+												);
+												pages.reset();
+												await Promise.all([
+													queryClient.invalidateQueries({ queryKey: scope }),
+													queryClient.invalidateQueries({
+														queryKey: [
+															"lead-candidates",
+															workspace.id,
+															session.email,
+														],
+													}),
+												]);
+											}}
+										/>
+									)}
+									<details className="lead-source">
+										<summary>Source details</summary>
+										<p>{lead.provenance}</p>
+									</details>
+									<FieldDetails record={lead} />
+									{!lead.merged && (!lead.archivedAt || lead.converted) && (
+										<Conversion
+											lead={lead}
+											workspace={workspace.id}
+											session={session}
+											onChanged={changed}
+										/>
+									)}
+									{!lead.archivedAt && !lead.merged && (
+										<LeadLifecycle
+											workspace={workspace.id}
+											csrf={session.csrf}
+											lead={lead}
+											onChanged={changed}
+										/>
+									)}
+									{!lead.archivedAt && !lead.merged && canSeeUnassigned && (
+										<AccessControl
+											workspace={workspace.id}
+											session={session}
+											kind="leads"
+											record={lead}
+											onChanged={changed}
+										/>
+									)}
+								</div>
 							</li>
 						))}
 					</ul>
@@ -711,7 +742,7 @@ function LeadLifecycle({
 							setEdit(lead);
 						}}
 					>
-						Edit lead
+						<Pencil aria-hidden="true" /> Edit lead
 					</button>
 					<ArchiveRecord
 						noun="lead"

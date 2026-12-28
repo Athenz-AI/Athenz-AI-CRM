@@ -4,6 +4,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { Pencil, Plus, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { AccessControl } from "./Access";
 import {
@@ -15,9 +16,10 @@ import {
 	type Session,
 	type Workspace,
 } from "./api";
-import { FieldDetails, useFieldInputs } from "./Fields";
+import { FieldDetails, FieldSettings, useFieldInputs } from "./Fields";
 import {
 	ArchiveRecord,
+	RecordEmpty,
 	RecordError,
 	RecordFilterControls,
 	RecordPager,
@@ -50,6 +52,7 @@ export function Customers({
 			api[kind](workspace.id, pages.filters, signal),
 		refetchInterval: 30000,
 	});
+	const visible = pages.visible(rows.data);
 	async function changed(message: string) {
 		setNotice(message);
 		await query.invalidateQueries({ queryKey: scope });
@@ -57,16 +60,24 @@ export function Customers({
 	return (
 		<section aria-label={heading} className="lead-section">
 			<div className="lead-toolbar">
-				<h2>{heading}</h2>
+				<div className="page-title">
+					<h2>{heading}</h2>
+					{rows.isSuccess && (
+						<span className="result-count" key={visible.length}>
+							{visible.length} on this page
+						</span>
+					)}
+				</div>
 				<button
 					type="button"
 					className="primary"
 					aria-expanded={newForm}
 					onClick={() => setNewForm(!newForm)}
 				>
-					{newForm ? "Close form" : `New ${noun}`}
+					{newForm ? <X /> : <Plus />} {newForm ? "Close form" : `New ${noun}`}
 				</button>
 			</div>
+			<FieldSettings />
 			<RecordFilterControls
 				pages={pages}
 				canSeeUnassigned={canLeaveUnassigned}
@@ -89,9 +100,13 @@ export function Customers({
 			{rows.isPending && <p role="status">Loading {kind}…</p>}
 			<RecordError error={rows.error} />
 			{rows.isSuccess &&
-				(rows.data.length ? (
-					<ul aria-label={`${heading} records`} className="panel lead-list">
-						{rows.data.map((record) => (
+				(visible.length ? (
+					<ul
+						aria-label={`${heading} records`}
+						ref={pages.listRef}
+						className="lead-list customer-list"
+					>
+						{visible.map((record) => (
 							<CustomerCard
 								key={record.id}
 								record={record}
@@ -104,7 +119,7 @@ export function Customers({
 						))}
 					</ul>
 				) : (
-					<p>No {kind} on this page.</p>
+					<RecordEmpty pages={pages} kind={kind} />
 				))}
 			<RecordPager pages={pages} rows={rows.data} noun={kind} />
 		</section>
@@ -137,10 +152,18 @@ function CustomerCard({
 	});
 	return (
 		<li className="lead-card">
-			<div className="lead-identity">
+			<div
+				className="lead-identity"
+				data-letter={Array.from(record.name)[0]?.toUpperCase()}
+			>
 				<strong className="lead-name" title={record.name}>
 					{record.name}
 				</strong>
+				{"industry" in record && (
+					<p className="lead-company">
+						{[record.industry, record.location].filter(Boolean).join(" · ")}
+					</p>
+				)}
 			</div>
 			<div className="lead-contact-values">
 				{"domain" in record && record.domain && <span>{record.domain}</span>}
@@ -152,79 +175,81 @@ function CustomerCard({
 				{"phone" in record && record.phone && <span>{record.phone}</span>}
 			</div>
 			<div>
-				<span className="status-badge">
+				<span className={record.archivedAt ? "status-badge" : "active"}>
 					{record.archivedAt ? "Archived" : "Active"}
 				</span>
 				{record.ownerId === null && (
 					<span className="status-badge">Unassigned</span>
 				)}
 			</div>
-			<details
-				className="lead-source"
-				onToggle={(event) => setDetails(event.currentTarget.open)}
-			>
-				<summary>{label} details</summary>
-				{details && detail.isPending && <p role="status">Loading details…</p>}
-				{details && <RecordError error={detail.error} />}
-				{details && detail.isSuccess && (
-					<CustomerDetails
-						record={detail.data}
-						workspace={workspace}
-						session={session}
-					/>
-				)}
-			</details>
-			<FieldDetails record={record} />
-			{!record.archivedAt && (
-				<div className="record-lifecycle">
-					{edit ? (
-						<CustomerForm
-							kind={kind}
+			<div className="record-tools">
+				<details
+					className="lead-source"
+					onToggle={(event) => setDetails(event.currentTarget.open)}
+				>
+					<summary>{label} details</summary>
+					{details && detail.isPending && <p role="status">Loading details…</p>}
+					{details && <RecordError error={detail.error} />}
+					{details && detail.isSuccess && (
+						<CustomerDetails
+							record={detail.data}
 							workspace={workspace}
 							session={session}
-							record={edit}
-							onCancel={() => setEdit(undefined)}
-							onSaved={async () => {
-								setEdit(undefined);
-								await onChanged(`${label} updated.`);
-							}}
 						/>
-					) : (
-						<div className="record-actions">
-							<button
-								type="button"
-								aria-label={`Edit ${noun} ${record.name}`}
-								onClick={() => setEdit(record)}
-							>
-								Edit {noun}
-							</button>
-							<ArchiveRecord
-								name={record.name}
-								noun={noun}
-								archive={() =>
-									api.archiveCustomer(
-										workspace,
-										kind,
-										record.id,
-										record.version,
-										session.csrf,
-									)
-								}
-								onArchived={() => onChanged(`${label} archived.`)}
-							/>
-						</div>
 					)}
-				</div>
-			)}
-			{!record.archivedAt && canManageAccess && (
-				<AccessControl
-					workspace={workspace}
-					session={session}
-					kind={kind}
-					record={record}
-					onChanged={onChanged}
-				/>
-			)}
+				</details>
+				<FieldDetails record={record} />
+				{!record.archivedAt && (
+					<div className="record-lifecycle">
+						{edit ? (
+							<CustomerForm
+								kind={kind}
+								workspace={workspace}
+								session={session}
+								record={edit}
+								onCancel={() => setEdit(undefined)}
+								onSaved={async () => {
+									setEdit(undefined);
+									await onChanged(`${label} updated.`);
+								}}
+							/>
+						) : (
+							<div className="record-actions">
+								<button
+									type="button"
+									aria-label={`Edit ${noun} ${record.name}`}
+									onClick={() => setEdit(record)}
+								>
+									<Pencil aria-hidden="true" /> Edit {noun}
+								</button>
+								<ArchiveRecord
+									name={record.name}
+									noun={noun}
+									archive={() =>
+										api.archiveCustomer(
+											workspace,
+											kind,
+											record.id,
+											record.version,
+											session.csrf,
+										)
+									}
+									onArchived={() => onChanged(`${label} archived.`)}
+								/>
+							</div>
+						)}
+					</div>
+				)}
+				{!record.archivedAt && canManageAccess && (
+					<AccessControl
+						workspace={workspace}
+						session={session}
+						kind={kind}
+						record={record}
+						onChanged={onChanged}
+					/>
+				)}
+			</div>
 		</li>
 	);
 }

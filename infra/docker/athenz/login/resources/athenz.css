@@ -1,0 +1,89 @@
+html.login-pf body {
+	background: linear-gradient(118deg, #236ae880, #559aff4d 43%, #1453da85),
+		url("blue-waves.webp") center bottom / 100% 100% fixed;
+	color: #0b2045;
+	font-family: Inter, system-ui, sans-serif;
+}
+body .pf-v5-c-login {
+	display: grid;
+	place-items: center;
+	min-height: 100dvh;
+	padding: 24px 16px;
+	background: none;
+}
+body .pf-v5-c-login__container {
+	display: block;
+	box-sizing: border-box;
+	width: min(100%, 440px);
+	max-width: 100%;
+	padding: clamp(24px, 5vw, 40px);
+	border-radius: 28px;
+	background: linear-gradient(125deg, #ffffff54, #e6f6ff24 35%, #b1d6ff26 68%, #ffffff45);
+	backdrop-filter: blur(8px) saturate(160%);
+	box-shadow: inset 1px 1px 1px #ffffffeb, inset -1px -1px 1px #ffffff96,
+		inset 2px 3px 6px #ffffff54, 0 9px 24px #10316a24;
+}
+#kc-header {
+	display: flex;
+	justify-content: center;
+	margin: 0 0 28px;
+	padding: 0;
+}
+#kc-header-wrapper {
+	margin: 0;
+	padding: 0 0 0 40px;
+	background: url("mark.svg") no-repeat left center / 31px;
+	color: #0b2045 !important;
+	font: 750 1.4rem/1.6 system-ui, sans-serif;
+	letter-spacing: -0.04em;
+	text-transform: none;
+}
+body .pf-v5-c-login__main,
+body .pf-v5-c-login__main > div {
+	background: transparent;
+	box-shadow: none;
+	padding: 0;
+	margin: 0;
+	border: none;
+}
+#kc-page-title {
+	text-align: center;
+	font: 700 1.85rem/1.16 system-ui, sans-serif;
+	letter-spacing: -0.04em;
+	color: #0b2045;
+	margin: 0 auto 26px;
+}
+#kc-form-login .pf-v5-c-form-control,
+#kc-form-login .pf-v5-c-button.pf-m-control {
+	border-radius: 12px;
+	border: 1px solid #ffffffaf;
+	background: #ffffff69;
+	min-height: 44px;
+}
+#kc-form-login .pf-v5-c-form-control::after,
+#kc-form-login .pf-v5-c-form-control::before,
+#kc-form-login .pf-v5-c-button::after {
+	border: 0;
+}
+#kc-form-login .pf-v5-c-form-control input {
+	min-height: 42px;
+	padding-inline: 12px;
+	outline: none;
+}
+#kc-form-login .pf-v5-c-form-control:focus-within,
+#kc-form-login button:focus-visible {
+	outline: 3px solid #1748b9;
+	outline-offset: 2px;
+}
+#kc-form-login .pf-v5-c-input-group { gap: 6px; }
+#kc-login {
+	border-radius: 999px;
+	background: linear-gradient(#1956cede, #093baaeb);
+	box-shadow: inset 0 1px 1px #ffffff75, 0 3px 9px #1249ad36;
+	min-height: 46px;
+	font-weight: 600;
+}
+#kc-login:hover { background: #123fa7; }
+@media (prefers-reduced-transparency: reduce) {
+	body .pf-v5-c-login__container { background: #edf6ff; backdrop-filter: none; }
+}

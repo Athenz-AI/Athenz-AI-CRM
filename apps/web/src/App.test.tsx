@@ -291,3 +291,77 @@ it("focuses a joined workspace using the requested workspace ID, not the new mem
 	await screen.findByRole("heading", { name: "Joined" });
 	expect(fetch.mock.calls[2]?.[0]).toBe(`/v1/session?focus=${joined.id}`);
 });
+
+it("keeps a draft in the selected workspace when the sidebar changes width", async () => {
+	vi.stubGlobal("localStorage", {
+		getItem: () => "expanded",
+		setItem: vi.fn(),
+	});
+	const fetch = vi
+		.fn()
+		.mockImplementationOnce(base)
+		.mockResolvedValueOnce(Response.json([]));
+	vi.stubGlobal("fetch", fetch);
+	const user = userEvent.setup();
+	mount();
+	const email = await screen.findByLabelText("Email address");
+	await user.type(email, "draft@example.test");
+	const collapse = screen.getByRole("button", { name: "Collapse sidebar" });
+	collapse.focus();
+	await user.keyboard("{Enter}");
+	const expand = screen.getByRole("button", { name: "Expand sidebar" });
+	expect(expand.getAttribute("aria-expanded")).toBe("false");
+	await user.click(expand);
+	expect(screen.getByLabelText("Email address")).toHaveProperty(
+		"value",
+		"draft@example.test",
+	);
+	expect(
+		screen.getByRole("button", { name: "North" }).getAttribute("aria-current"),
+	).toBe("true");
+	expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("searches and sorts the loaded page without changing the server order or crossing workspaces", async () => {
+	const user = userEvent.setup();
+	const records = ["Zed", "Amy"].map((name, index) => ({
+		id: crypto.randomUUID(),
+		name,
+		domain: `${name.toLowerCase()}.example`,
+		industry: "Design",
+		location: "Berlin",
+		serviceFit: "",
+		version: 1,
+		ownerId: null,
+		createdAt: `2026-01-0${index + 1}T00:00:00Z`,
+		archivedAt: null,
+	}));
+	const fetch = vi
+		.fn()
+		.mockImplementationOnce(base)
+		.mockResolvedValueOnce(Response.json([]))
+		.mockResolvedValueOnce(Response.json([]))
+		.mockResolvedValueOnce(Response.json(records));
+	vi.stubGlobal("fetch", fetch);
+	mount();
+	await user.click(await screen.findByRole("button", { name: "Accounts" }));
+	await screen.findByText("Zed");
+	const list = screen.getByRole("list", { name: "Accounts records" });
+	const sort = screen.getByLabelText("Sort this page");
+	await user.selectOptions(sort, "name");
+	expect(list.firstElementChild?.textContent).toContain("Amy");
+	await user.selectOptions(sort, "");
+	expect(list.firstElementChild?.textContent).toContain("Zed");
+	const field = screen.getByLabelText("Search records on this page");
+	await user.type(field, "AMY.EXAMPLE");
+	expect(screen.queryByText("Zed")).toBeNull();
+	await user.type(field, "x");
+	await user.click(screen.getByRole("button", { name: "Clear filters" }));
+	expect(screen.getByText("Zed")).toBeTruthy();
+	expect(fetch.mock.calls[2]?.[0]).toBe(
+		`/v1/workspaces/${workspaces[0]?.id}/fields/accounts`,
+	);
+	expect(fetch).toHaveBeenCalledTimes(4);
+	await user.click(screen.getByRole("button", { name: "West" }));
+	expect(screen.queryByText("Zed")).toBeNull();
+});

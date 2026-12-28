@@ -19,7 +19,9 @@ import {
 import { RecordError } from "./RecordControls";
 
 type Scope = { workspace: Workspace; session: Session; kind: AccessKind };
-const Context = createContext<(Scope & { definitions: Field[] }) | null>(null);
+const Context = createContext<
+	(Scope & { definitions: Field[]; refetch: () => Promise<unknown> }) | null
+>(null);
 function useScope() {
 	const value = useContext(Context);
 	if (!value) throw new Error("Record fields require a workspace");
@@ -31,8 +33,6 @@ export function RecordFields({
 	...scope
 }: Scope & { children: ReactNode }) {
 	const { workspace, session, kind } = scope;
-	const [editing, setEditing] = useState<Field | "new">();
-	const [open, setOpen] = useState(false);
 	const definitions = useQuery({
 		queryKey: ["fields", workspace.id, session.email, kind],
 		queryFn: ({ signal }) => api.fields(workspace.id, kind, signal),
@@ -50,63 +50,77 @@ export function RecordFields({
 			</>
 		);
 	return (
-		<Context.Provider value={{ ...scope, definitions: definitions.data }}>
-			{(workspace.role === "ADMIN" || workspace.role === "OWNER") && (
-				<div className="field-settings">
-					<button
-						type="button"
-						aria-expanded={open}
-						onClick={() => {
-							setOpen(!open);
-							setEditing(undefined);
-						}}
-					>
-						Manage custom fields
-					</button>
-					{open && (
-						<section aria-label="Custom fields" className="panel lead-form">
-							<h2>Custom fields for {kind}</h2>
-							{editing ? (
-								<DefinitionForm
-									field={editing === "new" ? undefined : editing}
-									close={() => setEditing(undefined)}
-									saved={async () => {
-										await definitions.refetch();
-										setEditing(undefined);
-									}}
-								/>
-							) : (
-								<>
-									{definitions.data.map((field) => (
-										<div key={field.id} className="row">
-											<strong>
-												{field.name}
-												{field.required ? " (required)" : ""}
-											</strong>
-											<button
-												type="button"
-												aria-label={`Edit field ${field.name}`}
-												onClick={() => setEditing(field)}
-											>
-												Edit field
-											</button>
-										</div>
-									))}
-									{definitions.data.length < 20 ? (
-										<button type="button" onClick={() => setEditing("new")}>
-											New field
-										</button>
-									) : (
-										<p>20 fields in use.</p>
-									)}
-								</>
-							)}
-						</section>
-					)}
-				</div>
-			)}
+		<Context.Provider
+			value={{
+				...scope,
+				definitions: definitions.data,
+				refetch: definitions.refetch,
+			}}
+		>
 			{children}
 		</Context.Provider>
+	);
+}
+
+export function FieldSettings() {
+	const { workspace, kind, definitions, refetch } = useScope();
+	const [editing, setEditing] = useState<Field | "new">();
+	const [open, setOpen] = useState(false);
+	if (workspace.role !== "ADMIN" && workspace.role !== "OWNER") return null;
+	return (
+		<div className="field-settings">
+			<button
+				type="button"
+				className="secondary"
+				aria-expanded={open}
+				onClick={() => {
+					setOpen(!open);
+					setEditing(undefined);
+				}}
+			>
+				Manage custom fields
+			</button>
+			{open && (
+				<section aria-label="Custom fields" className="panel lead-form">
+					<h2>Custom fields for {kind}</h2>
+					{editing ? (
+						<DefinitionForm
+							field={editing === "new" ? undefined : editing}
+							close={() => setEditing(undefined)}
+							saved={async () => {
+								await refetch();
+								setEditing(undefined);
+							}}
+						/>
+					) : (
+						<>
+							{definitions.map((field) => (
+								<div key={field.id} className="row">
+									<strong>
+										{field.name}
+										{field.required ? " (required)" : ""}
+									</strong>
+									<button
+										type="button"
+										aria-label={`Edit field ${field.name}`}
+										onClick={() => setEditing(field)}
+									>
+										Edit field
+									</button>
+								</div>
+							))}
+							{definitions.length < 20 ? (
+								<button type="button" onClick={() => setEditing("new")}>
+									New field
+								</button>
+							) : (
+								<p>20 fields in use.</p>
+							)}
+						</>
+					)}
+				</section>
+			)}
+		</div>
 	);
 }
 

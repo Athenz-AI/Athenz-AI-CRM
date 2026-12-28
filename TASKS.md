@@ -2,6 +2,12 @@
 
 See [roadmap](ROADMAP.md) for gate criteria and [matrix](docs/product/REQUIREMENTS.md) for migration, module, endpoint, UI, test and report targets keyed by task ID. Dependencies are local task numbers in addition to every prior milestone gate. Implementation may start after predecessor implementation. Acceptance requires predecessor verification. M6 also needs founder approval. Track remediations as new rows and preserve failed evidence.
 
+## Frontend follow-up
+
+|Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
+|---|---|---|---|---|---|---|---|
+|UI-001|CRM-001–005, CRM-007|P1|M1-007|Sign-in, pipelines, custom fields, flowing SVG waves, reflective glass navigation across CRM pages, responsive directory, record search, animated sorting and form transitions|Keep drafts during resize, clear scoped data on workspace change and verify long values|Lost form state or workspace ambiguity|VERIFIED|
+
 ## M0
 
 |Task|Requirement|Priority|Dependency|Deliverable|Acceptance test|Risk|State|
