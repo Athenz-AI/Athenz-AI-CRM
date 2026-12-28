@@ -164,6 +164,62 @@ class CustomerIT {
             .andExpect(jsonPath("$.name").value(org.hamcrest.Matchers.not("Rolled back")));
     }
 
+    @Test void hiddenAccountLinkIsNeitherDisclosedNorErasedByContactOwner() throws Exception {
+        workspaces.invite(owner,tenant,other.email(),Role.REP,UUID.randomUUID(),UUID.randomUUID());
+        workspaces.accept(other,tenant,UUID.randomUUID(),UUID.randomUUID());
+        String privateId = created(submit(owner,tenant,"accounts",UUID.randomUUID(),ACCOUNT));
+        String profile = "{\"name\":\"Visible contact\",\"provenance\":\"Synthetic referral\"}";
+        String contact = created(submit(other,tenant,"contacts",UUID.randomUUID(),profile));
+        String path = url(tenant,"contacts",contact);
+        change(owner,put(path),withVersion(CONTACT.formatted(privateId),1)).andExpect(status().isOk());
+        mvc.perform(actor(get(url(tenant,"accounts",privateId)),other)).andExpect(status().isNotFound());
+        mvc.perform(actor(get(path),other)).andExpect(status().isOk()).andExpect(jsonPath("$.accountId").isEmpty());
+        mvc.perform(actor(get(url(tenant,"contacts")),other)).andExpect(jsonPath("$[0].accountId").isEmpty());
+        change(other,put(path),withVersion(CONTACT.formatted(privateId),2)).andExpect(status().isNotFound());
+        String accessible = created(submit(other,tenant,"accounts",UUID.randomUUID(),ACCOUNT));
+        change(other,put(path),withVersion(CONTACT.formatted(accessible),2)).andExpect(status().isForbidden());
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            workspaces.scopeWorkspace(other,tenant,true);
+            db.queryForObject("select set_config('crm.request',gen_random_uuid()::text,true)",String.class);
+            db.update("update contacts set account_id=null,version=version+1 where tenant_id=? and id=?::uuid",tenant,contact);
+        })).isInstanceOf(DataAccessException.class).hasStackTraceContaining("Account link change denied");
+        change(other,put(path),withVersion(profile,2)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountId").isEmpty());
+        view("contacts",contact).andExpect(jsonPath("$.accountId").value(privateId));
+        change(owner,put(path),withVersion(profile,3)).andExpect(status().isOk()).andExpect(jsonPath("$.accountId").isEmpty());
+        change(other,put(path),withVersion(CONTACT.formatted(accessible),4)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountId").value(accessible));
+    }
+
+    @Test void fractionalVersionCannotAuthorizeAnArchive() throws Exception {
+        String id = created(submit(owner,tenant,"accounts",UUID.randomUUID(),ACCOUNT));
+        change(owner,post(url(tenant,"accounts",id)+"/archive"),"{\"version\":1.9}")
+            .andExpect(status().isBadRequest());
+        view("accounts",id).andExpect(jsonPath("$.version").value(1)).andExpect(jsonPath("$.archivedAt").isEmpty());
+    }
+
+    @Test void competingContactReplaysAndRollbackPreserveOneReceipt() throws Exception {
+        String account = created(submit(owner,tenant,"accounts",UUID.randomUUID(),ACCOUNT));
+        UUID key = UUID.randomUUID();
+        String profile = CONTACT.formatted(account);
+        String id;
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> created(submit(owner,tenant,"contacts",key,profile)));
+            var retry = workers.submit(() -> created(submit(owner,tenant,"contacts",key,profile)));
+            id = first.get(30,TimeUnit.SECONDS);
+            assertThat(retry.get(30,TimeUnit.SECONDS)).isEqualTo(id);
+        }
+        submit(owner,tenant,"contacts",key,profile.replace("Alex Example","Changed")).andExpect(status().isConflict());
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            workspaces.scopeWorkspace(owner,tenant,true);
+            db.update("update contacts set archived_at=now(), version=version+1 where tenant_id=? and id=?::uuid",tenant,id);
+        })).isInstanceOf(DataAccessException.class).hasStackTraceContaining("request_id");
+        view("contacts",id).andExpect(jsonPath("$.version").value(1)).andExpect(jsonPath("$.archivedAt").isEmpty());
+        change(owner,put(url(tenant,"contacts",id)),withVersion(profile,1)).andExpect(status().isOk());
+        change(owner,post(url(tenant,"contacts",id)+"/archive"),"{\"version\":1}").andExpect(status().isConflict());
+        mvc.perform(actor(get(url(tenant,"contacts")),owner)).andExpect(jsonPath("$.length()").value(1));
+    }
+
     private static Principal principal(String label) {
         return new Principal("https://issuer.example.test",UUID.randomUUID().toString(),label+"@example.test");
     }

@@ -2,6 +2,8 @@
 
 Status is in progress. M0 is verified. M1 starts at `ba34be3`.
 
+The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-005 through M1-018 remain open.
+
 ## Disposable PostgreSQL database investigation
 
 The relocated PostgreSQL 18 data directory is on the workstation's NTFS3 mount. The earlier integration log records `DROP DATABASE` warning that `base/17325` could not be removed because it was nonempty. A read-only query of `pg_database` found no row for OID 17325. A directory check inside the existing database container counted 35 files in that old directory. The warning concerns residual files from the dropped disposable database. The evidence does not identify the underlying unlink or directory iteration failure. No database files were changed or removed by the investigation. Keep active database management separate from this filesystem issue.

@@ -27,7 +27,11 @@ class CustomerService {
     enum Ownership { ALL, UNASSIGNED }
     enum Kind {
         ACCOUNT("accounts","name,domain,industry,location,service_fit"),
-        CONTACT("contacts","name,email,phone,account_id,provenance");
+        CONTACT("contacts","""
+            name,email,phone,
+            (select a.id from accounts a where a.tenant_id=contacts.tenant_id and a.id=contacts.account_id) as account_id,
+            provenance
+            """);
 
         final String table;
         final String selection;
@@ -105,7 +109,19 @@ class CustomerService {
         authorize(actor,tenant,true);
         T existing = mutable(tenant,kind,model,id,version);
         Map<String,Object> fields = profile.get();
-        verifyLink(tenant,(UUID)fields.get("account_id"),existing.accountId());
+        if (kind==Kind.CONTACT) {
+            UUID requested = (UUID)fields.get("account_id");
+            verifyLink(tenant,requested,existing.accountId());
+            // The RLS-filtered view represents both absent and inaccessible links as null.
+            if (existing.accountId()==null) {
+                if (requested==null) {
+                    fields.remove("account_id");
+                } else if (db.sql("select account_id is not null from contacts where tenant_id=:tenant and id=:id")
+                        .param("tenant",tenant).param("id",id).query(Boolean.class).single()) {
+                    throw denied();
+                }
+            }
+        }
         requestContext(requestId);
         String assignments = fields.keySet().stream().map(field -> field+"=:"+field).collect(Collectors.joining(","));
         change(tenant,kind,id,version,assignments,fields);

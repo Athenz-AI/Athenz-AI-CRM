@@ -1,4 +1,14 @@
-# Engineering handoff · 27 December 2026
+# Engineering handoff · 28 December 2026
+
+## Independent M1 audit
+
+**FAIL for formal M1 acceptance.** The [audit report](docs/audits/M1-INDEPENDENT-AUDIT.md) maps all 18 tasks to original requirements. GitHub main matched `9905e8afbbbeeeb20b09da2290771aa69ac667de` at audit start and [hosted CI passed](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52215980280). M0 remains the last accepted milestone.
+
+New adversarial tests reproduced a hidden account UUID disclosure through a visible contact and acceptance of fractional versions. CustomerService filters account IDs and preserves hidden relationships. V10 enforces prior account visibility when changing links. JSON binding rejects fractional versions. Both fixes passed the disposable database retest.
+
+Final local `make verify-milestone` exited 0 with 113 passes (39 Java unit, 46 PostgreSQL integration, 24 web and 4 Chromium), zero failures or skips. See `.local/m1-independent-final.log` and the audit ledger for coverage, six-width browser results and missing journeys.
+
+Resume at M1-005 with team membership, explicit shares, assignment and a role-by-record permission matrix. Rerun the end-to-end conversion, stage, task, CSV and security gates when the remaining features exist. Keep M2 gated.
 
 ## M1 resumption · 28 December 2026
 
@@ -8,7 +18,9 @@ M1-004 record lifecycle is verified for lead, account and contact profiles. `mak
 
 Next is M1-005 team and object access. Define tenant-scoped team membership and explicit record shares, add audited assignment, and verify role, scope and revocation across the three record types before lead conversion. Deals still depend on pipelines and conversion. M1 remains in progress.
 
-Latest accepted backend revision: `122bcc8` (M1-003). M0 is VERIFIED and M1 remains in progress; M1-004 has not started. The UI remediation and handoff commits are authored by PRABHUSIDDARTH with the Codex co-author trailer and pushed to `main`. `make verify-milestone` passed locally on the final implementation: 39 Java unit tests, 36 PostgreSQL integration tests, 20 frontend tests and 3 Playwright journeys, with zero failures or skips. Lint, typecheck, production build, contract drift, local security checks and evidence generation also passed. See [the UI audit](docs/audits/UI-LEAD-LAYOUT-REMEDIATION.md). GitHub Actions full regression runs for the UI implementation commit `dc2876f5ec1b434e4290fb67c73f3da8b2bee98d` ([run 52152373039](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52152373039)) and handoff commit `6c2695a65805b968c3ada7761e25a2aa6414f091` ([run 52152572092](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52152572092)) completed successfully. No backend behavior, schema, tenant isolation, authorization, authentication or merge semantics changed.
+## Historical UI checkpoint · 27 December 2026
+
+The UI remediation used backend revision `122bcc8` (M1-003). All 98 cases passed locally. See [the UI audit](docs/audits/UI-LEAD-LAYOUT-REMEDIATION.md). GitHub Actions succeeded for `dc2876f5ec1b434e4290fb67c73f3da8b2bee98d` ([run 52152373039](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52152373039)) and `6c2695a65805b968c3ada7761e25a2aa6414f091` ([run 52152572092](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52152572092)).
 
 - Read both supplied specifications. Initialized a dedicated local Git repository separate from the unrelated parent checkout. That checkpoint preceded the GitHub setup below.
 - M0-001 through M0-012 cover CRM-001, CRM-002, CRM-018 and CRM-019 foundations. Refer to [tasks](TASKS.md), [traceability](docs/product/REQUIREMENTS.md), [architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and [M0 evidence](docs/audits/M0-ACCEPTANCE.md).

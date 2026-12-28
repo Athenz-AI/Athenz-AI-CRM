@@ -244,7 +244,8 @@ function CustomerDetails({
 					["Source details", record.provenance],
 					[
 						"Account",
-						linked.data?.name ?? (accountId ? "Linked account" : "No account"),
+						linked.data?.name ??
+							(accountId ? "Linked account" : "No visible account"),
 					],
 				];
 	return (

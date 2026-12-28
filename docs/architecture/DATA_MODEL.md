@@ -55,6 +55,8 @@ Lead identity changes and archival require the current positive version. Each su
 
 V9 adds separate account and contact records with forced row security, a tenant-scoped owner membership, a creation receipt and an optimistic version. A contact can link to a visible active account in the same workspace. The composite foreign key preserves tenant consistency, and archiving the account preserves existing links. New links to archived accounts are rejected. A metadata-only audit trigger writes in the same transaction as each successful mutation.
 
+V10 checks visibility of the previous account before unlinking or replacing it. A caller with access to a contact may lack access to its account. Contact projections resolve the account ID through account row security. A null ID in the response means no visible link. A null ID on edit clears a visible link and preserves an inaccessible one. A caller must be able to see the prior account to replace the link. Apply this projection to future search, export and timeline queries as well.
+
 The [API contract](../../packages/api-contract/openapi.json) defines lead, account and contact profile and archive requests. List endpoints accept state, ownership, a page limit from 1 to 100 and an exclusive record ID cursor within the selected visible set. Ordering is descending by creation time and ID. A stale write returns 409. A record outside the caller's scope returns 404. Deals depend on the pipeline and conversion work. Team shares and reassignment are tracked in M1-005.
 
 A merge does not attest identity or transfer consent. Before enabling outbound activity for canonical records, reconciliation must consult the retained sources and resolve any conflicting or restrictive permission markers explicitly.
