@@ -1,6 +1,6 @@
 # Requirement traceability
 
-**AUTH-GOOGLE · TESTED locally.** Offer the Google shortcut only when enabled, preserve the existing issuer and verified-email checks, and route through the fixed broker. See [evidence](../audits/GOOGLE-LOGIN.md).
+**AUTH-GOOGLE · TESTED locally.** Persist the optional local flag across restarts, offer the Google shortcut only when enabled, preserve the existing issuer and verified-email checks, and route through the fixed broker. See [evidence](../audits/GOOGLE-LOGIN.md).
 
 **UI-ATHENZ · TESTED locally.** Preserve real OIDC, keyboard navigation, responsive record views and workspace switching across the identity update. See [checks](../audits/ATHENZ-IDENTITY.md) and the mobile disclosure regression in workspace.spec.ts.
 

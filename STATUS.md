@@ -2,7 +2,7 @@
 
 ## Google sign-in · 29 December 2026
 
-Optional Google login through Keycloak passed the [local redirect check](docs/audits/GOOGLE-LOGIN.md). It remains disabled until [provider configuration](infra/identity/README.md). No live sign-in or deployment.
+Optional Google login through Keycloak passed the [local redirect check](docs/audits/GOOGLE-LOGIN.md). Google returned its sign-in screen for the configured local client. Interactive consent and token exchange remain untested. Other environments default to disabled until [provider configuration](infra/identity/README.md).
 
 ## ATHENZ redesign · 29 December 2026
 
