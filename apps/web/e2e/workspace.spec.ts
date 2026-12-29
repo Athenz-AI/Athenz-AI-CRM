@@ -387,3 +387,40 @@ test("mobile workspace switcher keeps the work area clear until opened", async (
 		page.getByRole("button", { name: "Deals", exact: true }),
 	).toBeInViewport();
 });
+
+test("account menu opens, dismisses, navigates and signs out", async ({
+	page,
+}) => {
+	await login(page, "alice@example.test");
+	await page.getByRole("button", { name: "Leads", exact: true }).click();
+	await page.mouse.move(600, 300);
+	const avatar = page.getByRole("button", { name: "Account menu" });
+	const panel = page.getByRole("region", { name: "Your account" });
+	await avatar.click();
+	await expect(panel).toContainText("alice@example.test");
+	await page.keyboard.press("Escape");
+	await expect(panel).toBeHidden();
+	await avatar.press("Enter");
+	await panel.getByRole("button", { name: "Workspace settings" }).click();
+	await expect(panel).toBeHidden();
+	await expect(
+		page.getByRole("heading", { name: "Workspace settings" }),
+	).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await avatar.click();
+	await expect(panel).toBeInViewport({ ratio: 1 });
+	const triggerBottom = await avatar.evaluate(
+		(el) => el.getBoundingClientRect().bottom,
+	);
+	await expect
+		.poll(() => panel.evaluate((el) => el.getBoundingClientRect().top))
+		.toBeGreaterThan(triggerBottom);
+	await page.mouse.click(8, 500);
+	await expect(panel).toBeHidden();
+	await avatar.click();
+	await panel.getByRole("button", { name: "Sign out", exact: true }).click();
+	await expect(
+		page.getByRole("link", { name: "Sign in", exact: true }),
+	).toBeVisible();
+	expect((await page.request.get("/v1/session")).status()).toBe(401);
+});

@@ -1,5 +1,9 @@
 # Engineering handoff · 28 December 2026
 
+## Account menu · 29 December 2026
+
+The avatar opens account details, workspace settings and sign-out. Local make verify-milestone passed 192 cases. See [checks](docs/audits/ATHENZ-IDENTITY.md).
+
 ## Google verification recovery
 
 The local Google broker now refreshes email verification on sign-in. Existing denied sessions require a new Google sign-in. See [checks](docs/audits/GOOGLE-LOGIN.md).

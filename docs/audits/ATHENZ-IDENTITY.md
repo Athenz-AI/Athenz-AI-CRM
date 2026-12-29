@@ -11,3 +11,9 @@ The light workspace uses the [Brand Hub](https://athenz-brand-hub.ps-tech-solu-0
 - The login theme must also be installed in the target Keycloak environment. Local login, session creation and logout used real OIDC with synthetic identities. No remote deployment took place.
 
 The final local `make release` passed all 189 cases (42 unit, 99 integration, 36 web and 12 Chromium), the six-width lead regression and the V15 production smoke test. Log stored locally at .local/identity-final.log.
+
+## Account menu
+
+The header avatar was a static span. It now opens an account popover with the authenticated email, current workspace, role, settings and sign-out. Both sign-out controls share the same CSRF-protected logout operation and clear the query cache on success. The sidebar remains available without an active workspace.
+
+The Playwright account menu regression checks mouse and keyboard activation, Escape, outside dismissal, settings navigation, mobile placement below the avatar, and a 401 session response after sign-out. Additional Chromium checks at 1098 and 390 pixels used a synthetic account and found no axe violations with the menu open.

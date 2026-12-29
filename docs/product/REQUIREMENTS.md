@@ -1,5 +1,7 @@
 # Requirement traceability
 
+**UI-ACCOUNT · TESTED locally.** The header avatar exposes the current account, workspace and role. Settings and logout share the existing application actions. See [review](../audits/ATHENZ-IDENTITY.md).
+
 **AUTH-GOOGLE-02 · Local regression.** Reject missing or false verification, refresh a linked identity on verified Google sign-in and distinguish session denial from a connection failure. See [checks](../audits/GOOGLE-LOGIN.md).
 
 **AUTH-GOOGLE · TESTED locally.** Persist the optional local flag across restarts, offer the Google shortcut only when enabled, preserve the existing issuer and verified-email checks, and route through the fixed broker. See [evidence](../audits/GOOGLE-LOGIN.md).

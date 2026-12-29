@@ -29,7 +29,7 @@ import {
 	Users,
 	X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { SalesTeams } from "./Access";
 import {
@@ -331,6 +331,17 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 	const [invalid, setInvalid] = useState(false);
 	const save = useAction(session.csrf);
 	const logout = useAction(session.csrf);
+	function signOut() {
+		logout.mutate(
+			{ method: "POST", path: "/logout" },
+			{
+				onSuccess: () => {
+					query.clear();
+					window.location.replace("/");
+				},
+			},
+		);
+	}
 	function open(accept: boolean) {
 		save.reset();
 		dialog.current?.querySelector("form")?.reset();
@@ -504,17 +515,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 							disabled={logout.isPending}
 							aria-label="Sign out of CRM"
 							title="Sign out of CRM"
-							onClick={() =>
-								logout.mutate(
-									{ method: "POST", path: "/logout" },
-									{
-										onSuccess: () => {
-											query.clear();
-											window.location.replace("/");
-										},
-									},
-								)
-							}
+							onClick={signOut}
 						>
 							<LogOut />
 						</button>
@@ -528,6 +529,19 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 						key={workspace.id}
 						onSelect={chooseWorkspace}
 						activeView={activeView}
+						account={
+							<AccountMenu
+								session={session}
+								workspace={workspace}
+								signOut={signOut}
+								pending={logout.isPending}
+								error={logout.error}
+								settings={() => {
+									setView("settings");
+									window.scrollTo(0, 0);
+								}}
+							/>
+						}
 						session={session}
 						workspace={workspace}
 					/>
@@ -807,12 +821,73 @@ function WorkspaceTools({ session, workspace, onSelect }: WorkspaceProps) {
 	);
 }
 
+function AccountMenu({
+	session,
+	workspace,
+	settings,
+	signOut,
+	pending,
+	error,
+}: {
+	session: Session;
+	workspace: Workspace;
+	settings: () => void;
+	signOut: () => void;
+	pending: boolean;
+	error: Error | null;
+}) {
+	const menu = useRef<HTMLElement>(null);
+	return (
+		<>
+			<button
+				type="button"
+				className="avatar profile"
+				popoverTarget="account-menu"
+				aria-label="Account menu"
+				title={session.email}
+			>
+				{session.email[0]?.toUpperCase()}
+			</button>
+			<section
+				id="account-menu"
+				className="account-menu"
+				ref={menu}
+				popover="auto"
+				aria-label="Your account"
+			>
+				<div className="account-summary">
+					<strong>{session.email}</strong>
+					<p>
+						{workspace.name} · {labels[workspace.role]}
+					</p>
+				</div>
+				<button
+					type="button"
+					onClick={() => {
+						menu.current?.hidePopover();
+						settings();
+					}}
+				>
+					<Settings />
+					Workspace settings
+				</button>
+				<button type="button" disabled={pending} onClick={signOut}>
+					<LogOut />
+					{pending ? "Signing out…" : "Sign out"}
+				</button>
+				<Message error={error} />
+			</section>
+		</>
+	);
+}
+
 function Overview({
+	account,
 	session,
 	workspace,
 	onSelect,
 	activeView,
-}: WorkspaceProps & { activeView: View }) {
+}: WorkspaceProps & { activeView: View; account: ReactNode }) {
 	const [copy, setCopy] = useState("");
 	useEffect(() => {
 		if (copy !== "Copied") return;
@@ -834,9 +909,7 @@ function Overview({
 					workspace={workspace}
 					onSelect={onSelect}
 				/>
-				<span className="avatar profile" title={session.email}>
-					{session.email[0]?.toUpperCase()}
-				</span>
+				{account}
 			</header>
 			<div className="content" key={activeView}>
 				{activeView === "settings" && (

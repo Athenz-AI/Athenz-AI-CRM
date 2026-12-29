@@ -442,7 +442,7 @@ dialog::backdrop {
 		padding-inline: 14px 5px;
 	}
 	.profile {
-		display: none;
+		margin-inline: 0 6px;
 	}
 	.content {
 		padding: 20px 14px 46px;
@@ -1337,4 +1337,57 @@ dialog::backdrop {
 }
 .welcome .google-login img {
 	object-fit: contain;
+}
+
+header button.profile {
+	anchor-name: --account-trigger;
+	padding: 0;
+	min-height: 34px;
+	color: white;
+}
+header button.profile:hover,
+header:has(.account-menu:popover-open) button.profile {
+	background: #333;
+}
+.account-menu {
+	position: fixed;
+	inset: calc(var(--header-height) - 4px) clamp(12px, 3.25vw - 5px, 55px) auto
+		auto;
+	margin: 0;
+	width: min(292px, calc(100vw - 24px));
+	max-height: calc(100dvh - var(--header-height) - 12px);
+	padding: 6px;
+	background: white;
+	color: black;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	box-shadow: 0 10px 28px #0002;
+	overflow-wrap: anywhere;
+}
+.account-summary {
+	padding: 10px;
+	margin-bottom: 4px;
+	border-bottom: 1px solid var(--line);
+}
+.account-summary p {
+	margin: 4px 0 0;
+	font-size: 0.82rem;
+}
+header .account-menu:popover-open button {
+	width: 100%;
+	min-height: 42px;
+	justify-content: flex-start;
+	gap: 10px;
+	padding: 8px 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.account-menu:popover-open {
+		animation: surface-in 150ms ease-out;
+	}
+}
+@supports (top: anchor(--account-trigger bottom, 54px)) {
+	.account-menu {
+		top: calc(anchor(--account-trigger bottom, 54px) + 8px);
+		right: max(10px, anchor(--account-trigger right, 12px));
+	}
 }
