@@ -4,6 +4,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { BriefcaseBusiness, Columns3, Plus, Table2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AccessControl } from "./Access";
 import {
@@ -105,10 +106,10 @@ export function Deals({ workspace, session }: Scope) {
 						setCreate(!create);
 					}}
 				>
-					{create ? "Close form" : "New deal"}
+					{create ? <X /> : <Plus />} {create ? "Close form" : "New deal"}
 				</button>
 			</div>
-			<div className="record-filters">
+			<div className="record-filters deal-filters">
 				<label>
 					Pipeline
 					<select
@@ -158,20 +159,20 @@ export function Deals({ workspace, session }: Scope) {
 				</label>
 				<RecordFilterControls pages={pages} canSeeUnassigned={admin} />
 			</div>
-			<div className="record-actions">
+			<div className="record-actions view-options">
 				<button
 					type="button"
 					aria-pressed={!board}
 					onClick={() => setBoard(false)}
 				>
-					Table
+					<Table2 /> Table
 				</button>
 				<button
 					type="button"
 					aria-pressed={board}
 					onClick={() => setBoard(true)}
 				>
-					Kanban
+					<Columns3 /> Kanban
 				</button>
 			</div>
 			{notice && <p role="status">{notice}</p>}
@@ -239,7 +240,10 @@ export function Deals({ workspace, session }: Scope) {
 						</table>
 					</div>
 				) : (
-					<p>No deals on this page.</p>
+					<div className="record-empty">
+						<BriefcaseBusiness aria-hidden="true" />
+						<p>No deals on this page.</p>
+					</div>
 				))}
 			<RecordPager pages={pages} rows={rows.data} noun="deals" />
 		</section>

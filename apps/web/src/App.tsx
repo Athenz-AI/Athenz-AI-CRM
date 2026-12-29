@@ -29,7 +29,7 @@ import {
 	Users,
 	X,
 } from "lucide-react";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { SalesTeams } from "./Access";
 import {
@@ -61,25 +61,6 @@ export function allowed(role: Role): Role[] {
 	if (role === "OWNER") return [...roles, "ADMIN"];
 	return role === "ADMIN" ? roles : [];
 }
-// Local coordinates keep the glint aligned as the sidebar changes width.
-function reflectPointer({
-	currentTarget,
-	clientX,
-	clientY,
-	pointerType,
-}: PointerEvent<HTMLElement>) {
-	if (
-		pointerType !== "mouse" ||
-		!window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches
-	)
-		return;
-	const bounds = currentTarget.getBoundingClientRect();
-	currentTarget.style.setProperty(
-		"--reflection",
-		`${Math.round(clientX - bounds.left)}px ${Math.round(clientY - bounds.top)}px`,
-	);
-}
-
 function Message({ error }: { error: Error | null }) {
 	return error ? (
 		<p role="alert">
@@ -92,15 +73,17 @@ function Message({ error }: { error: Error | null }) {
 function Brand() {
 	return (
 		<div className="brand">
-			<svg viewBox="0 0 36 34" aria-hidden="true">
-				<path
-					fill="currentColor"
-					d="M0 32 16 2h5l-4 15-8 15zm13 0 10-26L36 32h-9l-5-11-2 5h3l2 6z"
-				/>
-			</svg>
-			<span>
-				Athenz <span className="brand-product">CRM</span>
-			</span>
+			<img
+				className="brand-icon"
+				src="/assets/athenz-icon-black.svg"
+				alt="ATHENZ"
+			/>
+			<img
+				className="wordmark"
+				src="/assets/athenz-wordmark-black.svg"
+				alt="ATHENZ"
+			/>
+			<span className="brand-product">CRM</span>
 		</div>
 	);
 }
@@ -183,10 +166,10 @@ export function App() {
 			session.error instanceof ApiError && session.error.status === 401;
 		return (
 			<main className="entry">
-				<div className="welcome panel">
+				<div className="welcome">
 					<Brand />
 					<div>
-						<h1>{login ? "Sign in to Athenz" : "Connection interrupted"}</h1>
+						<h1>{login ? "Sign in" : "Connection interrupted"}</h1>
 						{login ? (
 							<>
 								<p>Use your work account to access your sales workspace.</p>
@@ -272,6 +255,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 	const [preferCompact, setCollapsed] = useState(readSidebarPreference);
 	const autoSidebar = preferCompact && !!workspace;
 	const [hovering, setHovering] = useState(false);
+	const [switching, setSwitching] = useState(false);
 	const [workspaceFocus, setWorkspaceFocus] = useState(false);
 	const preview = autoSidebar && (hovering || workspaceFocus);
 	const collapsed = autoSidebar && !preview;
@@ -308,6 +292,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 	}
 	function chooseWorkspace(id: string) {
 		if (workspace?.id !== id) setView("settings");
+		setSwitching(false);
 		select(id);
 	}
 	const dialog = useRef<HTMLDialogElement>(null);
@@ -339,7 +324,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 				onPointerLeave={() => setHovering(false)}
 				onPointerCancel={() => setHovering(false)}
 			>
-				<div className="sidebar-glass" onPointerMove={reflectPointer}>
+				<div className="sidebar-glass">
 					<div className="sidebar-top">
 						<Brand />
 						<button
@@ -372,6 +357,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 										aria-pressed={activeView === id}
 										onClick={() => {
 											setView(id);
+											setSwitching(false);
 											setHovering(false);
 											document.documentElement.scrollTop = 0;
 										}}
@@ -382,14 +368,30 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 								))}
 						</fieldset>
 					)}
-					<nav ref={workspaceNav} aria-label="Workspaces">
+					<nav
+						ref={workspaceNav}
+						aria-label="Workspaces"
+						className={switching ? "switching" : undefined}
+					>
+						{workspace && (
+							<button
+								type="button"
+								className="mobile-switch"
+								aria-expanded={switching}
+								aria-controls="workspace-list"
+								aria-label="Switch workspace"
+								onClick={() => setSwitching(!switching)}
+							>
+								{switching ? <X /> : <Building2 />}
+							</button>
+						)}
 						<strong className="workspace-heading">Workspaces</strong>
 						<Pager
 							pages={pages}
 							items={session.workspaces}
 							label="workspaces"
 						/>
-						<div className="workspaces">
+						<div className="workspaces" id="workspace-list">
 							{session.workspaces.map((w) => (
 								<button
 									type="button"
@@ -789,7 +791,7 @@ function Overview({
 	const grants = allowed(workspace.role);
 	return (
 		<>
-			<header onPointerMove={reflectPointer}>
+			<header>
 				<PanelsTopLeft aria-hidden="true" />
 				<h1 title={workspace.name}>{workspace.name}</h1>
 				<ChevronRight aria-hidden="true" />

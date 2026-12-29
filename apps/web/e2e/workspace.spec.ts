@@ -355,3 +355,24 @@ test("public shell keeps private APIs and server configuration inaccessible", as
 		expect((await request.post("/index.html")).status()).toBe(403);
 	}
 });
+
+test("mobile workspace switcher keeps the work area clear until opened", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await login(page, "alice@example.test");
+	const toggle = page.getByRole("button", {
+		name: "Switch workspace",
+		exact: true,
+	});
+	const list = page.locator("#workspace-list");
+	await expect(list).toBeHidden();
+	await toggle.click();
+	await expect(list).toBeVisible();
+	await list.getByRole("button").first().click();
+	await expect(list).toBeHidden();
+	await expect(toggle).toHaveAttribute("aria-expanded", "false");
+	await expect(
+		page.getByRole("button", { name: "Deals", exact: true }),
+	).toBeInViewport();
+});

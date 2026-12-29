@@ -68,6 +68,7 @@ export function Customers({
 						</span>
 					)}
 				</div>
+				<FieldSettings />
 				<button
 					type="button"
 					className="primary"
@@ -77,7 +78,6 @@ export function Customers({
 					{newForm ? <X /> : <Plus />} {newForm ? "Close form" : `New ${noun}`}
 				</button>
 			</div>
-			<FieldSettings />
 			<RecordFilterControls
 				pages={pages}
 				canSeeUnassigned={canLeaveUnassigned}

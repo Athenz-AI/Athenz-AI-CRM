@@ -1,5 +1,7 @@
 # Engineering tracker
 
+**UI-ATHENZ · Verified locally.** Apply the light ATHENZ identity to all six workspace sections and both sign-in surfaces. See [review](docs/audits/ATHENZ-IDENTITY.md).
+
 **OPS-CF-01 · Locally verified.** Bundle the CRM, isolate migration privileges and exercise a single private origin. Cloudflare staging and recovery evidence remain open. See [checks](docs/audits/CLOUDFLARE.md).
 
 See [roadmap](ROADMAP.md) for gate criteria and [matrix](docs/product/REQUIREMENTS.md) for migration, module, endpoint, UI, test and report targets keyed by task ID. Dependencies are local task numbers in addition to every prior milestone gate. Implementation may start after predecessor implementation. Acceptance requires predecessor verification. M6 also needs founder approval. Track remediations as new rows and preserve failed evidence.

@@ -1,5 +1,9 @@
 # Engineering handoff · 28 December 2026
 
+## ATHENZ redesign · 29 December 2026
+
+The light interface and Keycloak theme passed the local release gate with 189 cases. See [identity review](docs/audits/ATHENZ-IDENTITY.md). The earlier Cloudflare package predates this UI. M1 remains open.
+
 ## Cloudflare staging candidate
 
 After integrating M1-009, local `make release` passed 188 cases and the production smoke test through V15. M1 remains open. No live deployment or customer release. See the [audit](docs/audits/CLOUDFLARE.md) and [runbook](infra/cloudflare/README.md).

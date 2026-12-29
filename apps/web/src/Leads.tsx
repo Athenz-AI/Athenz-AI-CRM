@@ -415,6 +415,7 @@ export function Leads({
 						</span>
 					)}
 				</div>
+				<FieldSettings />
 				<button
 					className="primary"
 					type="button"
@@ -428,7 +429,6 @@ export function Leads({
 					{showForm ? <X /> : <Plus />} {showForm ? "Close form" : "New lead"}
 				</button>
 			</div>
-			<FieldSettings />
 			{notice && <p role="status">{notice}</p>}
 			<RecordFilterControls pages={pages} canSeeUnassigned={canSeeUnassigned} />
 			{showForm && (

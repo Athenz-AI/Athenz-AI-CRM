@@ -1,5 +1,7 @@
 # Requirement traceability
 
+**UI-ATHENZ · TESTED locally.** Preserve real OIDC, keyboard navigation, responsive record views and workspace switching across the identity update. See [checks](../audits/ATHENZ-IDENTITY.md) and the mobile disclosure regression in workspace.spec.ts.
+
 **OPS-CF-01 · TESTED locally.** The public shell must keep /v1/session private. Production startup must reject unsafe roles and unverified database TLS. ReleaseSettingsTest, workspace.spec.ts and scripts/release-smoke.sh cover these controls through V13. See [evidence](../audits/CLOUDFLARE.md).
 
 [Blueprint §9](Athenz_AI_CRM_Market_Research_and_Developer_Blueprint.md#9-developer-requirements-and-acceptance-criteria) supplies the full acceptance criteria. [Tasks](../../TASKS.md) share these IDs. Each row is a sub-story. All rows for an epic and its affected regression paths must pass before closing it. Module and schema names, HTTP paths, UI surfaces and tests are targets until supported by evidence. Record the exact migration, test method and artifact when delivered.

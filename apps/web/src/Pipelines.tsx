@@ -81,7 +81,14 @@ export function Pipelines({ workspace, session }: Scope) {
 							{pipeline.stages.map((stage) => (
 								<li className="pipeline-stage" key={stage.id}>
 									<strong>{stage.name}</strong>
-									<span>{stage.probability}%</span>
+									<span className="stage-chance">
+										<progress
+											aria-label={`Probability for ${stage.name}`}
+											max="100"
+											value={stage.probability}
+										/>
+										{stage.probability}%
+									</span>
 									<span className="status-badge">{stage.outcome}</span>
 								</li>
 							))}
