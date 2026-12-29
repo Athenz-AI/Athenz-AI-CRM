@@ -148,6 +148,7 @@ function ConversionForm({
 		session.email,
 		"deals",
 		true,
+		lead,
 	);
 	const accountFields = useNewRecordFields(
 		workspace,

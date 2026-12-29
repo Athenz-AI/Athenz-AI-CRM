@@ -21,9 +21,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
-class LeadService {
+public class LeadService {
     record LeadCreated(UUID id) {}
-    record LeadView(UUID id, String name, String company, String email, String phone, String domain,
+    public record LeadView(UUID id, String name, String company, String email, String phone, String domain,
                     String source, String channel, String provenance, String permissionBasis, String verification,
                     OffsetDateTime createdAt, boolean merged, boolean possibleDuplicate,
                     long version, UUID ownerId, OffsetDateTime archivedAt, boolean converted) {}

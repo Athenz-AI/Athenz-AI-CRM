@@ -24,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
-class DealService {
+public class DealService {
     enum State { ACTIVE, ARCHIVED, ALL }
     enum Ownership { ALL, UNASSIGNED }
     record DealDraft(String title,UUID accountId,UUID contactId,UUID pipelineId,List<FieldValue> customFields,Boolean unassigned) {}
@@ -32,7 +32,7 @@ class DealService {
     record DealArchive(Long version) {}
     // Preserve the JSON token type for amount. Jackson otherwise coerces numbers into strings.
     record DealMove(Long version,UUID stageId,Object amount,String currency,String closeDate,String lostReason) {}
-    record DealView(UUID id,String title,UUID accountId,UUID contactId,UUID ownerId,UUID pipelineId,
+    public record DealView(UUID id,String title,UUID accountId,UUID contactId,UUID ownerId,UUID pipelineId,
                     UUID stageId,String stageName,String outcome,String amount,String currency,LocalDate closeDate,
                     String lostReason,OffsetDateTime createdAt,OffsetDateTime archivedAt,long version) {}
     record DealHistory(long version,UUID fromStageId,String fromStageName,UUID toStageId,String toStageName,

@@ -1162,10 +1162,12 @@ dialog::backdrop {
 		font-size: clamp(1.7rem, 6vw, 2rem);
 	}
 }
-@media (max-width: 359px) {
+@media (max-width: 459px) {
 	.sidebar-glass .workspace-views {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
+}
+@media (max-width: 359px) {
 	aside .brand .wordmark {
 		display: none;
 	}
@@ -1390,4 +1392,235 @@ header .account-menu:popover-open button {
 		top: calc(anchor(--account-trigger bottom, 54px) + 8px);
 		right: max(10px, anchor(--account-trigger right, 12px));
 	}
+}
+
+.studio-setup {
+	margin-block: 12px 22px;
+	padding: 16px;
+	border: 1px solid #ddd;
+	border-radius: 12px;
+}
+.studio-setup summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.studio-setup > summary > :where(svg) {
+	vertical-align: middle;
+	margin-right: 6px;
+}
+.studio-setup p,
+.studio-note,
+.studio-projects p {
+	max-width: 72ch;
+	color: #555;
+	font-size: 0.9rem;
+	line-height: 1.55;
+	margin-block: 10px;
+}
+.studio-projects {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+	gap: 16px;
+	margin-top: 18px;
+}
+.studio-projects article {
+	display: flex;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+	padding: 22px;
+}
+.studio-projects h3 {
+	margin: 0;
+	font-size: 1.2rem;
+}
+.studio-projects dl {
+	margin: 8px 0 20px;
+}
+.studio-projects dl div {
+	display: flex;
+	justify-content: space-between;
+	gap: 14px;
+	padding-block: 10px;
+	border-top: 1px solid #eee;
+	font-size: 0.875rem;
+}
+.studio-projects dt {
+	color: #555;
+}
+.studio-projects dd {
+	margin: 0;
+	text-align: right;
+	font-weight: 600;
+}
+.studio-projects > article > :where(button) {
+	margin-top: auto;
+}
+
+.agent-panel {
+	margin-block: 16px;
+	padding: 16px 20px;
+	border: 1px solid #ddd;
+	border-radius: 14px;
+	background: white;
+	overflow-wrap: anywhere;
+	font-size: 0.9rem;
+}
+.agent-panel summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.agent-panel > summary > :where(svg) {
+	vertical-align: middle;
+	margin-right: 6px;
+}
+.agent-panel > summary > :where(span) {
+	display: inline-block;
+	font-weight: 500;
+	font-size: 0.78rem;
+	background: #f3f3f3;
+	border-radius: 20px;
+	padding: 4px 10px;
+	margin-left: 8px;
+}
+.agent-panel p,
+.agent-skip :where(span) {
+	color: #555;
+	line-height: 1.5;
+}
+.agent-panel details,
+.agent-skip {
+	border-top: 1px solid #eee;
+	padding-top: 14px;
+	margin-top: 14px;
+}
+.agent-skip {
+	display: flex;
+	gap: 8px;
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+.agent-body {
+	white-space: pre-wrap;
+	line-height: 1.6;
+	max-width: 66ch;
+	margin-block: 14px;
+}
+.agent-modes {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr));
+	gap: 8px;
+	margin-block: 24px 16px;
+}
+.content .agent-modes button[aria-pressed="true"] {
+	background: #111;
+	color: white;
+	border-color: #111;
+}
+.agent-desk {
+	padding: clamp(16px, 3vw, 32px);
+	overflow-wrap: anywhere;
+}
+.agent-desk h3 {
+	margin: 0;
+	font-size: 1.4rem;
+}
+.agent-desk > :where(label),
+.agent-result > :where(label) {
+	display: grid;
+	gap: 6px;
+	max-width: 340px;
+	margin-block: 16px;
+}
+.agent-desk .agent-skip {
+	align-items: center;
+}
+.agent-result {
+	margin-top: 16px;
+	border-top: 1px solid #ddd;
+	padding-block: 16px 4px;
+}
+.agent-result summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.agent-result summary > :where(span) {
+	display: block;
+	font-size: 0.86rem;
+	color: #555;
+	font-weight: 400;
+	margin: 5px 0 0 16px;
+}
+@media (max-width: 490px) {
+	.agent-modes {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.agent-modes button {
+		font-size: 0.78rem;
+		padding-inline: 4px;
+		white-space: normal;
+	}
+}
+.run-history {
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px solid #ddd;
+}
+.run-history h4 {
+	margin: 12px 0;
+}
+.run-history .record-actions {
+	margin-block: 12px;
+}
+.run-history .record-actions select {
+	width: auto;
+	max-width: 100%;
+}
+.run-history textarea {
+	width: 100%;
+	min-height: 210px;
+	line-height: 1.55;
+	padding: 14px;
+	resize: vertical;
+}
+.run-history details {
+	margin-top: 12px;
+	padding: 12px 0;
+	border-top: 1px solid #eee;
+}
+.gmail-send {
+	display: grid;
+	gap: 14px;
+	padding: 20px;
+	border-radius: 12px;
+	border: 1px solid #ddd;
+	margin-block: 16px;
+}
+.gmail-send :is(h4, p) {
+	margin: 0;
+}
+.gmail-send > :where(button) {
+	justify-self: start;
+}
+.run-history audio {
+	max-width: 100%;
+}
+.live-speech {
+	display: grid;
+	gap: 12px;
+	padding: 18px 0;
+	border-block: 1px solid #ddd;
+	margin-block: 16px;
+}
+.live-speech > :where(button) {
+	justify-self: start;
+}
+.live-speech > :where(p, h4) {
+	margin: 0;
+	line-height: 1.5;
+}
+
+.run-history svg[width="232"] {
+	width: 232px;
+	display: block;
+	aspect-ratio: 1;
 }

@@ -291,7 +291,151 @@ function updateRecord<T>(
 		body: JSON.stringify(body),
 	});
 }
+const agentRun = entry.extend({
+	status: z.enum([
+		"QUEUED",
+		"RUNNING",
+		"REVIEW",
+		"APPROVED",
+		"REJECTED",
+		"CANCELLED",
+		"FAILED",
+	]),
+	draft: z.string(),
+	revision: z.string(),
+	version: z.int(),
+	dueAt: z.iso.datetime({ offset: true }),
+	createdAt: z.iso.datetime({ offset: true }),
+	model: z.string(),
+	tokens: z.int(),
+});
+const agentActivity = entry.extend({
+	record: z.uuid(),
+	title: z.string(),
+	mode: z.string(),
+	status: z.string(),
+	dueAt: z.iso.datetime({ offset: true }),
+	version: z.int(),
+});
+const voiceAnswer = z.object({
+	heard: z.string(),
+	reply: z.string(),
+	wav: z.string(),
+	handoff: z.boolean(),
+});
+const agentAudio = z.object({ wav: z.string() });
+export type AgentRun = z.infer<typeof agentRun>;
+const mailbox = z.object({
+	available: z.boolean(),
+	connected: z.boolean(),
+	sender: z.string(),
+});
+const mailLink = z.object({ url: z.string() });
+const delivery = z.object({ state: z.string(), recipient: z.string() });
 export const api = {
+	mailbox: (workspace: string, signal: AbortSignal) =>
+		request(`/v1/workspaces/${workspace}/gmail`, mailbox, { signal }),
+	connectMailbox: (workspace: string, csrf: string) =>
+		request(`/v1/workspaces/${workspace}/gmail/connect`, mailLink, {
+			method: "POST",
+			headers: { "X-CSRF-TOKEN": csrf },
+		}),
+	disconnectMailbox: (workspace: string, csrf: string) =>
+		request(`/v1/workspaces/${workspace}/gmail`, z.undefined(), {
+			method: "DELETE",
+			headers: { "X-CSRF-TOKEN": csrf },
+		}),
+	delivery: (workspace: string, id: string, run: string, signal: AbortSignal) =>
+		request(`/v1/workspaces/${workspace}/agents/${id}/${run}/email`, delivery, {
+			signal,
+		}),
+	approveFollowUp: (
+		workspace: string,
+		id: string,
+		run: string,
+		body: { draft: string; recipient: string; evidence: string },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/agents/${id}/${run}/email`,
+			delivery,
+			"POST",
+			body,
+			csrf,
+		),
+
+	agentActivity: (workspace: string, signal: AbortSignal) =>
+		request(
+			`/v1/workspaces/${workspace}/agents`,
+			z.array(agentActivity).max(30),
+			{ signal },
+		),
+	agentHistory: (
+		workspace: string,
+		id: string,
+		mode: string,
+		signal: AbortSignal,
+	) =>
+		request(
+			`/v1/workspaces/${workspace}/agents/${id}?mode=${mode}`,
+			z.array(agentRun).max(20),
+			{ signal },
+		),
+	converse: (
+		workspace: string,
+		id: string,
+		run: string,
+		body: { pcm: string; context: string; consent: boolean },
+		csrf: string,
+		signal: AbortSignal,
+	) =>
+		request(
+			`/v1/workspaces/${workspace}/agents/${id}/${run}/conversation`,
+			voiceAnswer,
+			{
+				method: "POST",
+				body: JSON.stringify(body),
+				headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf },
+				signal,
+			},
+		),
+	renderVoice: (workspace: string, id: string, run: string, csrf: string) =>
+		request(
+			`/v1/workspaces/${workspace}/agents/${id}/${run}/voice`,
+			agentAudio,
+			{ method: "POST", headers: { "X-CSRF-TOKEN": csrf } },
+		),
+	startAgent: (
+		workspace: string,
+		id: string,
+		body: { mode: string; version: number; delayMinutes: number },
+		key: string,
+		csrf: string,
+	) =>
+		request(`/v1/workspaces/${workspace}/agents/${id}`, agentRun, {
+			method: "POST",
+			body: JSON.stringify(body),
+			headers: {
+				"Idempotency-Key": key,
+				"X-CSRF-TOKEN": csrf,
+				"Content-Type": "application/json",
+			},
+		}),
+	reviewAgent: (
+		workspace: string,
+		id: string,
+		run: string,
+		body: { mode: string; decision: string; draft: string },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${workspace}/agents/${id}/${run}`,
+			agentRun,
+			"POST",
+			body,
+			csrf,
+		),
+
 	deals: (
 		workspace: string,
 		filters: RecordFilters,
@@ -667,6 +811,13 @@ export const api = {
 };
 
 export const wireSchemas = {
+	MailStatus: mailbox,
+	MailLink: mailLink,
+	Delivery: delivery,
+	AgentActivity: agentActivity,
+	AgentRun: agentRun,
+	AgentAudio: agentAudio,
+	VoiceAnswer: voiceAnswer,
 	DealView: deal,
 	DealHistory: dealHistory,
 	ConversionView: conversion,

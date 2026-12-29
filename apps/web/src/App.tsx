@@ -3,6 +3,7 @@ import {
 	ArrowRight,
 	Bell,
 	BookUser,
+	Bot,
 	BriefcaseBusiness,
 	Building2,
 	Check,
@@ -32,6 +33,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { SalesTeams } from "./Access";
+import { Agents } from "./Agents";
 import {
 	ApiError,
 	api,
@@ -187,7 +189,10 @@ export function App() {
 										denied, contact your administrator.
 									</p>
 								) : (
-									<p>Use your work account to access your sales workspace.</p>
+									<p>
+										Manage client enquiries, proposals and projects at ATHENZ
+										Studio.
+									</p>
 								)}
 								<a className="primary" href="/oauth2/authorization/keycloak">
 									Sign in <ArrowRight />
@@ -651,6 +656,7 @@ const workspaceViews = [
 	{ id: "contacts", label: "Contacts", icon: BookUser },
 	{ id: "deals", label: "Deals", icon: BriefcaseBusiness },
 	{ id: "pipelines", label: "Pipelines", icon: GitBranch },
+	{ id: "agents", label: "Agents", icon: Bot },
 	{ id: "settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -943,7 +949,9 @@ function Overview({
 						</div>
 					</div>
 				)}
-				{activeView === "pipelines" ? (
+				{activeView === "agents" ? (
+					<Agents workspace={workspace} session={session} key={workspace.id} />
+				) : activeView === "pipelines" ? (
 					<Pipelines workspace={workspace} session={session} />
 				) : activeView !== "settings" ? (
 					<RecordFields

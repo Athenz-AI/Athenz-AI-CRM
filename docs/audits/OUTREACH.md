@@ -1,0 +1,7 @@
+# Approved Gmail and browser voice
+
+The local milestone gate passed 213 cases consisting of 45 Java unit, 107 integration, 46 web unit and 15 browser tests. Line coverage was 93.68% and branch coverage was 76.52%. AgentIT used a mocked Google transport to exercise state replay, OAuth binding, refresh token encryption, disconnect, access isolation, suppressed or reserved recipients, recipient changes, one submission, and an uncertain response without duplicate submission. GoogleMailTest exercised HTTP failure mapping against loopback and rejected missing grants and mismatched identities. No real mailbox was connected or used to send a test message.
+
+A separate Playwright run with CRM_CALL_TEST=yes and CRM_LOCAL_AI_TEST=yes passed against the published guest page using two browser contexts, synthetic CRM records, a local model and fake microphones. The test generated a private link, requested admission, admitted a guest, checked live audio progression, muted the host, started script playback, hung up and confirmed the remote session ended. This does not establish audio quality on physical devices, audibility of the entire script or connectivity through restrictive networks. No paid telephony was used.
+
+Reproduce the separate test from apps/web with the local server and normal synthetic test environment running. Set both flags above and run npx --no-install playwright test -g 'Email follow-ups'. This optional integration contacts the public static guest page and WebRTC signaling services. The standard suite does not do this.

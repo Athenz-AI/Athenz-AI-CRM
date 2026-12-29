@@ -1,5 +1,17 @@
 # Engineering handoff · 28 December 2026
 
+**LIVE-VOICE** · Local calls use neural speech and a smaller live model when installed. Busy responses retry automatically. The host can test the agent privately with a desktop or phone microphone. With guest permission, the host can enable spoken English replies for approved calls, interrupt playback and resume human conversation. See [checks](docs/audits/LIVE-VOICE.md).
+
+**OUTREACH · Tested locally.** Published guest page and verified two-browser voice flow. Approval-triggered Gmail submission tested with a simulated provider. Live mailbox consent and configuration remain outstanding. See [checks](docs/audits/OUTREACH.md).
+
+**LOCAL-AI · Tested locally.** Six local AI workflows share job scheduling, personal review history, approved wording and export. Gmail delivery and live calls remain disconnected. See [checks](docs/audits/LOCAL-AI.md).
+
+**STUDIO-AGENTS · Tested locally.** Six rule-based review modes for current-page enquiries and deals. See [checks](docs/audits/STUDIO-AGENTS.md).
+
+**EMAIL-PREVIEW · Tested locally.** Review due follow-up templates for leads on the current page. Gmail delivery remains deferred. See [preview checks](docs/audits/EMAIL-PREVIEW.md).
+
+**STUDIO-01 · Tested locally.** Optional project intake, editable conversion defaults and delivery tracking for won deals. See [Studio checks](docs/audits/STUDIO.md).
+
 ## Account menu · 29 December 2026
 
 The avatar opens account details, workspace settings and sign-out. Local make verify-milestone passed 192 cases. See [checks](docs/audits/ATHENZ-IDENTITY.md).

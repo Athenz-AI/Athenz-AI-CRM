@@ -17,12 +17,13 @@ import {
 	type Workspace,
 } from "./api";
 import { RecordError } from "./RecordControls";
+import { brief, matches, StudioSetup } from "./Studio";
 
 type Scope = { workspace: Workspace; session: Session; kind: AccessKind };
 const Context = createContext<
 	(Scope & { definitions: Field[]; refetch: () => Promise<unknown> }) | null
 >(null);
-function useScope() {
+export function useScope() {
 	const value = useContext(Context);
 	if (!value) throw new Error("Record fields require a workspace");
 	return value;
@@ -63,7 +64,7 @@ export function RecordFields({
 }
 
 export function FieldSettings() {
-	const { workspace, kind, definitions, refetch } = useScope();
+	const { workspace, session, kind, definitions, refetch } = useScope();
 	const [editing, setEditing] = useState<Field | "new">();
 	const [open, setOpen] = useState(false);
 	if (workspace.role !== "ADMIN" && workspace.role !== "OWNER") return null;
@@ -94,6 +95,9 @@ export function FieldSettings() {
 						/>
 					) : (
 						<>
+							{(kind === "leads" || kind === "deals") && (
+								<StudioSetup workspace={workspace} session={session} />
+							)}
 							{definitions.map((field) => (
 								<div key={field.id} className="row">
 									<strong>
@@ -305,6 +309,7 @@ export function useNewRecordFields(
 	email: string,
 	kind: CustomerKind | "deals",
 	enabled: boolean,
+	source?: { id: string; version: number },
 ) {
 	const definitions = useQuery({
 		queryKey: ["fields", workspace, email, kind],
@@ -313,11 +318,41 @@ export function useNewRecordFields(
 		refetchOnWindowFocus: false,
 		refetchOnReconnect: false,
 	});
-	const inputs = fieldInputs(useId(), definitions.data ?? [], undefined, false);
+	const origin = useScope();
+	const shared = brief.filter(
+		(spec) =>
+			origin.definitions.some((f) => matches(f, spec)) &&
+			definitions.data?.some((f) => matches(f, spec)),
+	);
+	const copy =
+		enabled &&
+		kind === "deals" &&
+		origin.kind === "leads" &&
+		!!source &&
+		shared.length > 0;
+	const values = useValues(copy ? source : undefined);
+	const defaults = new Map<string, string>();
+	for (const spec of shared) {
+		const from = origin.definitions.find((f) => matches(f, spec));
+		const value = values.data?.find(
+			(v) => v.fieldId === from?.id && v.version === from?.version,
+		)?.value;
+		if (value && (spec.type !== "CHOICE" || spec.options.includes(value)))
+			defaults.set(spec.name, value);
+	}
+	const waiting = copy && !values.isSuccess;
+	const inputs = fieldInputs(
+		useId(),
+		definitions.data ?? [],
+		undefined,
+		false,
+		defaults,
+	);
 	return {
 		...inputs,
-		error: definitions.error,
-		pending: enabled && !definitions.isSuccess,
+		inputs: waiting ? null : inputs.inputs,
+		error: definitions.error ?? (copy ? values.error : null),
+		pending: waiting || (enabled && !definitions.isSuccess),
 	};
 }
 
@@ -326,6 +361,7 @@ function fieldInputs(
 	definitions: Field[],
 	values: ReturnType<typeof useValues> | undefined,
 	existing: boolean,
+	defaults?: Map<string, string>,
 ) {
 	const outdated = values?.data?.some(
 		(value) =>
@@ -349,7 +385,9 @@ function fieldInputs(
 	) : (
 		definitions.map((field) => {
 			const initial =
-				values?.data?.find((v) => v.fieldId === field.id)?.value ?? "";
+				values?.data?.find((v) => v.fieldId === field.id)?.value ??
+				defaults?.get(field.name) ??
+				"";
 			const props = {
 				id: `${prefix}-${field.id}`,
 				name: `field-${field.id}`,
@@ -385,7 +423,17 @@ function fieldInputs(
 							title="Up to 18 digits and 8 decimal places"
 						/>
 					) : (
-						<input {...props} maxLength={500} />
+						<input
+							{...props}
+							maxLength={500}
+							placeholder={
+								field.name === "Project brief"
+									? "Client goal, deliverables and constraints"
+									: field.name === "Budget with currency"
+										? "e.g. 5,000 USD"
+										: undefined
+							}
+						/>
 					)}
 				</label>
 			);
@@ -404,4 +452,37 @@ function fieldInputs(
 		return customFields;
 	}
 	return { inputs, pending, extract };
+}
+
+export function ProjectSummary({
+	record,
+}: {
+	record: { id: string; version: number };
+}) {
+	const { definitions } = useScope();
+	const fields = definitions.filter((f) =>
+		[
+			"Project type",
+			"Target launch",
+			"Delivery phase",
+			"Next milestone",
+			"Milestone date",
+		].includes(f.name),
+	);
+	const values = useValues(fields.length ? record : undefined);
+	if (!fields.length) return null;
+	if (values.isError) return <RecordError error={values.error} />;
+	if (values.isPending) return <p role="status">Loading project…</p>;
+	return (
+		<dl>
+			{fields.map((field) => (
+				<div key={field.id}>
+					<dt>{field.name}</dt>
+					<dd>
+						{values.data.find((v) => v.fieldId === field.id)?.value || "—"}
+					</dd>
+				</div>
+			))}
+		</dl>
+	);
 }

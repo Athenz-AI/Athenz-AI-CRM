@@ -28,6 +28,11 @@ service += (access / 'AccessService.java').read_text()
 service += (custom / 'FieldService.java').read_text()
 service += (pipeline / 'PipelineService.java').read_text()
 service += (deals / 'DealService.java').read_text()
+controller += (java.parent/'agents/AgentController.java').read_text()
+service += (java.parent/'agents/AgentService.java').read_text()
+controller += (java.parent/'agents/GmailController.java').read_text()
+service += (java.parent/'agents/GmailService.java').read_text()
+service += (java.parent/'agents/LiveConversation.java').read_text()
 output = root / 'packages/api-contract/openapi.json'
 text = {'type': 'string'}
 uuid = dict(text, format='uuid')
@@ -171,7 +176,32 @@ for model, fields in customer_fields.items():
     schemas[model+'Edit']['required'] = required + ['version']
     schemas[model+'View'] = record(id=uuid, **fields, ownerId=nullable_uuid, version=version,
                                    createdAt=dict(text, format='date-time'), archivedAt=nullable_timestamp)
+agent_mode = dict(text, enum=['ENQUIRY','EMAIL','VOICE','PROPOSAL','PROJECT','HANDOVER'])
+schemas['AgentActivity'] = record(id=uuid,record=uuid,title=text,mode=text,status=text,dueAt=dict(text,format='date-time'),version=version)
+schemas['VoiceTurn']=record(pcm=dict(text,maxLength=640000),context=dict(text,maxLength=1200),consent={'type':'boolean'})
+schemas['VoiceAnswer']=record(heard=text,reply=text,wav=text,handoff={'type':'boolean'})
+schemas['AgentAudio'] = record(wav=text)
+schemas['AgentRequest'] = record(mode=agent_mode,version=version,delayMinutes={'type':'integer','minimum':0,'maximum':10080})
+schemas['AgentReview'] = record(mode=agent_mode,decision=dict(text,enum=['APPROVED','REJECTED','CANCELLED']),draft=dict(text,maxLength=3000))
+schemas['AgentRun'] = record(id=uuid,status=dict(text,enum=['QUEUED','RUNNING','REVIEW','APPROVED','REJECTED','CANCELLED','FAILED']),
+    draft=text,revision=text,version=version,dueAt=dict(text,format='date-time'),createdAt=dict(text,format='date-time'),model=text,tokens={'type':'integer'})
+schemas['MailStatus']=record(available={'type':'boolean'},connected={'type':'boolean'},sender=text)
+schemas['MailLink']=record(url=text)
+schemas['MailApproval']=record(draft=dict(text,maxLength=3000),recipient=email,evidence=dict(text,minLength=8,maxLength=300))
+schemas['Delivery']=record(state=text,recipient=text)
 routes = [
+    ('POST','/workspaces/{id}/agents/{record}/{run}/conversation','converse','VoiceTurn',ref('VoiceAnswer')),
+    ('GET','/workspaces/{id}/gmail','mailbox',None,ref('MailStatus')),
+    ('POST','/workspaces/{id}/gmail/connect','connectMailbox',None,ref('MailLink')),
+    ('GET','/gmail/callback','gmailCallback',None,None),
+    ('DELETE','/workspaces/{id}/gmail','disconnectMailbox',None,None),
+    ('GET','/workspaces/{id}/agents/{record}/{run}/email','delivery',None,ref('Delivery')),
+    ('POST','/workspaces/{id}/agents/{record}/{run}/email','approveFollowUp','MailApproval',ref('Delivery')),
+    ('GET','/workspaces/{id}/agents','agentActivity',None,dict(collection('AgentActivity'),maxItems=30)),
+    ('POST','/workspaces/{id}/agents/{record}/{run}/voice','renderVoice',None,ref('AgentAudio')),
+    ('GET','/workspaces/{id}/agents/{record}','agentHistory',None,dict(collection('AgentRun'),maxItems=20)),
+    ('POST','/workspaces/{id}/agents/{record}','startAgent','AgentRequest',ref('AgentRun')),
+    ('POST','/workspaces/{id}/agents/{record}/{run}','reviewAgent','AgentReview',ref('AgentRun')),
     ('GET', '/session', 'session', None, ref('Session')),
     ('POST', '/workspaces', 'create', 'Create', ref('Created')),
     ('GET', '/workspaces/{id}/members', 'members', None, collection('Member')),
@@ -250,6 +280,8 @@ for verb, path, action, body, response in routes:
         args.extend([parameter('pipelineId','query',uuid), parameter('stageId','query',uuid)])
     if action == 'dealHistory':
         args.append(parameter('after','query',dict(version,description='Return up to 100 events older than this version, newest first.')))
+    if action == 'agentHistory':
+        args.append(dict(parameter('mode','query',agent_mode),required=True))
     if action == 'session':
         args.append(parameter('focus', 'query', uuid))
     if action == 'members':
@@ -258,10 +290,13 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
+        if action not in {'converse','approveFollowUp','reviewAgent','editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
+    if action=='gmailCallback':
+        args.extend(dict(parameter(k,'query',text),required=True) for k in ('code','state'))
+        success={'303':{'description':'Return to CRM'}}
     op['responses'] = dict(success, default=dict(json_body(ref('Error')), description='Request denied or failed'))
     if action == 'createLead':
         op['responses']['201'] = op['responses'].pop('200')

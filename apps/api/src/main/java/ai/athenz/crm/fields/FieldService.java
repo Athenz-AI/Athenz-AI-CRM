@@ -26,7 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class FieldService {
     record FieldDraft(String name,String type,Boolean required,List<String> options) {}
     record FieldEdit(String name,String type,Boolean required,List<String> options,Long version) {}
-    record FieldView(UUID id,String name,String type,boolean required,List<String> options,long version) {}
+    public record FieldView(UUID id,String name,String type,boolean required,List<String> options,long version) {}
     public record FieldValue(UUID fieldId,Long version,String value) {}
     private record Receipt(UUID id,byte[] fingerprint) {}
     private static final Set<String> KINDS = Set.of("leads","accounts","contacts","deals");

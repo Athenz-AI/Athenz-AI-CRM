@@ -13,6 +13,7 @@ import {
 } from "./api";
 import { Conversion } from "./Conversion";
 import { FieldDetails, FieldSettings, useFieldInputs } from "./Fields";
+import { FollowUpAgent } from "./FollowUpAgent";
 import {
 	ArchiveRecord,
 	RecordEmpty,
@@ -431,6 +432,7 @@ export function Leads({
 			</div>
 			{notice && <p role="status">{notice}</p>}
 			<RecordFilterControls pages={pages} canSeeUnassigned={canSeeUnassigned} />
+			{rows.isSuccess && <FollowUpAgent leads={visible} />}
 			{showForm && (
 				<form
 					className="panel lead-form"

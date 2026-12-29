@@ -17,7 +17,12 @@ import {
 	type Workspace,
 } from "./api";
 import { useCustomerPicker, usePipelinePages } from "./Conversion";
-import { FieldDetails, useFieldInputs } from "./Fields";
+import {
+	FieldDetails,
+	FieldSettings,
+	ProjectSummary,
+	useFieldInputs,
+} from "./Fields";
 import {
 	ArchiveRecord,
 	RecordError,
@@ -46,25 +51,30 @@ export function Deals({ workspace, session }: Scope) {
 	const pipelines = usePipelinePages(workspace.id, session);
 	const [pipelineId, setPipeline] = useState("");
 	const [stageId, setStage] = useState("");
-	const [board, setBoard] = useState(false);
+	const [view, setView] = useState<"table" | "board" | "projects">("table");
 	const [create, setCreate] = useState(false);
 	const [notice, setNotice] = useState("");
 	const [selected, select] = useState<Selection>();
 	const available = pipelines.data?.pages.flat() ?? [];
 	const pipeline = available.find((p) => p.id === pipelineId) ?? available[0];
+	const projects = view === "projects";
+	const won = pipeline?.stages.filter((s) => s.outcome === "WON") ?? [];
+	const filter = projects
+		? (won.find((s) => s.id === stageId) ?? won[0])?.id
+		: stageId;
 	const admin = ["OWNER", "ADMIN"].includes(workspace.role);
 	const scope = ["deals", workspace.id, session.email];
 	const rows = useQuery({
-		queryKey: [...scope, pipeline?.id, stageId, pages.filters],
+		queryKey: [...scope, pipeline?.id, filter, pages.filters],
 		queryFn: ({ signal }) =>
 			api.deals(
 				workspace.id,
 				pages.filters,
 				pipeline?.id ?? "",
-				stageId,
+				filter ?? "",
 				signal,
 			),
-		enabled: !!pipeline,
+		enabled: !!pipeline && filter !== undefined,
 		refetchInterval: 30000,
 		gcTime: 0,
 	});
@@ -95,7 +105,10 @@ export function Deals({ workspace, session }: Scope) {
 	return (
 		<section aria-label="Deals" className="lead-section">
 			<div className="lead-toolbar">
-				<h2>Deals</h2>
+				<div className="page-title">
+					<h2>Deals</h2>
+				</div>
+				<FieldSettings />
 				<button
 					type="button"
 					className="primary"
@@ -142,15 +155,16 @@ export function Deals({ workspace, session }: Scope) {
 				<label>
 					Filter by stage
 					<select
-						value={stageId}
+						value={filter ?? ""}
+						disabled={projects && won.length <= 1}
 						onChange={(e) => {
 							setStage(e.target.value);
 							pages.setFilters(pages.filters);
 							select(undefined);
 						}}
 					>
-						<option value="">All stages</option>
-						{pipeline.stages.map((s) => (
+						{!projects && <option value="">All stages</option>}
+						{(projects ? won : pipeline.stages).map((s) => (
 							<option key={s.id} value={s.id}>
 								{s.name}
 							</option>
@@ -160,24 +174,46 @@ export function Deals({ workspace, session }: Scope) {
 				<RecordFilterControls pages={pages} canSeeUnassigned={admin} />
 			</div>
 			<div className="record-actions view-options">
-				<button
-					type="button"
-					aria-pressed={!board}
-					onClick={() => setBoard(false)}
-				>
-					<Table2 /> Table
-				</button>
-				<button
-					type="button"
-					aria-pressed={board}
-					onClick={() => setBoard(true)}
-				>
-					<Columns3 /> Kanban
-				</button>
+				{(
+					[
+						["table", Table2, "Table"],
+						["board", Columns3, "Kanban"],
+						["projects", BriefcaseBusiness, "Projects"],
+					] as const
+				).map(([key, Icon, label]) => (
+					<button
+						key={key}
+						type="button"
+						aria-pressed={view === key}
+						onClick={() => {
+							if (projects !== (key === "projects")) {
+								pages.setFilters(pages.filters);
+								setStage("");
+								select(undefined);
+								setCreate(false);
+								setNotice("");
+							}
+							setView(key);
+						}}
+					>
+						<Icon />
+						{label}
+					</button>
+				))}
 			</div>
 			{notice && <p role="status">{notice}</p>}
 			{create && <NewDeal {...context} />}
-			{rows.isPending && <p role="status">Loading deals…</p>}
+			{projects && (
+				<p className="studio-note">
+					Won work in this pipeline. Open a project and edit the deal to update
+					delivery milestones.
+				</p>
+			)}
+			{filter === undefined ? (
+				<p>No won stage in this pipeline.</p>
+			) : (
+				rows.isPending && <p role="status">Loading deals…</p>
+			)}
 			<RecordError error={rows.error} />
 			{selected && records.some((d) => d.id === selected.record.id) && (
 				<DealPanel
@@ -188,7 +224,28 @@ export function Deals({ workspace, session }: Scope) {
 				/>
 			)}
 			{rows.isSuccess &&
-				(board ? (
+				(projects ? (
+					<div className="studio-projects">
+						{records.length === 0 ? (
+							<p>No won projects match this page.</p>
+						) : (
+							records.map((d) => (
+								<article className="panel" key={d.id}>
+									<h3>{d.title}</h3>
+									<p>{closing(d)}</p>
+									<ProjectSummary record={d} />
+									<button
+										type="button"
+										aria-label={`Open project ${d.title}`}
+										onClick={() => open(d)}
+									>
+										Open project
+									</button>
+								</article>
+							))
+						)}
+					</div>
+				) : view === "board" ? (
 					<Board pipeline={pipeline} rows={records} open={open} />
 				) : records.length ? (
 					<div className="panel deal-table">

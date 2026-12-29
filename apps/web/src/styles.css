@@ -1227,8 +1227,8 @@ dialog .primary {
 		min-height: 133px;
 	}
 	.sidebar-glass .workspace-views button {
-		min-height: 36px;
-		padding-block: 6px;
+		min-height: 30px;
+		padding-block: 3px;
 	}
 	.workspace-actions {
 		padding-top: 4px;
@@ -1284,7 +1284,7 @@ dialog .primary {
 		grid-column: 1 / -1;
 		grid-row: 2;
 		display: grid;
-		grid-template-columns: repeat(6, minmax(0, 1fr));
+		grid-template-columns: repeat(7, minmax(0, 1fr));
 		padding: 0;
 	}
 	.workspace-views button {

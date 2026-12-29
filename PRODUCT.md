@@ -2,11 +2,11 @@
 
 ## Platform
 
-Responsive web application for sales teams sharing a workspace. The browser and Spring API share an origin. Keycloak handles authentication.
+Responsive web application for ATHENZ Studio, a freelance team building products, websites, CRM systems and IoT solutions for clients. The browser and Spring API share an origin. Keycloak handles authentication.
 
 ## Workflows
 
-Representatives capture, qualify and convert leads, maintain accounts and contacts, and move deals through stages. Workspace managers handle access, field definitions and pipelines. Permissions determine visible records and controls.
+Studio members capture, qualify and convert leads, maintain accounts and contacts, and move deals through stages. An optional Studio template carries the brief, budget and target launch into conversion. Won deals appear in Projects for delivery through handover and support. Workspace managers handle access, field definitions and pipelines. Permissions determine visible records and controls.
 
 ## Interaction requirements
 

@@ -36,14 +36,14 @@ public class HttpBoundary extends OncePerRequestFilter {
         res.setHeader("X-Request-ID", requestId.toString());
         res.setHeader("Cache-Control", "private, no-store");
         res.setHeader("Referrer-Policy", "no-referrer");
-        res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        res.setHeader("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
         res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; "
-                + "img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; "
+                + "img-src 'self' data:; font-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; media-src 'self' blob:; base-uri 'none'; "
                 + "frame-ancestors 'none'; form-action 'self'");
         MDC.put("request_id",requestId.toString());
         try {
             if (req.getRequestURI().startsWith("/v1/") &&
-                    (req.getContentLengthLong() > 16384 || req.getHeader("Transfer-Encoding") != null)) {
+                    (req.getContentLengthLong() > (req.getRequestURI().matches("/v1/workspaces/[0-9a-f-]{36}/agents/[0-9a-f-]{36}/[0-9a-f-]{36}/conversation") ? 650000 : 16384) || req.getHeader("Transfer-Encoding") != null)) {
                 error(req,res,413);
                 return;
             }
