@@ -19,7 +19,12 @@ python3 - "$temp/realm.json" <<'PY'
 import json,sys
 with open('infra/docker/crm-realm.json') as f: realm=json.load(f)
 realm['users']=[]
-with open('infra/identity/google.json') as f: realm['identityProviders']=[json.load(f)]
+with open('infra/identity/google.json') as f: provider=json.load(f)
+assert provider['trustEmail'] is True and provider['config']['syncMode']=='FORCE'
+assert provider['config']['filteredByClaim']=='true'
+assert provider['config']['claimFilterName']=='email_verified'
+assert provider['config']['claimFilterValue']=='^true$'
+realm['identityProviders']=[provider]
 with open(sys.argv[1],'w') as f: json.dump(realm,f)
 PY
 # Do not pass the development realm secret into the disposable realm.
@@ -86,6 +91,7 @@ try {
   const auth = observed.find(u=>u.href.startsWith(issuer+'/protocol/openid-connect/auth?'));
   assert(auth);
   assert.equal(auth.searchParams.get('kc_idp_hint'),'google');
+  assert.equal(auth.searchParams.get('max_age'),'0');
   assert.equal(auth.searchParams.get('code_challenge_method'),'S256');
   assert(auth.searchParams.get('state') && auth.searchParams.get('nonce'));
   const google = observed.at(-1);

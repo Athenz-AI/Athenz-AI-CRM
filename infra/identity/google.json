@@ -2,7 +2,6 @@
   "alias": "google",
   "providerId": "google",
   "enabled": true,
-  "trustEmail": false,
   "storeToken": false,
   "linkOnly": false,
   "firstBrokerLoginFlowAlias": "first broker login",
@@ -11,6 +10,10 @@
     "clientSecret": "${GOOGLE_CLIENT_SECRET}",
     "defaultScope": "openid email profile",
     "hideOnLoginPage": "true",
-    "syncMode": "IMPORT"
-  }
+    "syncMode": "FORCE",
+    "filteredByClaim": "true",
+    "claimFilterName": "email_verified",
+    "claimFilterValue": "^true$"
+  },
+  "trustEmail": true
 }

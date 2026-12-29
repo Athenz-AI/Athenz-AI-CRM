@@ -252,7 +252,7 @@ async function request<T>(
 				)
 				? validation.data
 				: undefined,
-			response.status === 401 &&
+			(response.status === 401 || response.status === 403) &&
 				response.headers.get("X-CRM-Google-Login") === "enabled",
 		);
 	}

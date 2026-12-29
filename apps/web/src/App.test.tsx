@@ -386,3 +386,25 @@ it("offers a fixed Google broker link only when the server enables it", async ()
 		screen.getByRole("link", { name: "Sign in" }).getAttribute("href"),
 	).toBe("/oauth2/authorization/keycloak");
 });
+
+it("offers fresh sign-in instead of retrying a forbidden session", async () => {
+	vi.stubGlobal(
+		"fetch",
+		async () =>
+			new Response(null, {
+				status: 403,
+				headers: { "X-CRM-Google-Login": "enabled" },
+			}),
+	);
+	mount();
+	expect((await screen.findByRole("alert")).textContent).toContain(
+		"verified work email",
+	);
+	expect(
+		screen
+			.getByRole("link", { name: "Continue with Google" })
+			.getAttribute("href"),
+	).toBe("/oauth2/authorization/keycloak?provider=google");
+	expect(screen.queryByText("Connection interrupted")).toBeNull();
+	expect(screen.queryByText("Try again")).toBeNull();
+});

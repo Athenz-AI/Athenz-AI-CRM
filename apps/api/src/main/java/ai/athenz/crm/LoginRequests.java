@@ -19,7 +19,11 @@ final class LoginRequests implements OAuth2AuthorizationRequestResolver {
         google = new DefaultOAuth2AuthorizationRequestResolver(clients, "/oauth2/authorization");
         google.setAuthorizationRequestCustomizer(builder -> {
             OAuth2AuthorizationRequestCustomizers.withPkce().accept(builder);
-            builder.additionalParameters(params -> params.put("kc_idp_hint", "google"));
+            builder.additionalParameters(params -> {
+                params.put("kc_idp_hint", "google");
+                // A stale Keycloak SSO session may still carry an unverified email.
+                params.put("max_age", "0");
+            });
         });
     }
 

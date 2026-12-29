@@ -1,5 +1,9 @@
 # Engineering handoff · 28 December 2026
 
+## Google verification recovery
+
+The local Google broker now refreshes email verification on sign-in. Existing denied sessions require a new Google sign-in. See [checks](docs/audits/GOOGLE-LOGIN.md).
+
 ## Google sign-in · 29 December 2026
 
 Optional Google login through Keycloak passed the [local redirect check](docs/audits/GOOGLE-LOGIN.md). Google returned its sign-in screen for the configured local client. Interactive consent and token exchange remain untested. Other environments default to disabled until [provider configuration](infra/identity/README.md).

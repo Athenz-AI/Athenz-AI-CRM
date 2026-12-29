@@ -7,3 +7,11 @@ The automated release suite uses no live Google account or client. See infra/ide
 ## Local activation
 
 The local realm was backed up before provisioning. The client matched the registered localhost broker callback. The temporary setup service was removed, and a new token request with its credentials failed as expected. A separate browser check verified the enabled button and the live authorization endpoint returned the Google sign-in page. Account consent, token exchange and account linking still require an interactive Google login. Production configuration was unchanged.
+
+## Recovery after a denied session
+
+An existing Google-linked identity had an email but its verified flag was false. The prior provider configuration disabled email trust and imported only once. The local Google provider and template now require a true email_verified claim, trust that claim and refresh on subsequent broker logins. No account was manually marked verified. The CRM still rejects unverified sessions.
+
+An isolated check with the installed Keycloak 26.8.4 Google provider rejected absent and false claims and refreshed a synthetic unverified identity on a true claim. The browser now presents fresh login links on session denial. The Google shortcut requests fresh authentication. A real user must sign in again to obtain new claims.
+
+The recovery release run passed 42 Java unit, 99 integration, 38 frontend and 12 Chromium tests, plus both smoke checks.

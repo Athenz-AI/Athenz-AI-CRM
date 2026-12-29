@@ -19,6 +19,12 @@ class Security {
                 .requestMatchers(org.springframework.http.HttpMethod.HEAD, "/", "/index.html", "/assets/**").permitAll()
                 .requestMatchers("/v1/**").authenticated()
                 .anyRequest().denyAll())
+            .headers(h -> h.addHeaderWriter((req,res) -> {
+                if (googleLogin && "/v1/session".equals(req.getRequestURI())
+                        && (res.getStatus() == 401 || res.getStatus() == 403)) {
+                    res.setHeader("X-CRM-Google-Login", "enabled");
+                }
+            }))
             .requestCache(c -> c.disable())
             .csrf(c -> c.csrfTokenRepository(csrf))
             .oauth2Login(o -> o
@@ -31,12 +37,7 @@ class Security {
                 })
                 .failureHandler((req,res,e) -> HttpBoundary.error(req,res,401)))
             .exceptionHandling(e -> e
-                .authenticationEntryPoint((req,res,ex) -> {
-                    if (googleLogin && "/v1/session".equals(req.getRequestURI())) {
-                        res.setHeader("X-CRM-Google-Login", "enabled");
-                    }
-                    HttpBoundary.error(req,res,401);
-                })
+                .authenticationEntryPoint((req,res,ex) -> HttpBoundary.error(req,res,401))
                 .accessDeniedHandler((req,res,ex) -> HttpBoundary.error(req,res,403)))
             .logout(l -> l.logoutSuccessHandler((req,res,a) -> res.setStatus(204)))
             .build();

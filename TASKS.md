@@ -1,5 +1,7 @@
 # Engineering tracker
 
+**AUTH-GOOGLE-02 · Recovery.** Require verified Google claims on sign-in and provide a fresh login path after a forbidden session. See [checks](docs/audits/GOOGLE-LOGIN.md).
+
 **AUTH-GOOGLE · Locally tested.** Add optional brokered sign-in. Local client activation reached the Google sign-in screen. Interactive login and staging acceptance remain open. See [evidence](docs/audits/GOOGLE-LOGIN.md).
 
 **UI-ATHENZ · Verified locally.** Apply the light ATHENZ identity to all six workspace sections and both sign-in surfaces. See [review](docs/audits/ATHENZ-IDENTITY.md).

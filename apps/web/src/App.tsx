@@ -162,17 +162,33 @@ export function App() {
 			</main>
 		);
 	if (session.isError) {
+		const denied =
+			session.error instanceof ApiError && session.error.status === 403;
 		const login =
-			session.error instanceof ApiError && session.error.status === 401;
+			denied ||
+			(session.error instanceof ApiError && session.error.status === 401);
 		return (
 			<main className="entry">
 				<div className="welcome">
 					<Brand />
 					<div>
-						<h1>{login ? "Sign in" : "Connection interrupted"}</h1>
+						<h1>
+							{denied
+								? "Access denied"
+								: login
+									? "Sign in"
+									: "Connection interrupted"}
+						</h1>
 						{login ? (
 							<>
-								<p>Use your work account to access your sales workspace.</p>
+								{denied ? (
+									<p role="alert">
+										Sign in again with a verified work email. If access is still
+										denied, contact your administrator.
+									</p>
+								) : (
+									<p>Use your work account to access your sales workspace.</p>
+								)}
 								<a className="primary" href="/oauth2/authorization/keycloak">
 									Sign in <ArrowRight />
 								</a>
