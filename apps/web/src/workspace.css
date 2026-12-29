@@ -1327,3 +1327,14 @@ dialog::backdrop {
 		grid-column: 1 / -1;
 	}
 }
+.welcome .google-login {
+	margin-top: 12px;
+	width: 100%;
+	min-height: 52px;
+	gap: 12px;
+	font-size: 1rem;
+	font-weight: 600;
+}
+.welcome .google-login img {
+	object-fit: contain;
+}

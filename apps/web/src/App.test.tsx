@@ -365,3 +365,24 @@ it("searches and sorts the loaded page without changing the server order or cros
 	await user.click(screen.getByRole("button", { name: "West" }));
 	expect(screen.queryByText("Zed")).toBeNull();
 });
+
+it("offers a fixed Google broker link only when the server enables it", async () => {
+	vi.stubGlobal(
+		"fetch",
+		async () =>
+			new Response(null, {
+				status: 401,
+				headers: { "X-CRM-Google-Login": "enabled" },
+			}),
+	);
+	mount();
+	const link = await screen.findByRole("link", {
+		name: "Continue with Google",
+	});
+	expect(link.getAttribute("href")).toBe(
+		"/oauth2/authorization/keycloak?provider=google",
+	);
+	expect(
+		screen.getByRole("link", { name: "Sign in" }).getAttribute("href"),
+	).toBe("/oauth2/authorization/keycloak");
+});

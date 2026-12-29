@@ -1,5 +1,9 @@
 # Engineering handoff · 28 December 2026
 
+## Google sign-in · 29 December 2026
+
+Optional Google login through Keycloak passed the [local redirect check](docs/audits/GOOGLE-LOGIN.md). It remains disabled until [provider configuration](infra/identity/README.md). No live sign-in or deployment.
+
 ## ATHENZ redesign · 29 December 2026
 
 The light interface and Keycloak theme passed the local release gate with 189 cases. See [identity review](docs/audits/ATHENZ-IDENTITY.md). The earlier Cloudflare package predates this UI. M1 remains open.

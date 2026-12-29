@@ -210,6 +210,7 @@ export class ApiError extends Error {
 		readonly status: number,
 		request?: string,
 		readonly detail?: { field: string; message: string },
+		readonly googleLogin = false,
 	) {
 		const messages: Record<number, string> = {
 			400: "Check the details and try again.",
@@ -251,6 +252,8 @@ async function request<T>(
 				)
 				? validation.data
 				: undefined,
+			response.status === 401 &&
+				response.headers.get("X-CRM-Google-Login") === "enabled",
 		);
 	}
 	const result = schema.safeParse(

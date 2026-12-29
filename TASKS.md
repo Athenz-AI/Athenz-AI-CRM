@@ -1,5 +1,7 @@
 # Engineering tracker
 
+**AUTH-GOOGLE · Locally tested.** Add optional brokered sign-in. Google client activation and staging acceptance remain open. See [evidence](docs/audits/GOOGLE-LOGIN.md).
+
 **UI-ATHENZ · Verified locally.** Apply the light ATHENZ identity to all six workspace sections and both sign-in surfaces. See [review](docs/audits/ATHENZ-IDENTITY.md).
 
 **OPS-CF-01 · Locally verified.** Bundle the CRM, isolate migration privileges and exercise a single private origin. Cloudflare staging and recovery evidence remain open. See [checks](docs/audits/CLOUDFLARE.md).

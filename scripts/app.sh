@@ -5,6 +5,7 @@ source scripts/tooling-env.sh
 source scripts/local-env.sh
 mkdir -p .local
 if [[ "$1" == test-e2e && ${CRM_PACKAGED:-} == true ]]; then
+  export CRM_GOOGLE_LOGIN=false
   export SERVER_PORT=5174 PLAYWRIGHT_BASE_URL=http://localhost:5174
 fi
 if curl -s --max-time 2 http://127.0.0.1:$SERVER_PORT -o /dev/null; then

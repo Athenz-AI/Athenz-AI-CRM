@@ -59,6 +59,7 @@ verify-milestone: contract lint typecheck test-security
 release: verify-milestone
 	cd apps/api/target && sha256sum crm-*.jar > SHA256SUMS
 	scripts/release-smoke.sh
+	scripts/google-smoke.sh
 
 test-ai-eval test-load backup restore-test:
 	@echo "Unavailable at M0. See ROADMAP.md for evaluation, recovery (M3) and representative capacity gates (M5)." >&2

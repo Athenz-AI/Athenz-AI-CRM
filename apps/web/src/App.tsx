@@ -176,6 +176,21 @@ export function App() {
 								<a className="primary" href="/oauth2/authorization/keycloak">
 									Sign in <ArrowRight />
 								</a>
+								{session.error instanceof ApiError &&
+									session.error.googleLogin && (
+										<a
+											className="secondary google-login"
+											href="/oauth2/authorization/keycloak?provider=google"
+										>
+											<img
+												src="/assets/google-g.png"
+												width="20"
+												height="20"
+												alt=""
+											/>
+											Continue with Google
+										</a>
+									)}
 								<small>
 									<ShieldCheck /> Your identity provider handles sign-in.
 								</small>

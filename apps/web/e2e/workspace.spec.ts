@@ -346,6 +346,17 @@ test("public shell keeps private APIs and server configuration inaccessible", as
 	expect(session.status()).toBe(401);
 	expect(session.headers()["cache-control"]).toContain("no-store");
 	if (process.env.CRM_PACKAGED === "true") {
+		expect(session.headers()["x-crm-google-login"]).toBeUndefined();
+		const disabled = await request.get(
+			"/oauth2/authorization/keycloak?provider=google",
+			{ maxRedirects: 0 },
+		);
+		expect(disabled.status()).toBe(302);
+		expect(
+			new URL(disabled.headers().location ?? "").searchParams.has(
+				"kc_idp_hint",
+			),
+		).toBe(false);
 		expect((await request.get("/application.properties")).ok()).toBe(false);
 		expect(shell.headers()["content-security-policy"]).toContain(
 			"frame-ancestors 'none'",
