@@ -11,6 +11,7 @@ import {
 	type Session,
 	type Workspace,
 } from "./api";
+import { Conversion } from "./Conversion";
 import { FieldDetails, FieldSettings, useFieldInputs } from "./Fields";
 import {
 	ArchiveRecord,
@@ -573,6 +574,9 @@ export function Leads({
 										</span>
 									</p>
 									<StatusBadge>Unverified</StatusBadge>
+									{lead.converted && (
+										<StatusBadge tone="success">Converted</StatusBadge>
+									)}
 									{lead.archivedAt && <StatusBadge>Archived</StatusBadge>}
 									{lead.ownerId === null && (
 										<StatusBadge>Unassigned</StatusBadge>
@@ -582,7 +586,7 @@ export function Leads({
 									)}
 								</div>
 								<div className="record-tools">
-									{!lead.archivedAt && !lead.merged && (
+									{!lead.archivedAt && !lead.merged && !lead.converted && (
 										<DuplicateReview
 											workspace={workspace.id}
 											session={session}
@@ -613,6 +617,14 @@ export function Leads({
 										<p>{lead.provenance}</p>
 									</details>
 									<FieldDetails record={lead} />
+									{!lead.merged && (!lead.archivedAt || lead.converted) && (
+										<Conversion
+											lead={lead}
+											workspace={workspace.id}
+											session={session}
+											onChanged={changed}
+										/>
+									)}
 									{!lead.archivedAt && !lead.merged && (
 										<LeadLifecycle
 											workspace={workspace.id}

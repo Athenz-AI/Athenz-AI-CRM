@@ -1,5 +1,11 @@
 # Cloudflare staging candidate
 
+## Integration with M1-009
+
+The first merged run timed out when the revocation test looked for a workspace on the first page after reload. The test now follows workspace pagination. The full rerun passed 42 Java unit, 99 integration, 36 frontend and 11 Chromium tests. The production smoke test passed through V15. The merged log is .local/merged-release.log. M1-010 through M1-018 remain open.
+
+## Original M1-007 candidate
+
 Local release gate passed. Customer release is blocked. The implementation covers the CRM through M1-007. The remaining M1-008 through M1-018 tasks include conversion, deals and data transfer. See M1-ACCEPTANCE.md and ROADMAP.md for outstanding work.
 
 - `make release` ran the full milestone gate. All 42 Java unit, 80 PostgreSQL integration, 33 frontend and 9 Chromium cases passed without skips. JaCoCo measured 94.73% line and 78.64% branch coverage. The Chromium suite used the packaged frontend, local Keycloak and synthetic accounts.

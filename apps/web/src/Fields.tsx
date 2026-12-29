@@ -10,6 +10,7 @@ import {
 import {
 	type AccessKind,
 	api,
+	type CustomerKind,
 	type Field,
 	type FieldValue,
 	type Session,
@@ -294,10 +295,39 @@ export function FieldDetails({
 }
 
 export function useFieldInputs(record?: { id: string; version: number }) {
-	const prefix = useId();
 	const { definitions } = useScope();
 	const values = useValues(record);
-	const outdated = values.data?.some(
+	return fieldInputs(useId(), definitions, values, !!record);
+}
+
+export function useNewRecordFields(
+	workspace: string,
+	email: string,
+	kind: CustomerKind | "deals",
+	enabled: boolean,
+) {
+	const definitions = useQuery({
+		queryKey: ["fields", workspace, email, kind],
+		queryFn: ({ signal }) => api.fields(workspace, kind, signal),
+		enabled,
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+	});
+	const inputs = fieldInputs(useId(), definitions.data ?? [], undefined, false);
+	return {
+		...inputs,
+		error: definitions.error,
+		pending: enabled && !definitions.isSuccess,
+	};
+}
+
+function fieldInputs(
+	prefix: string,
+	definitions: Field[],
+	values: ReturnType<typeof useValues> | undefined,
+	existing: boolean,
+) {
+	const outdated = values?.data?.some(
 		(value) =>
 			!definitions.some(
 				(field) =>
@@ -305,13 +335,13 @@ export function useFieldInputs(record?: { id: string; version: number }) {
 			),
 	);
 	const pending =
-		!!record && definitions.length > 0 && (!values.isSuccess || !!outdated);
+		existing && definitions.length > 0 && (!values?.isSuccess || !!outdated);
 	const inputs = pending ? (
 		outdated ? (
 			<p role="alert">
 				Field definitions changed. Refresh before editing this record.
 			</p>
-		) : values.error ? (
+		) : values?.error ? (
 			<RecordError error={values.error} />
 		) : (
 			<p role="status">Loading values…</p>
@@ -319,7 +349,7 @@ export function useFieldInputs(record?: { id: string; version: number }) {
 	) : (
 		definitions.map((field) => {
 			const initial =
-				values.data?.find((v) => v.fieldId === field.id)?.value ?? "";
+				values?.data?.find((v) => v.fieldId === field.id)?.value ?? "";
 			const props = {
 				id: `${prefix}-${field.id}`,
 				name: `field-${field.id}`,

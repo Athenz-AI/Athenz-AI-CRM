@@ -78,8 +78,21 @@ test("separate OIDC sessions create, invite, join and revoke", async ({
 		expect((await invitee.request.get(path)).status()).toBe(403);
 		expect((await invitee.request.get(`${path}?q=bob`)).status()).toBe(403);
 		await page.reload();
+		// Reload resets the cursor. A shared development database may span many pages.
+		const navigation = page.getByRole("navigation", { name: "Workspaces" });
+		const workspace = navigation.getByRole("button", { name, exact: true });
+		const next = navigation.getByRole("button", { name: "Next workspaces" });
 		await page.getByRole("complementary").hover();
-		await page.getByRole("button", { name }).click();
+		while (!(await workspace.count()) && (await next.count())) {
+			const response = page.waitForResponse((res) =>
+				res.url().includes("/v1/session?after="),
+			);
+			await next.click();
+			expect((await response).ok()).toBe(true);
+			await expect(navigation).toBeVisible();
+			await page.getByRole("complementary").hover();
+		}
+		await workspace.click();
 		const revoke = page.getByRole("button", {
 			name: `Revoke access for ${email}`,
 		});

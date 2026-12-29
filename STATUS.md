@@ -2,7 +2,27 @@
 
 ## Cloudflare staging candidate
 
-Local `make release` passed 164 cases and the production smoke test. M1 remains open. No live deployment or customer release. See the [audit](docs/audits/CLOUDFLARE.md) and [runbook](infra/cloudflare/README.md).
+After integrating M1-009, local `make release` passed 188 cases and the production smoke test through V15. M1 remains open. No live deployment or customer release. See the [audit](docs/audits/CLOUDFLARE.md) and [runbook](infra/cloudflare/README.md).
+
+## M1-008 · Qualification and transactional conversion
+
+V14 adds versioned qualification and atomic conversion to an authorized account, contact and one deal. The conversion receipt preserves the original lead and filters linked IDs according to current access. Canonical merge protection, replay, rollback, audit reconciliation and responsive browser regressions passed.
+
+The full local gate passed 170 tests with zero failures or skips. Earlier browser failures are recorded in the acceptance evidence. Eight of 18 M1 tasks are verified. Next is M1-009 deal lifecycle and atomic stage moves, followed by activities and follow-up tasks. M0 remains the last accepted milestone.
+
+## Synchronization checkpoint
+
+Local conversion commit `987e76e` and remote UI and Keycloak commit `c307f9a` are the two parents of this integration. The lead card retains the remote record tools layout and shows conversion actions and receipt details. Converted sources stay excluded from merge actions.
+
+The merged gate passed 173 tests with zero failures or skips in a fresh synthetic stack using alternate loopback ports. The existing development data and Keycloak realm stayed in place. The remote commit's hosted run timed out in the custom fields browser journey. All nine browser journeys passed locally on the merged revision. Existing local Keycloak realms imported before the port change need the 5174 callback described in [the infrastructure guide](infra/README.md).
+
+GitHub Actions passed on merge commit `445a6a4`. [Hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52307217241).
+
+## M1-009 · Deal lifecycle and stage history
+
+V15 and the deal API support creation, edits, archival, stage moves, owner assignment, sharing and typed custom fields. Table and Kanban views expose record detail and stage history. Stage moves commit together with required closing fields and the audit trail.
+
+The full isolated gate passed 184 tests with zero failures or skips. Selecting a section now dismisses the temporary sidebar overlay so it cannot intercept the next content action. The merge checkpoint `445a6a4` passed [hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52307217241). Nine of 18 M1 tasks are verified. M1-010 activities and timeline is next. M0 remains the last accepted milestone.
 
 ## CRM frontend review
 
@@ -12,13 +32,13 @@ The glass workspace and Keycloak login theme were integrated with the M1-007 bac
 
 V13 seeds the Agency pipeline and stores immutable stage revisions. Owners and admins can create multiple pipelines and edit names, order and probabilities. Stage IDs and outcomes survive edits. PostgreSQL applies workspace and role policies and records an audit event with every revision.
 
-The full gate passed 157 cases with zero failures or skips. Seven of 18 M1 tasks are verified. M1-008 qualification and transactional conversion is next, followed by deal lifecycle and stage moves in M1-009. M0 remains the last accepted milestone.
+Commit `a7ddd03` is on GitHub main and passed hosted verification. The full gate passed 157 cases with zero failures or skips. Seven of 18 M1 tasks are verified. [Hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52265125554). M0 remains the last accepted milestone.
 
 ## M1-006 · Typed custom fields
 
 V12 adds tenant-scoped definitions and profile values for leads, accounts and contacts. Owners and admins manage text, number, date, boolean and choice definitions. Sales users can edit values through authorized profile writes. Reads follow parent record visibility, and changes are audited in the same transaction.
 
-Commit `72e85f5` is on GitHub main. The full local gate passed 143 tests with zero failures or skips. M1-007 pipeline configuration is in verification, followed by conversion and deal lifecycle. [Hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52264415278). Six of 18 tasks are verified. M0 remains the last accepted milestone.
+Commit `72e85f5` is on GitHub main. The full local gate passed 143 tests with zero failures or skips. Hosted verification passed. [Hosted verification](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52264415278). Six of 18 tasks are verified. M0 remains the last accepted milestone.
 
 ## M1-005 · Sales team and record access
 

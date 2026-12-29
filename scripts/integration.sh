@@ -129,6 +129,36 @@ BEGIN
     SELECT FROM value_events e FULL JOIN custom_values v USING(tenant_id,kind,record_id,field_id)
     WHERE e.balance IS DISTINCT FROM (v.record_id IS NOT NULL)::int
   ) THEN RAISE EXCEPTION 'Custom field audit reconciliation failed'; END IF;
+  IF NOT EXISTS (SELECT FROM lead_conversions)
+     OR EXISTS (
+       SELECT FROM lead_conversions r
+       JOIN leads l ON l.tenant_id=r.tenant_id AND l.id=r.lead_id
+       JOIN deals d ON d.tenant_id=r.tenant_id AND d.id=r.deal_id
+       LEFT JOIN lead_qualification_audit q ON q.tenant_id=l.tenant_id AND q.lead_id=l.id
+       WHERE l.merged_at IS NOT NULL OR q.qualified_at IS DISTINCT FROM l.qualified_at
+         OR q.version >= l.version OR d.account_id<>r.account_id OR d.contact_id<>r.contact_id
+     )
+     OR EXISTS (
+       SELECT FROM deals d LEFT JOIN lead_conversions r ON r.tenant_id=d.tenant_id AND r.deal_id=d.id
+       WHERE r.deal_id IS NULL AND d.request_key IS NULL
+     )
+  THEN RAISE EXCEPTION 'Lead conversion audit reconciliation failed'; END IF;
+  IF NOT EXISTS (SELECT FROM deal_stage_history WHERE from_stage_id IS NOT NULL)
+     OR EXISTS (
+       SELECT FROM deals d
+       LEFT JOIN LATERAL (
+         SELECT h.* FROM deal_stage_history h WHERE h.tenant_id=d.tenant_id AND h.deal_id=d.id
+         ORDER BY h.version DESC LIMIT 1
+       ) latest ON true
+       WHERE latest.version IS NULL OR d.version <> (
+         SELECT count(*) FROM deal_audit a WHERE a.tenant_id=d.tenant_id AND a.deal_id=d.id
+       )
+       OR (d.stage_id,d.pipeline_version,d.outcome,d.amount,d.currency,d.close_date,d.lost_reason)
+          IS DISTINCT FROM
+          (latest.to_stage_id,latest.to_pipeline_version,latest.outcome,latest.amount,
+           latest.currency,latest.close_date,latest.lost_reason)
+     )
+  THEN RAISE EXCEPTION 'Deal stage and audit reconciliation failed'; END IF;
 END
 $$;
 SQL

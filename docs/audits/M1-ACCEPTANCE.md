@@ -2,7 +2,27 @@
 
 Status is in progress. M0 is verified. M1 starts at `ba34be3`.
 
-The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-008 through M1-018 remain open.
+The [independent M1 audit](M1-INDEPENDENT-AUDIT.md) found that the milestone fails formal acceptance. The results below describe individual implementation checkpoints. M1-010 through M1-018 remain open.
+
+## M1-009 deals and atomic stage moves
+
+DealIT covers version and closing validation, concurrent moves, rollback, replay, list scope, role changes and hidden customer links. Chromium exercises table and keyboard Kanban journeys, closure, reopening, archival and a 390px layout. V15 also upgraded a disposable V14 database and backfilled two existing conversion deals.
+
+The first independent audit query failed because its subquery returned multiple columns. The corrected query joins the latest stage history row and compares it with the deal. The first full gate reproduced an upstream browser timeout when the expanded sidebar intercepted Manage custom fields after navigation. Selecting a section now closes hover preview. The browser test verifies the rail width and retains the required-choice assertions.
+
+Final `make verify-milestone` exited 0 with 39 Java unit, 99 PostgreSQL integration, 36 frontend and 10 Chromium passes. There were zero failures, skips or npm audit findings. Coverage was 1184/1214 lines and 645/818 branches. Log is `.local/m1-sync/.local/m1-009-release.log`.
+
+## M1-008 qualification and conversion
+
+ConversionIT checks role and tenant boundaries, version conflicts, concurrent replay, linked UUID filtering, canonical lead protection and rollback after account creation. The database gate reconciles qualification events, deals and receipts. Chromium verifies qualification, conversion and the linked account, contact and stored custom value.
+
+The first gate found a receipt refresh race. The fix preserved the results when the query moved to the new lead version. The second gate passed conversion but timed out waiting for the workspace list before the six-width layout test. A bounded 15-second login wait resolved that startup failure. The third `make verify-milestone` exited 0 with 39 Java unit, 91 PostgreSQL integration, 32 frontend and 8 Chromium passes. There were zero failures, skips or npm audit findings. Coverage was 1032/1060 lines and 557/708 branches. Log is `.local/m1-008-release.log`.
+
+### Integration with the workspace UI update
+
+The merged revision combines `987e76e` and `c307f9a`. An isolated PostgreSQL, Keycloak and object-store stack used ports 15434, 18180 and 18333 for verification. Repository port defaults were restored. Bootstrap passed after the initial database checkpoint outlasted the health check. The first merged gate found that the hover sidebar intercepted the Contact details click. The conversion journey now activates record details with the keyboard and checks the same linked values.
+
+The final merged gate passed 39 Java unit, 91 PostgreSQL integration, 34 frontend and 9 Chromium tests, with zero failures, skips or npm audit findings. Six-width layout, merge confirmation and conversion passed. Coverage was 1032/1060 lines and 557/708 branches. Log is `.local/m1-sync/.local/m1-merge-release.log` from the original checkout.
 
 ## M1-007 configurable pipelines
 

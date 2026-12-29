@@ -52,8 +52,8 @@ See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failur
 |M1-005|CRM-002|P0|004|Team and object access|Test all roles for owned, shared, team and unassigned records with API 403 or opaque 404|Overbroad grants|VERIFIED|
 |M1-006|CRM-005|P0|004|Typed custom fields|Validate required fields, types, options, definition versions and tenant links|Invalid values|VERIFIED|
 |M1-007|CRM-007|P0|004|Configure multiple pipelines|Validate order, names, probabilities and stage rules, seed synthetic agency stages|Invalid pipeline|VERIFIED|
-|M1-008|CRM-006|P0|005,007|Qualify and convert|Concurrent retries yield one account/contact/deal set and history, injected failure rolls back, reject foreign links|Orphan records|NOT_STARTED|
-|M1-009|CRM-007|P0|008|Move deal atomically|Stale version conflicts, won needs amount, ISO currency and date, lost needs reason, preserve history|Inconsistent close|NOT_STARTED|
+|M1-008|CRM-006|P0|005,007|Qualify and convert|Concurrent retries yield one account/contact/deal set and history, injected failure rolls back, reject foreign links|Orphan records|VERIFIED|
+|M1-009|CRM-007|P0|008|Move deal atomically|Stale version conflicts, won needs amount, ISO currency and date, lost needs reason, preserve history|Inconsistent close|VERIFIED|
 |M1-010|CRM-008|P0|004|Timeline and activities|Log note, call and meeting with actor, timestamp and scoped links|Invisible attribution|NOT_STARTED|
 |M1-011|CRM-008|P0|010|Assigned follow-up|Check priority, type, dated action, completion, overdue state and audited reassignment|Missed tasks|NOT_STARTED|
 |M1-012|CRM-009|P0|002,006|CSV mapping and dry run|Test encoding, limits, mapping, row errors, duplicates and counts before commit|Unsafe ingestion|NOT_STARTED|
