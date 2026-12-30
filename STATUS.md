@@ -1,6 +1,8 @@
 # Engineering handoff · 30 December 2026
 
-**PHASE 0 · BLOCKED.** `994a137` fails hosted CI on branch coverage (74.41%, required 75%). Tests on branch `prod/phase-0-baseline` raise it to 75.95%. A full `make release` on that branch is outstanding. See the [baseline audit](docs/audits/PHASE-0-BASELINE.md) and the [production order](docs/architecture/ADR/0015-production-order.md). Phase 1 has not started.
+**PHASE 1 · CODE READY.** Opt-outs, durable AI jobs, backup and restore, list speed and safe defaults passed `make release` in hosted CI, plus the restore and load tests locally. Not staging verified. Not authorized for production. See the [Phase 1 audit](docs/audits/PHASE-1-INTERNAL-BLOCKERS.md).
+
+**PHASE 0 · PASS.** The coverage failure is fixed and merged as `3d0cc23`. [Hosted run 52729316930](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52729316930) passed the full release gate. See the [baseline audit](docs/audits/PHASE-0-BASELINE.md) and the [production order](docs/architecture/ADR/0015-production-order.md).
 
 ## Founder actions
 
@@ -8,6 +10,7 @@ None of these is complete.
 
 - Repository visibility and access. The repository is currently public and `main` is unprotected.
 - Domain, hosting, budget and cloud accounts
+- Off-site backup storage, two holders for the decryption key, and a person who receives backup alerts
 - Production secrets and MFA enrolment
 - Google Cloud consent screen and any required verification
 - Privacy policy, terms and legal review
