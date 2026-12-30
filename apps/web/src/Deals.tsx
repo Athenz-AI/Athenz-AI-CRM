@@ -17,6 +17,7 @@ import {
 	type Workspace,
 } from "./api";
 import { useCustomerPicker, usePipelinePages } from "./Conversion";
+import { ExportButton } from "./DataTools";
 import {
 	FieldDetails,
 	FieldSettings,
@@ -30,6 +31,7 @@ import {
 	RecordPager,
 	useRecordPages,
 } from "./RecordControls";
+import { RecordHistory } from "./Timeline";
 
 type Scope = { workspace: Workspace; session: Session };
 type Context = Scope & {
@@ -109,6 +111,7 @@ export function Deals({ workspace, session }: Scope) {
 					<h2>Deals</h2>
 				</div>
 				<FieldSettings />
+				<ExportButton kind="deals" state={pages.filters.state} />
 				<button
 					type="button"
 					className="primary"
@@ -524,6 +527,13 @@ function DealPanel({
 						)}
 					</dl>
 					<FieldDetails record={d} />
+					<RecordHistory
+						workspace={workspace}
+						session={session}
+						kind="deals"
+						record={d.id}
+						name={d.title}
+					/>
 					{d.version !== record.version ? (
 						<p role="alert">
 							This deal changed. Close details and reopen the latest record.

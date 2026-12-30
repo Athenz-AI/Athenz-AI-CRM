@@ -12,11 +12,17 @@ import {
 	api,
 	type Contact,
 	type CustomerKind,
-	recordPageSize,
+	type Paged,
 	type Session,
 	type Workspace,
 } from "./api";
-import { FieldDetails, FieldSettings, useFieldInputs } from "./Fields";
+import { ExportButton } from "./DataTools";
+import {
+	FieldDetails,
+	FieldSettings,
+	useFieldInputs,
+	useScope,
+} from "./Fields";
 import { OutreachControls } from "./Outreach";
 import {
 	ArchiveRecord,
@@ -26,6 +32,7 @@ import {
 	RecordPager,
 	useRecordPages,
 } from "./RecordControls";
+import { RecordHistory } from "./Timeline";
 
 type Customer = Account | Contact;
 
@@ -49,7 +56,7 @@ export function Customers({
 		workspace.role === "OWNER" || workspace.role === "ADMIN";
 	const rows = useQuery({
 		queryKey: [...scope, pages.filters],
-		queryFn: ({ signal }): Promise<Customer[]> =>
+		queryFn: ({ signal }): Promise<Paged<Customer>> =>
 			api[kind](workspace.id, pages.filters, signal),
 		refetchInterval: 30000,
 	});
@@ -70,6 +77,7 @@ export function Customers({
 					)}
 				</div>
 				<FieldSettings />
+				<ExportButton kind={kind} state={pages.filters.state} />
 				<button
 					type="button"
 					className="primary"
@@ -142,6 +150,7 @@ function CustomerCard({
 	session: Session;
 	onChanged: (message: string) => Promise<void>;
 }) {
+	const scope = useScope();
 	const [details, setDetails] = useState(false);
 	const [edit, setEdit] = useState<Customer>();
 	const noun = kind === "accounts" ? "account" : "contact";
@@ -203,6 +212,20 @@ function CustomerCard({
 					)}
 				</details>
 				<FieldDetails record={record} />
+				<RecordHistory
+					workspace={scope.workspace}
+					session={session}
+					kind={kind}
+					record={record.id}
+					name={record.name}
+				/>
+				{kind === "contacts" && !record.archivedAt && (
+					<ContactDuplicates
+						workspace={workspace}
+						session={session}
+						record={record}
+					/>
+				)}
 				{!record.archivedAt && (
 					<div className="record-lifecycle">
 						{edit ? (
@@ -262,6 +285,60 @@ function CustomerCard({
 				)}
 			</div>
 		</li>
+	);
+}
+
+const reasons = {
+	SAME_EMAIL: "Same email",
+	SAME_PHONE: "Same phone",
+	SAME_COMPANY: "Same company",
+	SIMILAR_NAME: "Similar name in this account",
+};
+
+function ContactDuplicates({
+	workspace,
+	session,
+	record,
+}: {
+	workspace: string;
+	session: Session;
+	record: Customer;
+}) {
+	const [open, setOpen] = useState(false);
+	const matches = useQuery({
+		queryKey: ["contacts", workspace, session.email, "duplicates", record.id],
+		queryFn: ({ signal }) =>
+			api.contactCandidates(workspace, record.id, signal),
+		enabled: open,
+	});
+	return (
+		<details
+			className="lead-source"
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+		>
+			<summary aria-label={`Review duplicates of ${record.name}`}>
+				Review duplicates
+			</summary>
+			<RecordError error={matches.error} />
+			{open && matches.isPending && <p role="status">Checking…</p>}
+			{matches.data &&
+				(matches.data.length ? (
+					<ul className="invitation-list" aria-label="Possible duplicates">
+						{matches.data.map((match) => (
+							<li key={match.id}>
+								<strong>{match.name}</strong>
+								<span>
+									{match.kind === "leads" ? "Lead" : "Contact"} ·{" "}
+									{reasons[match.reason]}
+									{match.detail && ` · ${match.detail}`}
+								</span>
+							</li>
+						))}
+					</ul>
+				) : (
+					<p>No visible matches.</p>
+				))}
+		</details>
 	);
 }
 
@@ -504,8 +581,7 @@ function AccountPicker({
 				signal,
 			),
 		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (last) =>
-			last.length === recordPageSize ? last.at(-1)?.id : undefined,
+		getNextPageParam: (last) => last.next,
 	});
 	const options = accounts.data?.pages.flat() ?? [];
 	return (

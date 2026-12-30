@@ -1,5 +1,7 @@
 # Engineering handoff · 30 December 2026
 
+**PHASE 3 · CODE READY.** Timeline, tasks, CSV import and export, search, audit view, signed paging and contact duplicates. All 18 M1 tasks are built. M1 still needs an independent audit. See the [Phase 3 audit](docs/audits/PHASE-3-CORE-CRM.md).
+
 **PHASE 2 · CODE READY. Internal release: NO-GO until staging runs on a real host.** Deployment, identity, rotation, monitoring and security scanning passed `make release` in hosted CI and a full rehearsal on a workstation. See the [go/no-go report](docs/audits/PHASE-2-STAGING.md) and the [operations guide](infra/deploy/README.md).
 
 **PHASE 1 · CODE READY.** Opt-outs, durable AI jobs, backup and restore, list speed and safe defaults passed `make release` in hosted CI, plus the restore and load tests locally. Not staging verified. Not authorized for production. See the [Phase 1 audit](docs/audits/PHASE-1-INTERNAL-BLOCKERS.md).
@@ -21,6 +23,8 @@ None of these is complete.
 - Google Cloud consent screen and any required verification
 - Privacy policy, terms and legal review
 - Independent security review
+- An independent repeat of the M1 audit
+- Whether representatives may export. They currently cannot
 - Final production approval for one named commit and environment
 
 ## Earlier checkpoints

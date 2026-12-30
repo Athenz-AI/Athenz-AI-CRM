@@ -1,5 +1,7 @@
 # Engineering tracker
 
+**PROD-3 · CODE READY.** M1-010 to M1-018 are built and tested. Independent M1 audit outstanding. See [audit](docs/audits/PHASE-3-CORE-CRM.md).
+
 **PROD-2 · CODE READY.** Staging and operations tooling, rehearsed locally. Real staging is outstanding. See [report](docs/audits/PHASE-2-STAGING.md).
 
 **PROD-1 · CODE READY.** 1A opt-outs, 1B durable jobs, 1C backup and restore, 1D list performance and 1E safe defaults. See [audit](docs/audits/PHASE-1-INTERNAL-BLOCKERS.md).
@@ -80,15 +82,15 @@ See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failur
 |M1-007|CRM-007|P0|004|Configure multiple pipelines|Validate order, names, probabilities and stage rules, seed synthetic agency stages|Invalid pipeline|VERIFIED|
 |M1-008|CRM-006|P0|005,007|Qualify and convert|Concurrent retries yield one account/contact/deal set and history, injected failure rolls back, reject foreign links|Orphan records|VERIFIED|
 |M1-009|CRM-007|P0|008|Move deal atomically|Stale version conflicts, won needs amount, ISO currency and date, lost needs reason, preserve history|Inconsistent close|VERIFIED|
-|M1-010|CRM-008|P0|004|Timeline and activities|Log note, call and meeting with actor, timestamp and scoped links|Invisible attribution|NOT_STARTED|
-|M1-011|CRM-008|P0|010|Assigned follow-up|Check priority, type, dated action, completion, overdue state and audited reassignment|Missed tasks|NOT_STARTED|
-|M1-012|CRM-009|P0|002,006|CSV mapping and dry run|Test encoding, limits, mapping, row errors, duplicates and counts before commit|Unsafe ingestion|NOT_STARTED|
-|M1-013|CRM-003|P0|012|Background CSV intake|Process 10k rows, verify provenance and row errors, cancel and retry without duplicate effects|Partial replay|NOT_STARTED|
-|M1-014|CRM-009|P0|005|Policy-limited export|Verify permitted columns and rows, neutralize spreadsheet formulas and audit each export|Exfiltration|NOT_STARTED|
-|M1-015|CRM-010|P0|005|Scoped lookup|Search names, email, domain and deal title, check filters, suggestions, counts and empty states|Metadata leak|NOT_STARTED|
-|M1-016|CRM-018|P0|008,014|Sales audit coverage|Reconcile conversion, export, merge, assignment and stage events with redacted changes|Audit gaps|NOT_STARTED|
-|M1-017|CRM-019|P0|015|Stable filtered paging|Reject forged and foreign cursors, bound page sizes, verify rate limits and stable ordering|Scope replay|NOT_STARTED|
-|M1-018|CRM-004|P0|002,004|Contact duplicate candidates|Retain original contact values, test contact and cross-record matching without leaking hidden records|False positives and metadata leak|NOT_STARTED|
+|M1-010|CRM-008|P0|004|Timeline and activities|Log note, call and meeting with actor, timestamp and scoped links|Invisible attribution|CODE_READY|
+|M1-011|CRM-008|P0|010|Assigned follow-up|Check priority, type, dated action, completion, overdue state and audited reassignment|Missed tasks|CODE_READY|
+|M1-012|CRM-009|P0|002,006|CSV mapping and dry run|Test encoding, limits, mapping, row errors, duplicates and counts before commit|Unsafe ingestion|CODE_READY|
+|M1-013|CRM-003|P0|012|Background CSV intake|Process 10k rows, verify provenance and row errors, cancel and retry without duplicate effects|Partial replay|CODE_READY|
+|M1-014|CRM-009|P0|005|Policy-limited export|Verify permitted columns and rows, neutralize spreadsheet formulas and audit each export|Exfiltration|CODE_READY|
+|M1-015|CRM-010|P0|005|Scoped lookup|Search names, email, domain and deal title, check filters, suggestions, counts and empty states|Metadata leak|CODE_READY|
+|M1-016|CRM-018|P0|008,014|Sales audit coverage|Reconcile conversion, export, merge, assignment and stage events with redacted changes|Audit gaps|CODE_READY|
+|M1-017|CRM-019|P0|015|Stable filtered paging|Reject forged and foreign cursors, bound page sizes, verify rate limits and stable ordering|Scope replay|CODE_READY|
+|M1-018|CRM-004|P0|002,004|Contact duplicate candidates|Retain original contact values, test contact and cross-record matching without leaking hidden records|False positives and metadata leak|CODE_READY|
 
 ### Frontend remediation checkpoint
 

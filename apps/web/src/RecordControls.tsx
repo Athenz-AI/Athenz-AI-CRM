@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { Archive, Inbox, Search, SearchX } from "lucide-react";
 import { useState } from "react";
-import { ApiError, type RecordFilters, recordPageSize } from "./api";
+import { ApiError, type Paged, type RecordFilters } from "./api";
 import { useRowMotion } from "./useRowMotion";
 
 const defaultFilters: RecordFilters = { state: "ACTIVE", ownership: "ALL" };
@@ -159,10 +159,10 @@ export function RecordPager({
 	noun,
 }: {
 	pages: ReturnType<typeof useRecordPages>;
-	rows?: { id: string }[];
+	rows?: Paged<unknown>;
 	noun: string;
 }) {
-	const next = rows?.length === recordPageSize ? rows.at(-1)?.id : undefined;
+	const next = rows?.next;
 	return (
 		<div className="pager">
 			{pages.previous && (

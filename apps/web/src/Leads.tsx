@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CopyCheck, Pencil, Plus, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { AccessControl } from "./Access";
 import {
 	ApiError,
@@ -12,6 +12,7 @@ import {
 	type Workspace,
 } from "./api";
 import { Conversion } from "./Conversion";
+import { ExportButton, LeadImport } from "./DataTools";
 import { FieldDetails, FieldSettings, useFieldInputs } from "./Fields";
 import { FollowUpAgent } from "./FollowUpAgent";
 import { OutreachControls, PermissionControl } from "./Outreach";
@@ -23,6 +24,7 @@ import {
 	RecordPager,
 	useRecordPages,
 } from "./RecordControls";
+import { RecordHistory } from "./Timeline";
 
 const sources = {
 	REFERRAL: "Referral",
@@ -397,6 +399,11 @@ export function Leads({
 		},
 	});
 	const error = save.error;
+	const [importing, setImporting] = useState(false);
+	const imported = useCallback(
+		() => queryClient.invalidateQueries({ queryKey: ["leads", workspace.id] }),
+		[queryClient, workspace.id],
+	);
 	async function changed(message: string) {
 		setNotice(message);
 		await Promise.all([
@@ -418,6 +425,15 @@ export function Leads({
 					)}
 				</div>
 				<FieldSettings />
+				<ExportButton kind="leads" state={pages.filters.state} />
+				<button
+					type="button"
+					className="secondary"
+					aria-expanded={importing}
+					onClick={() => setImporting(!importing)}
+				>
+					{importing ? "Close import" : "Import CSV"}
+				</button>
 				<button
 					className="primary"
 					type="button"
@@ -432,6 +448,7 @@ export function Leads({
 				</button>
 			</div>
 			{notice && <p role="status">{notice}</p>}
+			{importing && <LeadImport onImported={imported} />}
 			<RecordFilterControls pages={pages} canSeeUnassigned={canSeeUnassigned} />
 			{rows.isSuccess && <FollowUpAgent leads={visible} />}
 			{showForm && (
@@ -623,6 +640,13 @@ export function Leads({
 										<p>{lead.provenance}</p>
 									</details>
 									<FieldDetails record={lead} />
+									<RecordHistory
+										workspace={workspace}
+										session={session}
+										kind="leads"
+										record={lead.id}
+										name={lead.name}
+									/>
 									{!lead.merged && (!lead.archivedAt || lead.converted) && (
 										<Conversion
 											lead={lead}

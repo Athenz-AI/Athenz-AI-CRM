@@ -15,6 +15,7 @@ import {
 	GitBranch,
 	Info,
 	KeyRound,
+	ListTodo,
 	LogOut,
 	Mail,
 	PanelLeftClose,
@@ -44,10 +45,13 @@ import {
 	type Workspace,
 } from "./api";
 import { Customers } from "./Customers";
+import { AuditLog } from "./DataTools";
 import { Deals } from "./Deals";
 import { RecordFields } from "./Fields";
 import { Leads } from "./Leads";
 import { Pipelines } from "./Pipelines";
+import { RecordSearch } from "./RecordSearch";
+import { Tasks } from "./Tasks";
 import { useRowMotion } from "./useRowMotion";
 
 const labels: Record<Role, string> = {
@@ -660,6 +664,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 	);
 }
 const workspaceViews = [
+	{ id: "tasks", label: "Tasks", icon: ListTodo },
 	{ id: "leads", label: "Leads", icon: ScanLine },
 	{ id: "accounts", label: "Accounts", icon: Building2 },
 	{ id: "contacts", label: "Contacts", icon: BookUser },
@@ -919,6 +924,15 @@ function Overview({
 				<span className="workspace-location" key={activeView}>
 					{workspaceViews.find(({ id }) => id === activeView)?.label}
 				</span>
+				{!["DELIVERY", "READ_ONLY"].includes(workspace.role) && (
+					<div className="workspace-tools">
+						<RecordSearch
+							key={workspace.id}
+							session={session}
+							workspace={workspace}
+						/>
+					</div>
+				)}
 				<WorkspaceTools
 					session={session}
 					workspace={workspace}
@@ -958,7 +972,9 @@ function Overview({
 						</div>
 					</div>
 				)}
-				{activeView === "agents" ? (
+				{activeView === "tasks" ? (
+					<Tasks workspace={workspace} session={session} key={workspace.id} />
+				) : activeView === "agents" ? (
 					<Agents workspace={workspace} session={session} key={workspace.id} />
 				) : activeView === "pipelines" ? (
 					<Pipelines workspace={workspace} session={session} />
@@ -1002,6 +1018,7 @@ function Overview({
 							session={session}
 							grants={grants}
 						/>
+						<AuditLog workspace={workspace} session={session} />
 					</>
 				) : (
 					<p>Ask a workspace administrator to manage your team’s access.</p>

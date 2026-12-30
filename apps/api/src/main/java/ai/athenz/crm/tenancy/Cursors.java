@@ -23,6 +23,7 @@ public class Cursors {
     public static final String HEADER="X-Next-Cursor";
     public record Mark(OffsetDateTime at,UUID id) {}
     public record Page<T>(List<T> rows,String next) {
+        public Page { rows=List.copyOf(rows); }
         public List<T> send(jakarta.servlet.http.HttpServletResponse response) {
             if(next!=null) response.setHeader(HEADER,next);
             return rows;
@@ -39,7 +40,7 @@ public class Cursors {
     /** Reads one row more than the page to learn whether another page exists. */
     public <T> Page<T> page(String scope,List<T> rows,int limit,Function<T,Mark> mark) {
         if(rows.size()<=limit) return new Page<>(rows,null);
-        var visible=List.copyOf(rows.subList(0,limit));
+        var visible=rows.subList(0,limit);
         return new Page<>(visible,issue(scope,mark.apply(visible.getLast())));
     }
 

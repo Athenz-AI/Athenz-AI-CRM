@@ -234,7 +234,7 @@ schemas['ImportView'] = record(id=uuid, fileName=text, headers={'type':'array','
 schemas['ImportRow'] = record(rowNumber={'type':'integer','minimum':1}, state=text, field=text, message=text, cells={'type':'array','items':text})
 schemas['ExportRequest'] = record(state=dict(text,enum=['ACTIVE','ARCHIVED','ALL']))
 schemas['AuditEvent'] = record(id=uuid, at=timestamp, operation=text, kind=text, resourceId=uuid, person=text,
-    changedFields={'type':'array','items':text}, detail=text, requestId=uuid)
+    changedFields={'type':'array','items':text}, detail=text, requestId=nullable_uuid)
 agent_mode = dict(text, enum=['ENQUIRY','EMAIL','VOICE','PROPOSAL','PROJECT','HANDOVER'])
 schemas['AgentActivity'] = record(id=uuid,record=uuid,title=text,mode=text,status=text,dueAt=dict(text,format='date-time'),version=version)
 schemas['VoiceTurn']=record(pcm=dict(text,maxLength=640000),context=dict(text,maxLength=1200),consent={'type':'boolean'})
@@ -478,6 +478,7 @@ for model, schema in schemas.items():
     if model == 'Error':
         continue
     signature = re.search(r'record '+model+r'\((.*?)\)(?: implements \w+)? \{', controller+service, re.S).group(1)
+    signature = re.sub(r'<[^<>]*>', '', signature)  # Commas inside generics do not separate components.
     fields = [part.split()[-1] for part in signature.split(',')] if signature else []
     if fields != list(schema['properties']):
         sys.exit('Wire record drift: '+model)

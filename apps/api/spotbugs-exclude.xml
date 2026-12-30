@@ -18,4 +18,10 @@
   <Match><Class name="~ai\.athenz\.crm\.fields\.FieldService\$.*"/><Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/></Match>
   <!-- Email and verification are checked for null in the same method. -->
   <Match><Class name="ai.athenz.crm.tenancy.WorkspaceService$Principal"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+  <!-- One random signing key per process is the point. -->
+  <Match><Class name="ai.athenz.crm.tenancy.Cursors"/><Bug pattern="DMI_RANDOM_USED_ONLY_ONCE"/></Match>
+  <!-- List.copyOf in the constructor already makes the list immutable. -->
+  <Match><Class name="ai.athenz.crm.tenancy.Cursors$Page"/><Bug pattern="EI_EXPOSE_REP"/></Match>
+  <!-- cleaned() is called for the exception it throws on an invalid shared choice. -->
+  <Match><Class name="ai.athenz.crm.leads.ImportService"/><Method name="validate"/><Bug pattern="RV_RETURN_VALUE_IGNORED_INFERRED"/></Match>
 </FindBugsFilter>

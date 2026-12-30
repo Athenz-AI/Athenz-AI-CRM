@@ -176,7 +176,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
     UNION ALL (SELECT 'import',a.id::text,a.created_at,'import.'||lower(a.status),'leads',a.id,a.actor,'{}',a.imported||' of '||a.total||' rows',a.request_id
       FROM public.import_jobs a,scope s WHERE a.tenant_id=s.tenant AND a.created_at<=s.upto AND (area IS NULL OR area='data') ORDER BY a.created_at DESC LIMIT size)
   )
-  SELECT md5(source||':'||key)::uuid,at,operation,kind,resource,public.workspace_person(actor),changed_fields,detail,request_id FROM events
+  -- A stable ID in valid UUID form (version 8, for custom data).
+  SELECT overlay(overlay(md5(source||':'||key) PLACING '8' FROM 13 FOR 1) PLACING 'a' FROM 17 FOR 1)::uuid,at,operation,kind,resource,public.workspace_person(actor),changed_fields,detail,request_id FROM events
 $$;
 REVOKE ALL ON FUNCTION sales_audit(text,timestamptz,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sales_audit(text,timestamptz,integer) TO crm_app;

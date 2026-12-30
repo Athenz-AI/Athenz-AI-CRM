@@ -215,6 +215,7 @@ class ImportIT {
         String text=all.andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(text,"$[*].operation")).contains("workspace.created","member.invited","member.accepted","lead.created","lead.merged","lead.edited",
             "lead.qualified","lead.converted","account.created","contact.created","deal.created","deal.stage.changed","owner.changed","task.created","outreach.opted_out","pipeline.seeded");
+        assertThat(JsonPath.<List<String>>read(text,"$[*].id")).allSatisfy(id->assertThat(UUID.fromString(id).version()).isEqualTo(8));
         assertThat(text).doesNotContain("Private Name","secret@fair","Quiet deal","Hidden title");
         var paged=new ArrayList<String>(); String cursor="";
         do {

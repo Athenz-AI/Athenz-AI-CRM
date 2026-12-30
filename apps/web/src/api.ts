@@ -248,6 +248,18 @@ async function request<T>(
 	schema: z.ZodType<T>,
 	init: RequestInit = {},
 ): Promise<T> {
+	return (await respond(path, schema, init)).data;
+}
+async function listed<T>(
+	path: string,
+	schema: z.ZodType<T[]>,
+	signal: AbortSignal,
+): Promise<Paged<T>> {
+	const { data, response } = await respond(path, schema, { signal });
+	const next = response.headers.get("X-Next-Cursor") ?? undefined;
+	return Object.assign(data, { next });
+}
+async function send(path: string, init: RequestInit) {
 	const response = await fetch(path, {
 		credentials: "same-origin",
 		cache: "no-store",
@@ -271,11 +283,19 @@ async function request<T>(
 				response.headers.get("X-CRM-Google-Login") === "enabled",
 		);
 	}
+	return response;
+}
+async function respond<T>(
+	path: string,
+	schema: z.ZodType<T>,
+	init: RequestInit,
+) {
+	const response = await send(path, init);
 	const result = schema.safeParse(
 		response.status === 204 ? undefined : await response.json(),
 	);
 	if (!result.success) throw new ApiError(502);
-	return result.data;
+	return { data: result.data, response };
 }
 type Action =
 	| { path: string; body: object; key: string }
@@ -283,6 +303,13 @@ type Action =
 export type Cursor = { after: string } | { focus: string } | undefined;
 function query(cursor: Cursor) {
 	return cursor ? `?${new URLSearchParams(cursor)}` : "";
+}
+function keyed(csrf: string, key: string) {
+	return {
+		"X-CSRF-TOKEN": csrf,
+		"Content-Type": "application/json",
+		"Idempotency-Key": key,
+	};
 }
 function recordQuery({ state, ownership, after }: RecordFilters) {
 	const params = new URLSearchParams({
@@ -361,6 +388,115 @@ const outreachEvent = entry.extend({
 	createdAt: z.iso.datetime({ offset: true }),
 });
 export type OutreachKind = "leads" | "contacts";
+const salesKind = z.enum(["leads", "accounts", "contacts", "deals"]);
+export type SalesKind = z.infer<typeof salesKind>;
+const timestamp = z.iso.datetime({ offset: true });
+const contactCandidate = entry.extend({
+	kind: z.enum(["contacts", "leads"]),
+	name: z.string(),
+	detail: z.string(),
+	reason: z.enum(["SAME_EMAIL", "SAME_PHONE", "SAME_COMPANY", "SIMILAR_NAME"]),
+});
+const activity = entry.extend({
+	kind: salesKind,
+	recordId: z.uuid(),
+	type: z.enum(["NOTE", "CALL", "MEETING"]),
+	subject: z.string(),
+	body: z.string(),
+	occurredAt: timestamp,
+	actor: z.string(),
+	createdAt: timestamp,
+});
+const task = entry.extend({
+	title: z.string(),
+	details: z.string(),
+	type: z.enum(["CALL", "EMAIL", "MEETING", "TODO"]),
+	priority: z.enum(["LOW", "NORMAL", "HIGH"]),
+	dueDate: z.iso.date(),
+	status: z.enum(["OPEN", "DONE", "CANCELLED"]),
+	overdue: z.boolean(),
+	assigneeId: z.uuid(),
+	assignee: z.string(),
+	kind: salesKind.nullable(),
+	recordId: z.uuid().nullable(),
+	recordTitle: z.string().nullable(),
+	createdAt: timestamp,
+	completedAt: timestamp.nullable(),
+	version: z.int().positive(),
+});
+export type Task = z.infer<typeof task>;
+export type TaskInput = Pick<
+	Task,
+	"title" | "details" | "type" | "priority" | "dueDate" | "assigneeId"
+>;
+export type TaskFilters = {
+	status: Task["status"] | "ALL";
+	due: "ALL" | "OVERDUE" | "TODAY" | "UPCOMING";
+	owner: "MINE" | "ALL";
+	kind?: SalesKind;
+	record?: string;
+	after?: string;
+};
+const assignee = entry.extend({ email: z.string() });
+const taskCounts = z.object({
+	overdue: z.int(),
+	today: z.int(),
+	upcoming: z.int(),
+});
+const searchHit = entry.extend({
+	title: z.string(),
+	detail: z.string(),
+	archived: z.boolean(),
+});
+const searchGroup = z.object({
+	kind: salesKind,
+	total: z.int(),
+	hits: z.array(searchHit),
+});
+const importJob = entry.extend({
+	fileName: z.string(),
+	headers: z.array(z.string()),
+	status: z.enum([
+		"UPLOADED",
+		"CHECKED",
+		"QUEUED",
+		"RUNNING",
+		"DONE",
+		"FAILED",
+		"CANCELLED",
+	]),
+	total: z.int(),
+	valid: z.int(),
+	invalid: z.int(),
+	duplicates: z.int(),
+	optedOut: z.int(),
+	imported: z.int(),
+	rejected: z.int(),
+	failure: z.enum(["", "ACCESS_LOST", "TIMED_OUT"]),
+	createdAt: timestamp,
+	finishedAt: timestamp.nullable(),
+	version: z.int().positive(),
+});
+export type ImportJob = z.infer<typeof importJob>;
+const importRow = z.object({
+	rowNumber: z.int().positive(),
+	state: z.string(),
+	field: z.string(),
+	message: z.string(),
+	cells: z.array(z.string()),
+});
+const auditEvent = entry.extend({
+	at: timestamp,
+	operation: z.string(),
+	kind: z.string(),
+	resourceId: z.uuid(),
+	person: z.string(),
+	changedFields: z.array(z.string()),
+	detail: z.string(),
+	requestId: z.uuid().nullable(),
+});
+/** One page of a list. `next` is the signed position of the following page. */
+export type Paged<T> = T[] & { next?: string };
 const agentAudio = z.object({ wav: z.string() });
 export type AgentRun = z.infer<typeof agentRun>;
 const mailbox = z.object({
@@ -484,10 +620,10 @@ export const api = {
 		const params = new URLSearchParams(recordQuery(filters));
 		params.set("pipelineId", pipelineId);
 		if (stageId) params.set("stageId", stageId);
-		return request(
+		return listed(
 			`/v1/workspaces/${workspace}/deals?${params}`,
 			z.array(deal).max(recordPageSize),
-			{ signal },
+			signal,
 		);
 	},
 	deal: (workspace: string, id: string, signal: AbortSignal) =>
@@ -743,10 +879,10 @@ export const api = {
 		),
 
 	leads: (id: string, filters: RecordFilters, signal: AbortSignal) =>
-		request(
+		listed(
 			`/v1/workspaces/${id}/leads${recordQuery(filters)}`,
 			z.array(lead).max(recordPageSize),
-			{ signal },
+			signal,
 		),
 	editLead: (
 		id: string,
@@ -767,6 +903,168 @@ export const api = {
 		body: { version: number; timeZone: string },
 		csrf: string,
 	) => updateRecord(`/v1/workspaces/${id}`, workspace, "PATCH", body, csrf),
+	lead: (id: string, record: string, signal: AbortSignal) =>
+		request(`/v1/workspaces/${id}/leads/${record}`, lead, { signal }),
+	contactCandidates: (id: string, record: string, signal: AbortSignal) =>
+		request(
+			`/v1/workspaces/${id}/contacts/${record}/candidates`,
+			z.array(contactCandidate).max(10),
+			{ signal },
+		),
+	timeline: (
+		id: string,
+		kind: SalesKind,
+		record: string,
+		after: string | undefined,
+		signal: AbortSignal,
+	) =>
+		listed(
+			`/v1/workspaces/${id}/activities/${kind}/${record}${after ? `?after=${after}` : ""}`,
+			z.array(activity),
+			signal,
+		),
+	addActivity: (
+		id: string,
+		kind: SalesKind,
+		record: string,
+		body: object,
+		key: string,
+		csrf: string,
+	) =>
+		request(`/v1/workspaces/${id}/activities/${kind}/${record}`, activity, {
+			method: "POST",
+			headers: keyed(csrf, key),
+			body: JSON.stringify(body),
+		}),
+	tasks: (id: string, filters: TaskFilters, signal: AbortSignal) =>
+		listed(
+			`/v1/workspaces/${id}/tasks?${new URLSearchParams(
+				Object.entries(filters).filter(
+					(pair): pair is [string, string] => !!pair[1],
+				),
+			)}`,
+			z.array(task),
+			signal,
+		),
+	taskCounts: (id: string, owner: TaskFilters["owner"], signal: AbortSignal) =>
+		request(`/v1/workspaces/${id}/task-counts?owner=${owner}`, taskCounts, {
+			signal,
+		}),
+	assignees: (id: string, signal: AbortSignal) =>
+		request(`/v1/workspaces/${id}/assignees`, z.array(assignee).max(200), {
+			signal,
+		}),
+	createTask: (id: string, body: object, key: string, csrf: string) =>
+		request(`/v1/workspaces/${id}/tasks`, task, {
+			method: "POST",
+			headers: keyed(csrf, key),
+			body: JSON.stringify(body),
+		}),
+	editTask: (
+		id: string,
+		record: string,
+		body: TaskInput & { version: number },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/tasks/${record}`,
+			task.optional(),
+			"PUT",
+			body,
+			csrf,
+		),
+	moveTask: (
+		id: string,
+		record: string,
+		body: { version: number; status: Task["status"] },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/tasks/${record}`,
+			task,
+			"PATCH",
+			body,
+			csrf,
+		),
+	search: (
+		id: string,
+		body: { text: string; kind?: SalesKind },
+		csrf: string,
+		signal: AbortSignal,
+	) =>
+		request(`/v1/workspaces/${id}/search`, z.array(searchGroup).max(4), {
+			method: "POST",
+			headers: { "X-CSRF-TOKEN": csrf, "Content-Type": "application/json" },
+			body: JSON.stringify(body),
+			signal,
+		}),
+	imports: (id: string, signal: AbortSignal) =>
+		request(`/v1/workspaces/${id}/imports`, z.array(importJob).max(20), {
+			signal,
+		}),
+	uploadImport: (id: string, file: File, key: string, csrf: string) =>
+		request(`/v1/workspaces/${id}/imports`, importJob, {
+			method: "POST",
+			headers: {
+				...keyed(csrf, key),
+				"Content-Type": "text/csv",
+				"X-File-Name": encodeURIComponent(file.name),
+			},
+			body: file,
+		}),
+	importAction: (
+		id: string,
+		job: string,
+		action: "check" | "start" | "cancel" | "retry",
+		body: object,
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/imports/${job}/${action}`,
+			importJob,
+			"POST",
+			body,
+			csrf,
+		),
+	importRows: (
+		id: string,
+		job: string,
+		state: string,
+		after: string | undefined,
+		signal: AbortSignal,
+	) =>
+		listed(
+			`/v1/workspaces/${id}/imports/${job}/rows?state=${state}${after ? `&after=${after}` : ""}`,
+			z.array(importRow),
+			signal,
+		),
+	exportRecords: async (
+		id: string,
+		kind: SalesKind,
+		state: string,
+		csrf: string,
+	) =>
+		(
+			await send(`/v1/workspaces/${id}/exports/${kind}`, {
+				method: "POST",
+				headers: { "X-CSRF-TOKEN": csrf, "Content-Type": "application/json" },
+				body: JSON.stringify({ state }),
+			})
+		).blob(),
+	audit: (
+		id: string,
+		area: string,
+		after: string | undefined,
+		signal: AbortSignal,
+	) =>
+		listed(
+			`/v1/workspaces/${id}/audit?${new URLSearchParams({
+				...(area && { area }),
+				...(after && { after }),
+			})}`,
+			z.array(auditEvent),
+			signal,
+		),
 	changePermission: (
 		id: string,
 		record: string,
@@ -828,16 +1126,16 @@ export const api = {
 			csrf,
 		),
 	accounts: (id: string, filters: RecordFilters, signal: AbortSignal) =>
-		request(
+		listed(
 			`/v1/workspaces/${id}/accounts${recordQuery(filters)}`,
 			z.array(account).max(recordPageSize),
-			{ signal },
+			signal,
 		),
 	contacts: (id: string, filters: RecordFilters, signal: AbortSignal) =>
-		request(
+		listed(
 			`/v1/workspaces/${id}/contacts${recordQuery(filters)}`,
 			z.array(contact).max(recordPageSize),
-			{ signal },
+			signal,
 		),
 	customer: (
 		id: string,
@@ -914,6 +1212,16 @@ export const wireSchemas = {
 	AgentAudio: agentAudio,
 	VoiceAnswer: voiceAnswer,
 	OutreachStatus: outreachStatus,
+	ContactCandidate: contactCandidate,
+	ActivityView: activity,
+	TaskView: task,
+	Assignee: assignee,
+	TaskCounts: taskCounts,
+	SearchHit: searchHit,
+	SearchGroup: searchGroup,
+	ImportView: importJob,
+	ImportRow: importRow,
+	AuditEvent: auditEvent,
 	OutreachEvent: outreachEvent,
 	DealView: deal,
 	DealHistory: dealHistory,
