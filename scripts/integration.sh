@@ -192,6 +192,22 @@ BEGIN
          OR (j.status='DONE' AND EXISTS (SELECT FROM import_rows r WHERE r.tenant_id=j.tenant_id AND r.job_id=j.id AND r.state='VALID'))
      ) OR EXISTS (SELECT FROM import_rows WHERE lead_id IS NOT NULL GROUP BY tenant_id,lead_id HAVING count(*)>1)
   THEN RAISE EXCEPTION 'Task, import or export reconciliation failed'; END IF;
+  IF NOT EXISTS (SELECT FROM erasures) OR EXISTS (
+       SELECT FROM erasures e JOIN leads l ON l.tenant_id=e.tenant_id AND l.id=ANY(e.lead_ids)
+       WHERE l.erased_at IS NULL OR (l.name,l.company,l.email,l.email_key,l.phone,l.phone_key,l.domain)<>('Erased person','','','','','','')
+     ) OR EXISTS (
+       SELECT FROM erasures e JOIN contacts c ON c.tenant_id=e.tenant_id AND c.id=ANY(e.contact_ids)
+       WHERE c.erased_at IS NULL OR (c.name,c.email,c.email_key,c.phone,c.phone_key)<>('Erased person','','','','')
+     ) OR EXISTS (
+       SELECT FROM leads l WHERE l.erased_at IS NOT NULL AND NOT EXISTS (SELECT FROM erasures e WHERE e.tenant_id=l.tenant_id AND l.id=ANY(e.lead_ids))
+     )
+  THEN RAISE EXCEPTION 'Erasure reconciliation failed'; END IF;
+  IF EXISTS (
+       SELECT FROM workspaces w LEFT JOIN workspace_usage u ON u.tenant_id=w.tenant_id
+       WHERE coalesce(u.records,0)<>(SELECT count(*) FROM leads WHERE tenant_id=w.tenant_id)+(SELECT count(*) FROM accounts WHERE tenant_id=w.tenant_id)
+         +(SELECT count(*) FROM contacts WHERE tenant_id=w.tenant_id)+(SELECT count(*) FROM deals WHERE tenant_id=w.tenant_id)
+     )
+  THEN RAISE EXCEPTION 'Usage reconciliation failed'; END IF;
 END
 $$;
 SQL

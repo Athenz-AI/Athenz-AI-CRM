@@ -46,3 +46,12 @@ Leads, accounts, contacts, deals, tasks, timelines, import rows and audit events
 - Upload a CSV body with `X-File-Name`, then call `check`, `start` and, if needed, `cancel` or `retry`. `check` writes no leads.
 - Export returns CSV to owners, admins and managers. Custom fields are not exported.
 - The audit list is for owners and admins. It names changed fields and never shows values.
+
+## Dashboard, privacy and limits
+
+- `GET /v1/workspaces/{id}/dashboard?days=30|90|365` counts only records the caller can see, in the workspace time zone. Won amounts are decimal strings per currency and are never combined.
+- `POST .../erasures/{leads|contacts}/{record}` with `{"confirmation":"ERASE"}` removes a person from every linked record. Owners and admins only. It returns 204 and cannot be undone.
+- `PUT .../retention` sets automatic erasure of archived people, or `null` to turn it off. Owners only.
+- `POST .../closure` needs the exact workspace name and deletes the workspace after thirty days. `POST .../closure/cancel` stops it until then. Owners only.
+- `POST .../archive` returns a ZIP with one JSON Lines file per table. Owners only, and audited.
+- `GET .../usage` shows records and members against their limits. An action over a limit returns 409 with `LIMIT_REACHED`.

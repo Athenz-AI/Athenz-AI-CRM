@@ -150,14 +150,16 @@ begin; select set_config('crm.tenant','$t2',true),set_config('crm.actor','$who2'
 insert into outreach_events(tenant_id,operation,lead_id,channel,reason,actor,request_id) values ('$t2','OPTED_OUT','$refused','EMAIL','Drill','$who2',gen_random_uuid()); commit;
 begin; select set_config('crm.tenant','$t3',true),set_config('crm.actor','$who3',true),set_config('crm.request',gen_random_uuid()::text,true); select purge_workspace('$t3',now()); commit;
 SQL
-PGPASSWORD=$admin PGPORT=55433 PGUSER=postgres scripts/privacy-ledger.sh save "$work/ledger"
-if grep -qF "$address" "$work/ledger"; then die 'the ledger contains an address'; fi
+PGPASSWORD=$admin PGPORT=55433 PGUSER=postgres scripts/privacy-ledger.sh save "$work/ledgers"
+PGPASSWORD=$admin PGPORT=55433 PGUSER=postgres scripts/privacy-ledger.sh save "$work/ledgers" | grep -q LEDGER_CURRENT || die 'an unchanged ledger was written again'
+ledger=$(find "$work/ledgers" -name '*.jsonl' | sort | tail -1)
+if grep -qF "$address" "$ledger"; then die 'the ledger contains an address'; fi
 [[ $(sql 55434 crm -c "select count(*) from leads where id='$person' and erased_at is null") == 1 ]] || die 'the older copy should still hold the person'
-PGPASSWORD=$admin PGPORT=55434 PGUSER=postgres scripts/privacy-ledger.sh replay "$work/ledger"
+PGPASSWORD=$admin PGPORT=55434 PGUSER=postgres scripts/privacy-ledger.sh replay "$ledger"
 [[ $(sql 55434 crm -c "select name from leads where id='$person'") == 'Erased person' ]] || die 'the erasure was not reapplied'
 [[ $(sql 55434 crm -c "select count(*) from workspaces where tenant_id='$t3'") == 0 ]] || die 'the closed workspace came back'
 [[ $(sql 55434 crm -c "select set_config('crm.tenant','$t2',false)" -c "select outreach_blocked('leads','$refused')" | tail -1) == t ]] || die 'the opt-out was not reapplied'
-PGPASSWORD=$admin PGPORT=55434 PGUSER=postgres scripts/privacy-ledger.sh replay "$work/ledger" | grep -q 'applied=0' || die 'a second replay changed something'
+PGPASSWORD=$admin PGPORT=55434 PGUSER=postgres scripts/privacy-ledger.sh replay "$ledger" | grep -q 'applied=0' || die 'a second replay changed something'
 say 'Erasures, opt-outs and workspace closures were reapplied to an older copy'
 
 # Failures must be loud: damaged data, damaged WAL, a missing chunk, a wrong key and an existing target.

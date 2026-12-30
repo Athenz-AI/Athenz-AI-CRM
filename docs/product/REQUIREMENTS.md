@@ -83,11 +83,11 @@ DEFERRED means scheduled beyond the active gate. BLOCKED means evidence is outst
 |CRM-012 proposal|M2-004|Approve locked versions|ProposalVersion, /v1/proposals/{id}/versions, preview|Preserve expiry and evidence, prevent submitted edits, require explicit or verified acceptance|M2-ACCEPTANCE.md|DEFERRED|
 |CRM-012 proposal|M2-005|Produce authorized PDF|Private PDF object, download action|Compare rendered lines and totals with snapshot, reject wrong tenant and expired link|M2-ACCEPTANCE.md|DEFERRED|
 |CRM-013 handoff|M2-006|Won event consumer|Handoff, tasks, outbox and inbox, delivery checklist|Crash, retry and reopen produce one scope, contacts, price, risks, owner, dates and task set, expose failure and explicit correction|M2-ACCEPTANCE.md|DEFERRED|
-|CRM-014 dashboard|M2-007|Scoped measures|/v1/reports/pipeline, Home and Reports|Reconcile open stage totals, close-date wins, source, conversion, win rate, stale deals and overdue tasks by timezone, archive and currency|M2-ACCEPTANCE.md|DEFERRED|
-|CRM-015 privacy|M2-008|Purpose and channel policy|Consent, Suppression, record preferences|Deny on missing permission, opt-out and stale authorization, verify revocation history|M2-ACCEPTANCE.md|DEFERRED|
+|CRM-014 dashboard|M2-007|Scoped measures|/v1/reports/pipeline, Home and Reports|Reconcile open stage totals, close-date wins, source, conversion, win rate, stale deals and overdue tasks by timezone, archive and currency|PHASE-4-CUSTOMER-LAUNCH.md|CODE_READY|
+|CRM-015 privacy|M2-008|Purpose and channel policy|Consent, Suppression, record preferences|Deny on missing permission, opt-out and stale authorization, verify revocation history|PHASE-4-CUSTOMER-LAUNCH.md|CODE_READY|
 |CRM-015 privacy|M2-009|Manual communications|Conversation, Message, Inbox and timeline|Distinguish manually logged activity from delivery, restrict body access and expose disconnected state|M2-ACCEPTANCE.md|DEFERRED|
-|CRM-015 privacy|M2-010|Privacy requests|Request and retention records, settings|Authorize export and erasure, minimize retained audit data and document backup expiry|M2-ACCEPTANCE.md|DEFERRED|
-|CRM-018 audit|M2-011|Audit review|AuditLog, admin view|Verify role and privacy changes, deny cross-tenant admin access and body leakage|M2-ACCEPTANCE.md|DEFERRED|
+|CRM-015 privacy|M2-010|Privacy requests|Request and retention records, settings|Authorize export and erasure, minimize retained audit data and document backup expiry|PHASE-4-CUSTOMER-LAUNCH.md|CODE_READY|
+|CRM-018 audit|M2-011|Audit review|AuditLog, admin view|Verify role and privacy changes, deny cross-tenant admin access and body leakage|PHASE-4-CUSTOMER-LAUNCH.md|CODE_READY|
 |CRM-019 API|M2-012|API access scopes|Credential grants, v1 exports and download routes|Check rotation, expiry, least privilege, contract compatibility and rate limits|M2-ACCEPTANCE.md|DEFERRED|
 
 ## M3

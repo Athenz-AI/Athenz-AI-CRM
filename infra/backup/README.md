@@ -36,7 +36,7 @@ Backups keep erased data until they expire, 30 days by default. Tell customers t
    ```
 
 2. Run `role.sql` as the database administrator. Allow `crm_backup` a `replication` connection and a connection to the `postgres` database in `pg_hba.conf`, over TLS or loopback only.
-3. Install `scripts/backup*.sh`, `scripts/archive-wal.sh` and `scripts/restore*.sh` in `/opt/athenz/scripts`, owned by root.
+3. Install `scripts/backup*.sh`, `scripts/archive-wal.sh`, `scripts/privacy-ledger.sh` and `scripts/restore*.sh` in `/opt/athenz/scripts`, owned by root.
 4. Set `archive_mode = on`, `archive_timeout = 900` and `archive_command = 'bash /opt/athenz/scripts/archive-wal.sh "%p" "%f"'`. Give the PostgreSQL service `BACKUP_DIR`, `BACKUP_CERT` and `BACKUP_CLUSTER`, and write access to the WAL directory. Restart PostgreSQL.
 5. Create `/etc/athenz/backup-crm.env`, mode 0600. The units run on the database host as `postgres`, which also writes the WAL files. Put the role password in that user's `.pgpass`.
 
@@ -67,5 +67,5 @@ Unshipped base backups and WAL grow if archiving stalls. Alert on disk space as 
 
 4. Start PostgreSQL on that directory. Damaged WAL stops recovery with an error instead of ending it early.
 5. Repeat the checks in `scripts/restore-test.sh`: migration history, roles, forced RLS, row counts, audit tables and tenant isolation.
-6. Before starting the application, keep AI, voice and Gmail off. Fetch the newest `privacy-ledger` from off-site storage, even when restoring to an earlier time, and run `scripts/privacy-ledger.sh replay FILE`. It reapplies erasures, opt-outs and closed workspaces, and is safe to repeat. Repeat membership revocations made after the recovery point by hand. Reconcile Gmail deliveries in `SENDING` or `UNKNOWN` by hand.
+6. Before starting the application, keep AI, voice and Gmail off. Fetch the newest file in `privacy-ledger/` from off-site storage, even when restoring to an earlier time, and run `scripts/privacy-ledger.sh replay FILE`. It reapplies erasures, opt-outs and closed workspaces, and is safe to repeat. Repeat membership revocations made after the recovery point by hand. Reconcile Gmail deliveries in `SENDING` or `UNKNOWN` by hand.
 7. Record the elapsed time and the data gap. Cutover needs explicit approval.

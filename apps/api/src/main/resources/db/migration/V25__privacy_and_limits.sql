@@ -79,11 +79,15 @@ LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
   SELECT 'digest:'||encode(sha256(convert_to(public.workspace_id()::text||':'||address,'UTF8')),'hex')
 $$;
 REVOKE ALL ON FUNCTION address_digest(text) FROM PUBLIC;
+-- A person has a handful of keys. The default guess of 1,000 makes the cached plan scan every opt-out in the workspace.
+ALTER FUNCTION outreach_keys(text,uuid) ROWS 8;
 CREATE OR REPLACE FUNCTION outreach_blocked(record_kind text, record_key uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
   SELECT EXISTS (
+    -- Two plain equality lookups per key. An IN list with the digest function cannot use the index.
     SELECT FROM public.outreach_keys(record_kind,record_key) k
-    JOIN public.outreach_suppressions s ON s.kind=k.kind AND s.value_key IN (k.value_key,public.address_digest(k.value_key))
+    CROSS JOIN LATERAL (SELECT k.value_key AS wanted UNION ALL SELECT public.address_digest(k.value_key) WHERE k.kind IN ('EMAIL','PHONE')) v
+    JOIN public.outreach_suppressions s ON s.kind=k.kind AND s.value_key=v.wanted
     WHERE s.tenant_id=public.workspace_id() AND s.restored_event IS NULL
   )
 $$;
@@ -91,8 +95,9 @@ CREATE OR REPLACE FUNCTION suppressed_addresses(emails text[],phones text[]) RET
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
   SELECT given.address FROM (SELECT 'EMAIL' AS kind,unnest(emails) AS address UNION ALL SELECT 'PHONE',unnest(phones)) given
   WHERE public.lead_role() IN ('OWNER','ADMIN','MANAGER','REP') AND EXISTS (
-    SELECT FROM public.outreach_suppressions s WHERE s.tenant_id=public.workspace_id() AND s.restored_event IS NULL
-      AND s.kind=given.kind AND s.value_key IN (given.address,public.address_digest(given.address)))
+    SELECT FROM (SELECT given.address AS wanted UNION ALL SELECT public.address_digest(given.address)) v
+    JOIN public.outreach_suppressions s ON s.value_key=v.wanted
+    WHERE s.tenant_id=public.workspace_id() AND s.restored_event IS NULL AND s.kind=given.kind)
 $$;
 
 -- Not callable by crm_app. The checked entry points and the restore replay use it.

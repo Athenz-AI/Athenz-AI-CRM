@@ -86,6 +86,7 @@ test("an imported lead is qualified, converted, moved, followed up and completed
 		.getByLabel("Move to stage")
 		.selectOption({ label: "Contacted · OPEN" });
 	await click(page, "Move deal");
+	await expect(page.getByText("Deal moved.")).toBeVisible();
 	await openDeal();
 	await expect(page.getByRole("list", { name: "Stage history" })).toContainText(
 		"Contacted",

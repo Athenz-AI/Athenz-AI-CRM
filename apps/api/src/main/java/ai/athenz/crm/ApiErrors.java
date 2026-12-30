@@ -20,10 +20,7 @@ class ApiErrors {
     @ExceptionHandler(Exception.class)
     void handle(Exception e, HttpServletRequest req, HttpServletResponse res) throws IOException {
         if (limitReached(e)) {
-            res.setStatus(409);
-            res.setContentType("application/json");
-            res.getWriter().printf("{\"code\":\"LIMIT_REACHED\",\"message\":\"This workspace has reached its limit. Ask your provider to raise it.\",\"request_id\":\"%s\"}",
-                req.getAttribute("requestId"));
+            HttpBoundary.error(req,res,409,"LIMIT_REACHED","This workspace has reached its limit. Ask your provider to raise it.");
             return;
         }
         int status = switch (e) {
