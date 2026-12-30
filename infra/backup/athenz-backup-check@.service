@@ -1,0 +1,22 @@
+[Unit]
+Description=Athenz CRM backup: off-site copy and checks (%i)
+After=network-online.target
+Wants=network-online.target
+OnFailure=athenz-backup-alert@%n.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+EnvironmentFile=/etc/athenz/backup-%i.env
+ExecStart=/opt/athenz/scripts/backup.sh ship
+ExecStart=/opt/athenz/scripts/backup.sh check
+TimeoutStartSec=9min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/athenz
+CapabilityBoundingSet=
+LimitCORE=0

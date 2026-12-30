@@ -1,0 +1,9 @@
+[Unit]
+Description=Athenz CRM off-site copy and backup checks every 10 minutes (%i)
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=true
+
+[Install]
+WantedBy=timers.target
