@@ -36,7 +36,7 @@ service += (java.parent/'agents/LiveConversation.java').read_text()
 outreach = java.parent / 'outreach'
 controller += (outreach / 'OutreachController.java').read_text()
 service += (outreach / 'OutreachService.java').read_text()
-for folder, names in {'activity': ('ActivityController','ActivityService','TaskService'), 'search': ('SearchController','SearchService'),
+for folder, names in {'privacy': ('PrivacyController','PrivacyService'), 'reports': ('ReportController','ReportService'), 'activity': ('ActivityController','ActivityService','TaskService'), 'search': ('SearchController','SearchService'),
                       'leads': ('ImportController','ImportService'), 'audit': ('DataController','DataService')}.items():
     for source in names:
         content = (java.parent / folder / (source + '.java')).read_text(encoding='utf8')
@@ -68,7 +68,8 @@ def record(**fields):
 schemas = {
     'Session': record(email=email, csrf=text, workspaces=collection('Workspace'), features={'$ref':'#/components/schemas/Features'}, canCreateWorkspaces={'type':'boolean'}),
     'Features': record(ai={'type':'boolean'}, voice={'type':'boolean'}, gmail={'type':'boolean'}),
-    'Workspace': record(id=uuid, name=name, role=role, timeZone=text, version={'type':'integer','minimum':1}),
+    'Workspace': record(id=uuid, name=name, role=role, timeZone=text, retentionMonths={'anyOf':[{'type':'integer','minimum':1,'maximum':120}, {'type':'null'}]},
+        closesAt={'anyOf':[dict(text, format='date-time'), {'type':'null'}]}, version={'type':'integer','minimum':1}),
     'WorkspaceSettings': record(version={'type':'integer','minimum':1}, timeZone=dict(text, description='IANA time zone, such as Asia/Kolkata')),
     'Member': record(id=uuid, email=email, role=role, status=dict(text, enum=['ACTIVE', 'INVITED', 'EXPIRED'])),
     'Create': record(name=name),
@@ -230,8 +231,20 @@ schemas['ImportMapping'] = record(version=version, columns={'type':'object','add
 schemas['ImportStart'] = record(version=version, skipDuplicates={'type':'boolean'})
 schemas['ImportView'] = record(id=uuid, fileName=text, headers={'type':'array','items':text},
     status=dict(text,enum=['UPLOADED','CHECKED','QUEUED','RUNNING','DONE','FAILED','CANCELLED']), total=count, valid=count, invalid=count, duplicates=count,
-    optedOut=count, imported=count, rejected=count, failure=dict(text,enum=['','ACCESS_LOST','TIMED_OUT']), createdAt=timestamp, finishedAt=nullable_timestamp, version=version)
+    optedOut=count, imported=count, rejected=count, failure=dict(text,enum=['','ACCESS_LOST','TIMED_OUT','LIMIT_REACHED']), createdAt=timestamp, finishedAt=nullable_timestamp, version=version)
 schemas['ImportRow'] = record(rowNumber={'type':'integer','minimum':1}, state=text, field=text, message=text, cells={'type':'array','items':text})
+nullable_months = {'type':['integer','null'],'minimum':1,'maximum':120}
+schemas['EraseRequest'] = record(confirmation=dict(text,enum=['ERASE']))
+schemas['RetentionRequest'] = record(version=version, months=nullable_months)
+schemas['ClosureRequest'] = record(version=version, confirmation=dict(text,description='The exact workspace name. Not needed to cancel.'))
+schemas['ClosureRequest']['required'] = ['version']
+schemas['WorkspaceUse'] = record(records=count, recordLimit=count, members=count, memberLimit=count)
+schemas['StageTotal'] = record(pipeline=text, stage=text, deals=count)
+schemas['Revenue'] = record(currency=text, amount=dict(text,description='Decimal string. Currencies are never combined.'), deals=count)
+schemas['SourceTotal'] = record(source=text, leads=count, converted=count)
+schemas['StaleDeal'] = record(id=uuid, title=text, stage=text, lastActivity=dict(text,format='date'))
+schemas['Dashboard'] = record(**{'from':dict(text,format='date')}, to=dict(text,format='date'), open=collection('StageTotal'), won=collection('Revenue'),
+    wonDeals=count, lostDeals=count, sources=collection('SourceTotal'), overdueTasks=count, staleDeals=count, stale=dict(collection('StaleDeal'),maxItems=10))
 schemas['ExportRequest'] = record(state=dict(text,enum=['ACTIVE','ARCHIVED','ALL']))
 schemas['AuditEvent'] = record(id=uuid, at=timestamp, operation=text, kind=text, resourceId=uuid, person=text,
     changedFields={'type':'array','items':text}, detail=text, requestId=nullable_uuid)
@@ -250,6 +263,13 @@ schemas['MailLink']=record(url=text)
 schemas['MailApproval']=record(draft=dict(text,maxLength=3000),recipient=email,evidence=dict(text,minLength=8,maxLength=300))
 schemas['Delivery']=record(state=text,recipient=text)
 routes = [
+    ('GET','/workspaces/{id}/dashboard','dashboard',None,ref('Dashboard')),
+    ('GET','/workspaces/{id}/usage','workspaceUse',None,ref('WorkspaceUse')),
+    ('POST','/workspaces/{id}/erasures/{kind}/{record}','erasePerson','EraseRequest',None),
+    ('PUT','/workspaces/{id}/retention','setRetention','RetentionRequest',ref('Workspace')),
+    ('POST','/workspaces/{id}/closure','closeWorkspace','ClosureRequest',ref('Workspace')),
+    ('POST','/workspaces/{id}/closure/cancel','cancelClosure','ClosureRequest',ref('Workspace')),
+    ('POST','/workspaces/{id}/archive','exportWorkspace',None,None),
     ('GET','/workspaces/{id}/contacts/{record}/candidates','contactCandidates',None,dict(collection('ContactCandidate'),maxItems=10)),
     ('GET','/workspaces/{id}/activities/{kind}/{record}','timeline',None,collection('ActivityView')),
     ('POST','/workspaces/{id}/activities/{kind}/{record}','addActivity','ActivityDraft',ref('ActivityView')),
@@ -392,7 +412,7 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'configureWorkspace','editTask','moveTask','searchRecords','checkImport','startImport','exportRecords','recordOptOut','restoreOutreach','changePermission','converse','approveFollowUp','reviewAgent','editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
+        if action not in {'erasePerson','setRetention','closeWorkspace','cancelClosure','configureWorkspace','editTask','moveTask','searchRecords','checkImport','startImport','exportRecords','recordOptOut','restoreOutreach','changePermission','converse','approveFollowUp','reviewAgent','editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
@@ -401,6 +421,12 @@ for verb, path, action, body, response in routes:
     if action == 'uploadImport':
         args.extend([parameter('Idempotency-Key','header',uuid), parameter('X-File-Name','header',dict(text,description='Percent-encoded UTF-8 file name.'))])
         op['requestBody'] = {'required':True,'content':{'text/csv':{'schema':dict(text,description='UTF-8 CSV with a header row, up to 5 MiB, 10,000 rows and 50 columns.')}}}
+    if action == 'dashboard':
+        args.append(parameter('days','query',{'type':'integer','enum':[30,90,365],'default':30}))
+    if action == 'erasePerson':
+        success = {'204':{'description':'The person and everything linked to them was erased. This cannot be undone'}}
+    if action == 'exportWorkspace':
+        success = {'200':{'description':'ZIP archive of the workspace, for owners','content':{'application/zip':{'schema':dict(text,format='binary')}}}}
     if action == 'exportRecords':
         success = {'200':{'description':'CSV file with formula-safe cells','content':{'text/csv':{'schema':text}}}}
     if action == 'editTask':

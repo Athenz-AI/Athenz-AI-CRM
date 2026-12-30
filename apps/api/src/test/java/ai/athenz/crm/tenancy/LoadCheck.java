@@ -74,6 +74,7 @@ class LoadCheck {
         String root=user.root();
         int pick=random.nextInt(100);
         if(pick<22) { call("read lead list",user,get(root+"/leads"),samples); return; }
+        if(pick<24) { call("read dashboard",user,get(root+"/dashboard").param("days","365"),samples); return; }
         if(pick<26) { call("read tasks",user,get(root+"/tasks").param("owner","ALL"),samples); return; }
         if(pick<30) {
             call("read search",user,post(root+"/search").with(csrf()).contentType("application/json").content("{\"text\":\"person77\"}"),samples);

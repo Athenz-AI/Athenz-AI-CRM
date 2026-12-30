@@ -304,7 +304,8 @@ class ImportService {
     private static final class Stopped extends RuntimeException {
         private static final long serialVersionUID=1L;
         final boolean denied;
-        Stopped(boolean denied) { super(null,null,false,false); this.denied=denied; }
+        final String reason;
+        Stopped(String reason) { super(null,null,false,false); this.denied=reason!=null; this.reason=reason; }
     }
 
     /** Works through one job. Returns false when none was waiting. */
@@ -329,7 +330,8 @@ class ImportService {
                     .param(job.tenantId).param(job.id).param(job.leaseToken).update();
             });
         } catch(Stopped stopped) {
-            if(stopped.denied) tx.executeWithoutResult(status->db.sql("select stop_import(?,?,?)").param(job.tenantId).param(job.id).param(job.leaseToken).query(Boolean.class).single());
+            if(stopped.denied) tx.executeWithoutResult(status->db.sql("select halt_import(?,?,?,?)").param(job.tenantId).param(job.id).param(job.leaseToken)
+                .param(stopped.reason).query(Boolean.class).single());
         }
         return true;
     }
@@ -344,6 +346,9 @@ class ImportService {
                 changed(db.sql("update import_rows set state='IMPORTED',lead_id=?,cells=null where tenant_id=? and job_id=? and row_number=? and state='VALID'")
                     .param(created.id()).param(job.tenantId).param(job.id).param(row.rowNumber).update());
             });
+        } catch(org.springframework.dao.DataAccessException full) {
+            if(full.getMostSpecificCause() instanceof java.sql.SQLException sql&&"54000".equals(sql.getSQLState())) throw new Stopped("LIMIT_REACHED");
+            throw full;
         } catch(InvalidLead|ResponseStatusException wrong) {
             tx.executeWithoutResult(status->{
                 hold(job,user,0,1);
@@ -357,11 +362,11 @@ class ImportService {
     /** Restores the uploader's context, rechecks access and extends the lease. Fails once the job was cancelled or taken over. */
     private void hold(Claim job,Principal user,int imported,int rejected) {
         try { authorize(user,job.tenantId,true); }
-        catch(ResponseStatusException denied) { throw new Stopped(true); }
+        catch(ResponseStatusException denied) { throw new Stopped("ACCESS_LOST"); }
         if(db.sql("""
             update import_jobs set lease_until=now()+make_interval(secs=>?),imported=imported+?,rejected=rejected+?
             where tenant_id=? and id=? and status='RUNNING' and lease_token=?
-            """).param(leaseSeconds).param(imported).param(rejected).param(job.tenantId).param(job.id).param(job.leaseToken).update()!=1) throw new Stopped(false);
+            """).param(leaseSeconds).param(imported).param(rejected).param(job.tenantId).param(job.id).param(job.leaseToken).update()!=1) throw new Stopped(null);
     }
 
     private static byte[] digest(byte[] file,String name) {

@@ -22,7 +22,7 @@ public class WorkspaceService {
             return new Principal(user.getIssuer().toString(),user.getSubject(),user.getEmail().toLowerCase(Locale.ROOT));
         }
     }
-    record Workspace(UUID id, String name, Role role, String timeZone, long version) {}
+    public record Workspace(UUID id, String name, Role role, String timeZone, Integer retentionMonths, java.time.OffsetDateTime closesAt, long version) {}
     record WorkspaceSettings(Long version, String timeZone) {}
     record Member(UUID id, String email, Role role, String status) {}
     record Receipt(UUID memberId, byte[] fingerprint) {}
@@ -59,7 +59,11 @@ public class WorkspaceService {
                 .param(input.timeZone()).param(tenant).param(input.version()).update() != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        return db.sql("select w.tenant_id as id,w.name,m.role,w.time_zone,w.version from workspaces w join members m using(tenant_id) where w.tenant_id=? and m.actor=? and m.status='ACTIVE'")
+        return current(tenant,actor);
+    }
+
+    private Workspace current(UUID tenant, UUID actor) {
+        return db.sql("select w.tenant_id as id,w.name,m.role,w.time_zone,w.retention_months,w.closes_at,w.version from workspaces w join members m using(tenant_id) where w.tenant_id=? and m.actor=? and m.status='ACTIVE'")
             .param(tenant).param(actor).query(Workspace.class).single();
     }
 
@@ -89,7 +93,7 @@ public class WorkspaceService {
         if (after != null && focus != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         UUID actor = identify(user);
         return db.sql("""
-            select w.tenant_id as id,w.name,m.role,w.time_zone,w.version from workspaces w join members m using(tenant_id)
+            select w.tenant_id as id,w.name,m.role,w.time_zone,w.retention_months,w.closes_at,w.version from workspaces w join members m using(tenant_id)
             where m.actor=? and m.status='ACTIVE'
               and w.tenant_id >= ? and (? or w.tenant_id > ?)
             order by w.tenant_id limit 100
@@ -125,11 +129,45 @@ public class WorkspaceService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
+    private Role owner(Principal user, UUID tenant, UUID request) {
+        UUID actor = identify(user);
+        lock(tenant);
+        Role role = authorize(tenant,actor);
+        if (role != Role.OWNER) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        context("crm.request",request);
+        return role;
+    }
+
+    /** Archived people are erased after this many months. Null turns automatic erasure off. */
+    public Workspace retain(Principal user, UUID tenant, long version, Integer months, UUID request) {
+        owner(user,tenant,request);
+        if (db.sql("""
+                update workspaces set retention_months=?,retention_actor=case when ?::int is null then null else actor_id() end,version=version+1
+                where tenant_id=? and version=? and retention_months is distinct from ?::int
+                """).param(months).param(months).param(tenant).param(version).param(months).update() != 1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        return current(tenant,identify(user));
+    }
+
+    /** Schedules permanent deletion in thirty days, or cancels it. */
+    public Workspace close(Principal user, UUID tenant, long version, String confirmation, UUID request) {
+        owner(user,tenant,request);
+        if (confirmation != null && !confirmation.equals(db.sql("select name from workspaces where tenant_id=?").param(tenant).query(String.class).single())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        if (db.sql("""
+                update workspaces set closes_at=case when ? then now()+interval '30 days' end,closed_by=case when ? then actor_id() end,version=version+1
+                where tenant_id=? and version=? and (closes_at is null)=?
+                """).param(confirmation!=null).param(confirmation!=null).param(tenant).param(version).param(confirmation!=null).update() != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        return current(tenant,identify(user));
+    }
+
     public UUID create(Principal user, String name, UUID key, UUID request) {
         if (!canCreate(user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         UUID actor = identify(user);
         lock(actor);
-        var prior = db.sql("select tenant_id as id,name,'OWNER' as role,time_zone,version from workspaces where creator=? and creation_key=?")
+        var prior = db.sql("select tenant_id as id,name,'OWNER' as role,time_zone,retention_months,closes_at,version from workspaces where creator=? and creation_key=?")
             .param(actor).param(key).query(Workspace.class).optional();
         if (prior.isPresent()) {
             if (!prior.get().name().equals(name)) throw new ResponseStatusException(HttpStatus.CONFLICT);

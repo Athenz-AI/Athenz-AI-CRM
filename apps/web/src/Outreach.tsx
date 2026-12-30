@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { api, type Lead, type OutreachKind } from "./api";
 import { useScope } from "./Fields";
-import { RecordError } from "./RecordControls";
+import { focusFirst, RecordError, useOpener } from "./RecordControls";
 
 const channels = {
 	EMAIL: "Email",
@@ -70,6 +70,7 @@ export function OptOutForm({
 	});
 	return (
 		<form
+			ref={focusFirst}
 			className="lead-form"
 			aria-labelledby={heading}
 			onSubmit={(event) => {
@@ -124,6 +125,7 @@ export function OutreachControls({
 }) {
 	const { workspace } = useScope();
 	const [open, setOpen] = useState(false);
+	const opener = useOpener(open);
 	const canRestore = workspace.role === "OWNER" || workspace.role === "ADMIN";
 	if (record.optedOut && !canRestore) return null;
 	if (!open)
@@ -131,6 +133,7 @@ export function OutreachControls({
 			<div className="record-actions">
 				<button
 					type="button"
+					ref={opener}
 					aria-label={`${record.optedOut ? "Review opt-out" : "Record opt-out"} for ${record.name}`}
 					onClick={() => setOpen(true)}
 				>
@@ -194,6 +197,7 @@ function RestoreForm({
 	});
 	return (
 		<form
+			ref={focusFirst}
 			className="lead-form"
 			aria-labelledby={heading}
 			onSubmit={(event) => {
@@ -257,6 +261,7 @@ export function PermissionControl({
 }) {
 	const { workspace, session } = useScope();
 	const [open, setOpen] = useState(false);
+	const opener = useOpener(open);
 	const heading = useId();
 	const change = useMutation({
 		mutationFn: (form: FormData) =>
@@ -280,6 +285,7 @@ export function PermissionControl({
 			<div className="record-actions">
 				<button
 					type="button"
+					ref={opener}
 					aria-label={`Change permission for ${lead.name}`}
 					onClick={() => {
 						change.reset();
@@ -292,6 +298,7 @@ export function PermissionControl({
 		);
 	return (
 		<form
+			ref={focusFirst}
 			className="lead-form"
 			aria-labelledby={heading}
 			onSubmit={(event) => {

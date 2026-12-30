@@ -15,7 +15,7 @@ import {
 	type Workspace,
 } from "./api";
 import { todayIn } from "./followUp";
-import { RecordError } from "./RecordControls";
+import { focusFirst, RecordError, useOpener } from "./RecordControls";
 
 type Scope = { workspace: Workspace; session: Session };
 export type Link = { kind: SalesKind; record: string };
@@ -90,6 +90,7 @@ function TaskForm({
 		task && !people.data.some((person) => person.id === task.assigneeId);
 	return (
 		<form
+			ref={focusFirst}
 			className="lead-form"
 			aria-labelledby={heading}
 			onSubmit={(event) => {
@@ -178,9 +179,15 @@ function TaskForm({
 	);
 }
 
-function TaskItem({ workspace, session, task }: Scope & { task: Task }) {
+function TaskItem({
+	workspace,
+	session,
+	task,
+	onMoved,
+}: Scope & { task: Task; onMoved: () => void }) {
 	const client = useQueryClient();
 	const [editing, setEditing] = useState(false);
+	const opener = useOpener(editing);
 	const move = useMutation({
 		mutationFn: (status: Task["status"]) =>
 			api.moveTask(
@@ -189,6 +196,8 @@ function TaskItem({ workspace, session, task }: Scope & { task: Task }) {
 				{ version: task.version, status },
 				session.csrf,
 			),
+		// The finished task leaves the list and takes the focused button with it.
+		onSuccess: onMoved,
 		onSettled: () =>
 			client.invalidateQueries({ queryKey: ["tasks", workspace.id] }),
 	});
@@ -249,6 +258,7 @@ function TaskItem({ workspace, session, task }: Scope & { task: Task }) {
 								</button>
 								<button
 									type="button"
+									ref={opener}
 									aria-label={`Edit task ${task.title}`}
 									onClick={() => setEditing(true)}
 								>
@@ -289,6 +299,7 @@ export function TaskList({
 	empty,
 }: Scope & { filters: TaskFilters; link?: Link; empty: string }) {
 	const [adding, setAdding] = useState(false);
+	const opener = useOpener(adding);
 	const [notice, setNotice] = useState("");
 	const rows = useInfiniteQuery({
 		queryKey: ["tasks", workspace.id, session.email, filters],
@@ -313,7 +324,7 @@ export function TaskList({
 				/>
 			) : (
 				<div className="record-actions">
-					<button type="button" onClick={() => setAdding(true)}>
+					<button type="button" ref={opener} onClick={() => setAdding(true)}>
 						Add task
 					</button>
 				</div>
@@ -329,6 +340,7 @@ export function TaskList({
 							workspace={workspace}
 							session={session}
 							task={task}
+							onMoved={() => opener.current?.focus()}
 						/>
 					))}
 				</ul>

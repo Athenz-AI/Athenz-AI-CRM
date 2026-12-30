@@ -24,6 +24,7 @@ import {
 	useScope,
 } from "./Fields";
 import { OutreachControls } from "./Outreach";
+import { ErasePerson } from "./Privacy";
 import {
 	ArchiveRecord,
 	RecordEmpty,
@@ -272,6 +273,14 @@ function CustomerCard({
 						kind="contacts"
 						record={record}
 						onChanged={onChanged}
+					/>
+				)}
+				{kind === "contacts" && record.name !== "Erased person" && (
+					<ErasePerson
+						kind="contacts"
+						record={record.id}
+						name={record.name}
+						onErased={onChanged}
 					/>
 				)}
 				{!record.archivedAt && canManageAccess && (

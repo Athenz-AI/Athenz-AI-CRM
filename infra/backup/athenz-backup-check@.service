@@ -9,6 +9,8 @@ Type=oneshot
 User=postgres
 Group=postgres
 EnvironmentFile=/etc/athenz/backup-%i.env
+# The privacy ledger needs the administrator, over the local socket. It must leave the host with every copy.
+ExecStart=/usr/bin/env -u PGHOST -u PGPASSWORD PGUSER=postgres CRM_DATABASE=%i /opt/athenz/scripts/privacy-ledger.sh save /var/backups/athenz/%i/privacy-ledger
 ExecStart=/opt/athenz/scripts/backup.sh ship
 ExecStart=/opt/athenz/scripts/backup.sh check
 TimeoutStartSec=9min

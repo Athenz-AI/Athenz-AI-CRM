@@ -16,6 +16,7 @@ import { ExportButton, LeadImport } from "./DataTools";
 import { FieldDetails, FieldSettings, useFieldInputs } from "./Fields";
 import { FollowUpAgent } from "./FollowUpAgent";
 import { OutreachControls, PermissionControl } from "./Outreach";
+import { ErasePerson } from "./Privacy";
 import {
 	ArchiveRecord,
 	RecordEmpty,
@@ -671,6 +672,14 @@ export function Leads({
 										record={lead}
 										onChanged={changed}
 									/>
+									{!lead.merged && lead.name !== "Erased person" && (
+										<ErasePerson
+											kind="leads"
+											record={lead.id}
+											name={lead.name}
+											onErased={changed}
+										/>
+									)}
 									{!lead.archivedAt && !lead.merged && canSeeUnassigned && (
 										<AccessControl
 											workspace={workspace.id}

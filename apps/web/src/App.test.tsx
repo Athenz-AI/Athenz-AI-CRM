@@ -5,7 +5,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AccessControl } from "./Access";
 import { App, allowed } from "./App";
 
-const zone = { timeZone: "Asia/Kolkata", version: 1 };
+const zone = {
+	timeZone: "Asia/Kolkata",
+	retentionMonths: null,
+	closesAt: null,
+	version: 1,
+};
 const workspaces = [
 	{ id: crypto.randomUUID(), name: "North", role: "OWNER", ...zone },
 	{ id: crypto.randomUUID(), name: "West", role: "REP", ...zone },

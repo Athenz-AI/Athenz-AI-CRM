@@ -23,6 +23,10 @@ Targets: lose at most 1 hour of data and restore within 4 hours. `make restore-t
 
 The Gmail token key (`crm.gmail.key`) is configuration. Without it, stored Gmail connections must be made again after a restore.
 
+The ledger holds record IDs and one-way digests of opted-out addresses. Someone who already knows an address could check whether it is listed, so store the ledger as carefully as the backups. The check unit assumes the CRM database is named like the cluster, `crm`. A cluster without the CRM, such as `identity`, needs a drop-in that removes the ledger step.
+
+Backups keep erased data until they expire, 30 days by default. Tell customers this in the privacy terms.
+
 ## Set up
 
 1. On an offline, trusted machine create a key pair. Keep two copies of `backup-key.pem` in separate places that at least two people can reach, for example the secret manager and a sealed offline copy. Copy only the certificate to the server.
@@ -63,5 +67,5 @@ Unshipped base backups and WAL grow if archiving stalls. Alert on disk space as 
 
 4. Start PostgreSQL on that directory. Damaged WAL stops recovery with an error instead of ending it early.
 5. Repeat the checks in `scripts/restore-test.sh`: migration history, roles, forced RLS, row counts, audit tables and tenant isolation.
-6. Before starting the application, keep AI, voice and Gmail off. Reapply opt-outs, revocations and erasures recorded after the recovery point. Reconcile Gmail deliveries in `SENDING` or `UNKNOWN` by hand.
+6. Before starting the application, keep AI, voice and Gmail off. Fetch the newest `privacy-ledger` from off-site storage, even when restoring to an earlier time, and run `scripts/privacy-ledger.sh replay FILE`. It reapplies erasures, opt-outs and closed workspaces, and is safe to repeat. Repeat membership revocations made after the recovery point by hand. Reconcile Gmail deliveries in `SENDING` or `UNKNOWN` by hand.
 7. Record the elapsed time and the data gap. Cutover needs explicit approval.
