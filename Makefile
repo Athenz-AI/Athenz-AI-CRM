@@ -67,6 +67,9 @@ backup:
 restore-test:
 	scripts/restore-test.sh
 
-test-ai-eval test-load:
-	@echo "Unavailable at M0. See ROADMAP.md for evaluation and representative capacity gates (M5)." >&2
+test-load:
+	scripts/load-test.sh
+
+test-ai-eval:
+	@echo "Unavailable at M0. See ROADMAP.md for evaluation." >&2
 	@exit 2

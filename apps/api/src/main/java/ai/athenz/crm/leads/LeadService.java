@@ -45,14 +45,19 @@ public class LeadService {
           lead.provenance,lead.permission_basis,lead.verification,lead.created_at,lead.merged_at is not null as merged,
           lead.version,lead.owner_id,lead.archived_at,outreach_blocked('leads',lead.id) as opted_out,
           exists (select from lead_conversions c where c.tenant_id=lead.tenant_id and c.lead_id=lead.id) as converted,
-          exists (select 1 from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id
-             and other.merged_at is null and other.archived_at is null
-             and ((lead.email_key<>'' and other.email_key=lead.email_key)
-               or (lead.phone_key<>'' and other.phone_key=lead.phone_key)
-               or (lead.domain_key<>'' and other.domain_key=lead.domain_key)
-               or (lead.company_key<>'' and other.company_key=lead.company_key))) as possible_duplicate
+          (:duplicates) as possible_duplicate
         from leads lead where lead.tenant_id=:tenant
-        """;
+        """.replace(":duplicates",java.util.stream.Stream.of("email_key","phone_key","domain_key","company_key")
+            .map(LeadService::sameKey).collect(java.util.stream.Collectors.joining(" or ")));
+
+    // One check per key. A single check with OR cannot use the partial indexes and scans the workspace for every row.
+    private static String sameKey(String key) {
+        return """
+            exists (select from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id
+              and other.merged_at is null and other.archived_at is null
+              and lead.KEY<>'' and other.KEY<>'' and other.KEY=lead.KEY)
+            """.replace("KEY",key);
+    }
 
     private final JdbcClient db;
     private final FieldService customFields;
@@ -232,7 +237,7 @@ public class LeadService {
         var nearby = db.sql("""
             select id,name,company,company_key from leads where tenant_id=:tenant and id<>:lead
               and merged_at is null and archived_at is null
-              and char_length(company_key)>=6 and left(company_key,3)=left(:company,3)
+              and company_prefix<>'' and company_prefix=left(:company,3)
               and company_key<>:company order by created_at desc,id desc limit 50
             """).param("tenant",tenant).param("lead",lead).param("company",keys.companyKey())
             .query(CompanyCandidate.class).list();
