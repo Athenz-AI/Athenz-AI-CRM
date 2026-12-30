@@ -1,0 +1,4 @@
+# The oldest code that still works on this version's database schema. deploy.sh refuses to roll back past it.
+# Raise it in the same commit as any migration that breaks running older code, such as a dropped column or revoked grant.
+# V19 changed the grants and columns that agent runs need.
+oldest_code=19

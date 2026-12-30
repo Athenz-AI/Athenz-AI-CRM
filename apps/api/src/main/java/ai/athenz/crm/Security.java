@@ -11,9 +11,12 @@ class Security {
     @Bean
     SecurityFilterChain chain(HttpSecurity http, @Value("${APP_ORIGIN}") String origin,
             ClientRegistrationRepository clients,
-            @Value("${CRM_GOOGLE_LOGIN:false}") boolean googleLogin) throws Exception {
+            @Value("${CRM_GOOGLE_LOGIN:false}") boolean googleLogin,
+            @Value("${management.server.port:0}") int managementPort) throws Exception {
         var csrf = new org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository();
         return http.authorizeHttpRequests(a -> a
+                .requestMatchers(req -> managementPort > 0 && req.getLocalPort() == managementPort
+                        && "/actuator/prometheus".equals(req.getRequestURI())).permitAll()
                 .requestMatchers("/actuator/health","/actuator/health/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/", "/index.html", "/assets/**").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.HEAD, "/", "/index.html", "/assets/**").permitAll()

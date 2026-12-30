@@ -1,5 +1,7 @@
 # Engineering handoff · 30 December 2026
 
+**PHASE 2 · CODE READY. Internal release: NO-GO until staging runs on a real host.** Deployment, identity, rotation, monitoring and security scanning passed `make release` in hosted CI and a full rehearsal on a workstation. See the [go/no-go report](docs/audits/PHASE-2-STAGING.md) and the [operations guide](infra/deploy/README.md).
+
 **PHASE 1 · CODE READY.** Opt-outs, durable AI jobs, backup and restore, list speed and safe defaults passed `make release` in hosted CI, plus the restore and load tests locally. Not staging verified. Not authorized for production. See the [Phase 1 audit](docs/audits/PHASE-1-INTERNAL-BLOCKERS.md).
 
 **PHASE 0 · PASS.** The coverage failure is fixed and merged as `3d0cc23`. [Hosted run 52729316930](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52729316930) passed the full release gate. See the [baseline audit](docs/audits/PHASE-0-BASELINE.md) and the [production order](docs/architecture/ADR/0015-production-order.md).
@@ -12,6 +14,10 @@ None of these is complete.
 - Domain, hosting, budget and cloud accounts
 - Off-site backup storage, two holders for the decryption key, and a person who receives backup alerts
 - Production secrets and MFA enrolment
+- A named owner for each alert, a way to reach them, and an outside heartbeat service
+- The release signing key, held away from the server
+- A mail service for sign-in email
+- `workflow` permission for the GitHub login, for signing and full scanning in CI
 - Google Cloud consent screen and any required verification
 - Privacy policy, terms and legal review
 - Independent security review

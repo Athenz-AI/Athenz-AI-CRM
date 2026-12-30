@@ -1,0 +1,7 @@
+{
+  "url": "https://id.example.com",
+  "realm": "crm",
+  "crm_origin": "https://crm.example.com",
+  "theme": "athenz",
+  "smtp": {"host": "smtp.example.com", "port": "587", "starttls": "true", "auth": "true", "user": "crm-login", "from": "login@example.com"}
+}

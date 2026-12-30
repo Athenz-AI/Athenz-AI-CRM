@@ -2,8 +2,8 @@
 Description=Athenz CRM private origin
 After=network-online.target
 Wants=network-online.target
-StartLimitIntervalSec=300
-StartLimitBurst=3
+# Startup needs the database and Keycloak. Keep trying, so the CRM returns by itself after either one does.
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec
@@ -11,9 +11,9 @@ User=athenz
 Group=athenz
 WorkingDirectory=/opt/athenz
 EnvironmentFile=/etc/athenz/runtime.env
-ExecStart=/usr/bin/env java -XX:MaxRAMPercentage=70 -jar /opt/athenz/crm.jar --spring.profiles.active=prod
+ExecStart=/opt/athenz/scripts/run-release.sh current --spring.profiles.active=prod
 Restart=on-failure
-RestartSec=10
+RestartSec=15
 TimeoutStopSec=60
 UMask=0077
 NoNewPrivileges=true

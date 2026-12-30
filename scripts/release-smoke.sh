@@ -66,9 +66,10 @@ PY
 issuer=$!
 for i in {1..30}; do [[ -s $temp/origin ]] && break; sleep 0.1; done
 base=http://127.0.0.1:18081
+management=http://127.0.0.1:18083/actuator
 if curl -s --max-time 2 "$base" >/dev/null; then echo 'Port 18081 busy' >&2; exit 1; fi
 start_app() {
-env -i PATH="$PATH" DB_URL="$url" DB_PASSWORD="$runtime" SERVER_PORT=18081 \
+env -i PATH="$PATH" DB_URL="$url" DB_PASSWORD="$runtime" SERVER_PORT=18081 CRM_MANAGEMENT_PORT=18083 \
   SPRING_PROFILES_ACTIVE=prod APP_ORIGIN=https://crm.example.test \
   OIDC_SECRET="$(openssl rand -hex 24)" OIDC_ISSUER="$(cat "$temp/origin")" \
   timeout 90 java -Djdk.net.hosts.file="$temp/hosts" -Djavax.net.ssl.trustStore="$temp/trust" \
@@ -85,13 +86,19 @@ admin 'ALTER ROLE crm_app NOBYPASSRLS'
 start_app
 for i in {1..60}; do
   kill -0 "$app" || exit 1
-  if curl -fs "$base/actuator/health/readiness" | grep -q '"UP"'; then break; fi
+  if curl -fs "$management/health/readiness" | grep -q '"UP"'; then break; fi
   sleep 1
 done
-curl -fsS "$base/actuator/health/readiness" | grep -q '"UP"'
+curl -fsS "$management/health/readiness" | grep -q '"UP"'
+# Metrics stay on the management port, and the public port exposes neither health details nor metrics.
+curl -fsS "$management/prometheus" | grep '^crm_agent_jobs_waiting' >/dev/null
+for path in health prometheus metrics env; do
+  [[ $(curl -so /dev/null -w '%{http_code}' "$base/actuator/$path") =~ ^(401|403|404)$ ]]
+done
 curl -fsS "$base/" | grep -q '/assets/'
 [[ $(curl -so /dev/null -w '%{http_code}' "$base/v1/session") == 401 ]]
 curl -sS -D "$temp/headers" -o /dev/null "$base/oauth2/authorization/keycloak"
 grep -Ei '^set-cookie: .*; Secure; HttpOnly; SameSite=Lax' "$temp/headers" >/dev/null
+grep -i '^strict-transport-security: max-age=31536000' "$temp/headers" >/dev/null
 grep -Ei '^location: https://id.example.test:.*redirect_uri=https(%3A|:)(%2F%2F|//)crm.example.test' "$temp/headers" >/dev/null
 echo 'Production profile, TLS migration, readiness, cookie and redirect checks passed'

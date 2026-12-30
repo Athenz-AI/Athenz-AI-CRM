@@ -1,5 +1,7 @@
 # Engineering tracker
 
+**PROD-2 · CODE READY.** Staging and operations tooling, rehearsed locally. Real staging is outstanding. See [report](docs/audits/PHASE-2-STAGING.md).
+
 **PROD-1 · CODE READY.** 1A opt-outs, 1B durable jobs, 1C backup and restore, 1D list performance and 1E safe defaults. See [audit](docs/audits/PHASE-1-INTERNAL-BLOCKERS.md).
 
 **PROD-0 · PASS.** Baseline measured and the coverage failure fixed. See [audit](docs/audits/PHASE-0-BASELINE.md). Work order follows [ADR 0015](docs/architecture/ADR/0015-production-order.md).

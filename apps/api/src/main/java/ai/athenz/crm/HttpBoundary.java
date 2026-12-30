@@ -45,6 +45,7 @@ public class HttpBoundary extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         UUID requestId = UUID.randomUUID();
+        long started = System.nanoTime();
         req.setAttribute("requestId", requestId);
         res.setHeader("X-Request-ID", requestId.toString());
         res.setHeader("Cache-Control", "private, no-store");
@@ -83,7 +84,10 @@ public class HttpBoundary extends OncePerRequestFilter {
                 }
             }
             chain.doFilter(req,res);
-            log.info("HTTP completed status={}",res.getStatus());
+            // The route template, never the real path or query, which can hold identifiers and codes.
+            Object route = req.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+            log.info("HTTP completed method={} route={} status={} ms={}",req.getMethod(),route == null ? "-" : route,
+                res.getStatus(),(System.nanoTime()-started)/1_000_000);
         } finally {
             MDC.remove("request_id");
         }
