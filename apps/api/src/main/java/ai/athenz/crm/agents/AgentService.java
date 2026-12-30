@@ -201,6 +201,8 @@ public class AgentService {
             var lead=leads.detail(s.user,s.tenant,s.record);
             if(lead.version()!=version||lead.converted()||lead.merged()||lead.archivedAt()!=null||lead.possibleDuplicate()) throw conflict();
             if(s.mode!=Mode.ENQUIRY) {
+                // The single outreach check. Drafting, scripts, live turns and sending all pass through here.
+                if(lead.optedOut()) throw conflict();
                 if(!lead.permissionBasis().equals("CONSENT_RECORDED")||lead.ownerId()==null||
                     !facts.containsKey("Next follow-up")||facts.get("Next follow-up").compareTo(LocalDate.now().toString())>0)
                     throw conflict();

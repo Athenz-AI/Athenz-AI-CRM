@@ -24,10 +24,12 @@ type Candidate = Pick<
 	| "permissionBasis"
 	| "possibleDuplicate"
 	| "ownerId"
+	| "optedOut"
 >;
 export function exclude(lead: Candidate) {
 	if (lead.archivedAt || lead.merged || lead.converted)
 		return "Inactive or converted";
+	if (lead.optedOut) return "Opted out";
 	if (lead.permissionBasis === "DO_NOT_CONTACT") return "Do not contact";
 	if (lead.permissionBasis !== "CONSENT_RECORDED") return "No recorded consent";
 	if (!lead.ownerId) return "Unassigned";

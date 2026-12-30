@@ -66,6 +66,11 @@ public class GmailService {
     }
     private static ResponseStatusException conflict(){return new ResponseStatusException(HttpStatus.CONFLICT);}
 
+    private boolean moveDelivery(UUID tenant,UUID run,String from,String to,String provider) {
+        return db.sql("update gmail_delivery set state=?,provider_id=? where tenant_id=? and actor=actor_id() and run_id=? and state=?")
+            .param(to).param(provider).param(tenant).param(run).param(from).update()==1;
+    }
+
     public Delivery approve(Principal user,UUID tenant,UUID record,UUID run,MailApproval approval) {
         if(approval.evidence==null||approval.evidence.strip().length()<8||approval.evidence.length()>300||
             approval.draft==null||approval.draft.isBlank()||approval.draft.length()>3000)
@@ -98,12 +103,28 @@ public class GmailService {
                 .param(email).param(google.sender()).param(approval.evidence.strip()).update()!=1)throw conflict();
             return email;
         });
+        // Repeat every check in the transaction that commits SENDING. An opt-out takes the same workspace lock, so it
+        // either cancels the reservation first or is told that this one message is already on its way.
+        try {
+            tx.executeWithoutResult(status->{
+                authorize(user,tenant,true);
+                var current=agents.find(scope,run);
+                agents.facts(scope,current.version());
+                if(!current.status().equals("APPROVED")||!leads.detail(user,tenant,record).email().equals(recipient)||
+                    !moveDelivery(tenant,run,"PENDING","SENDING",""))throw conflict();
+            });
+        } catch(ResponseStatusException refused) {
+            tx.executeWithoutResult(status->{
+                workspaces.scopeWorkspace(user,tenant,true);
+                moveDelivery(tenant,run,"PENDING","CANCELLED","");
+            });
+            throw refused;
+        }
         // A committed reservation prevents a repeated request from submitting the message again.
         var receipt=google.send(access,recipient,approval.draft.strip());
         tx.executeWithoutResult(status->{
             authorize(user,tenant,true);
-            db.sql("update gmail_delivery set state=?,provider_id=? where tenant_id=? and actor=actor_id() and run_id=?")
-                .param(receipt.state()).param(receipt.id()).param(tenant).param(run).update();
+            moveDelivery(tenant,run,"SENDING",receipt.state(),receipt.id());
         });
         return new Delivery(receipt.state(),recipient);
     }

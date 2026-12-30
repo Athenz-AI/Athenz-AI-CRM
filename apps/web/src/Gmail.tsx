@@ -65,6 +65,9 @@ const states: Record<string, string> = {
 	UNKNOWN:
 		"Gmail’s response was uncertain. Check Sent before following up. No automatic retry.",
 	REJECTED: "Gmail rejected the message. Review the mailbox permissions.",
+	SENDING:
+		"Gmail is processing this message. Check Sent if this status persists.",
+	CANCELLED: "Cancelled before sending. Nothing was submitted.",
 	PENDING: "Submission reserved. Check Gmail Sent if this status persists.",
 };
 

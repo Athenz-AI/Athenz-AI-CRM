@@ -9,6 +9,7 @@ const candidate = {
 	merged: false,
 	converted: false,
 	archivedAt: null,
+	optedOut: false,
 };
 it("excludes restricted leads before preparing previews", () => {
 	expect(exclude(candidate)).toBeNull();
@@ -17,6 +18,7 @@ it("excludes restricted leads before preparing previews", () => {
 		{ permissionBasis: "UNKNOWN" as const },
 		{ permissionBasis: "OTHER_BASIS_RECORDED" as const },
 		{ ownerId: null },
+		{ optedOut: true },
 		{ converted: true },
 		{ merged: true },
 		{ archivedAt: "2026-02-01" },

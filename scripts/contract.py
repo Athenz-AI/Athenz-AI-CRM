@@ -33,6 +33,9 @@ service += (java.parent/'agents/AgentService.java').read_text()
 controller += (java.parent/'agents/GmailController.java').read_text()
 service += (java.parent/'agents/GmailService.java').read_text()
 service += (java.parent/'agents/LiveConversation.java').read_text()
+outreach = java.parent / 'outreach'
+controller += (outreach / 'OutreachController.java').read_text()
+service += (outreach / 'OutreachService.java').read_text()
 output = root / 'packages/api-contract/openapi.json'
 text = {'type': 'string'}
 uuid = dict(text, format='uuid')
@@ -145,10 +148,12 @@ schemas['LeadDraft'] = record(**lead_fields, unassigned={'type': 'boolean'}, cus
 schemas['LeadDraft']['required'] = ['name','source','channel','provenance','permissionBasis']
 schemas['LeadView'] = record(id=uuid, **lead_fields, verification=dict(text, enum=['UNVERIFIED']),
                              createdAt=dict(text, format='date-time'), merged={'type':'boolean'}, possibleDuplicate={'type':'boolean'},
-                             version=version, ownerId=nullable_uuid, archivedAt=nullable_timestamp, converted={'type':'boolean'})
+                             version=version, ownerId=nullable_uuid, archivedAt=nullable_timestamp, converted={'type':'boolean'}, optedOut={'type':'boolean'})
 schemas['LeadEdit'] = record(version=version, **{field: lead_fields[field] for field in ('name','company','email','phone','domain')})
 schemas['LeadEdit']['properties']['customFields'] = custom_values
 schemas['LeadArchive'] = record(version=version)
+evidence = dict(text, minLength=8, maxLength=500)
+schemas['LeadPermission'] = record(version=version, permissionBasis=lead_fields['permissionBasis'], evidence=evidence)
 schemas['DuplicateCandidate'] = record(
     id=uuid,name=text,company=text,
     reason=dict(text, enum=['SAME_EMAIL','SAME_PHONE','SAME_DOMAIN','SAME_COMPANY','SIMILAR_COMPANY'])
@@ -176,10 +181,20 @@ for model, fields in customer_fields.items():
     schemas[model+'Edit']['required'] = required + ['version']
     schemas[model+'View'] = record(id=uuid, **fields, ownerId=nullable_uuid, version=version,
                                    createdAt=dict(text, format='date-time'), archivedAt=nullable_timestamp)
+schemas['ContactView']['properties']['optedOut'] = {'type':'boolean'}
+schemas['ContactView']['required'].append('optedOut')
+reason = dict(text, minLength=1, maxLength=500)
+opt_out_channel = dict(text, enum=['EMAIL','PHONE','LIVE_CALL','WEB','IN_PERSON','OTHER'])
+schemas['OptOut'] = record(channel=opt_out_channel, reason=reason)
+schemas['OutreachRestore'] = record(reason=reason, evidence=evidence)
+schemas['OutreachStatus'] = record(optedOut={'type':'boolean'}, cancelledRuns={'type':'integer','minimum':0},
+    inFlight={'type':'integer','minimum':0,'description':'Messages already handed to the provider when the opt-out was saved.'})
+schemas['OutreachEvent'] = record(id=uuid, operation=dict(text,enum=['OPTED_OUT','RESTORED']), channel=text, reason=text,
+    evidence=text, actor=text, createdAt=dict(text,format='date-time'))
 agent_mode = dict(text, enum=['ENQUIRY','EMAIL','VOICE','PROPOSAL','PROJECT','HANDOVER'])
 schemas['AgentActivity'] = record(id=uuid,record=uuid,title=text,mode=text,status=text,dueAt=dict(text,format='date-time'),version=version)
 schemas['VoiceTurn']=record(pcm=dict(text,maxLength=640000),context=dict(text,maxLength=1200),consent={'type':'boolean'})
-schemas['VoiceAnswer']=record(heard=text,reply=text,wav=text,handoff={'type':'boolean'})
+schemas['VoiceAnswer']=record(heard=text,reply=text,wav=text,handoff={'type':'boolean'},optOut={'type':'boolean'})
 schemas['AgentAudio'] = record(wav=text)
 schemas['AgentRequest'] = record(mode=agent_mode,version=version,delayMinutes={'type':'integer','minimum':0,'maximum':10080})
 schemas['AgentReview'] = record(mode=agent_mode,decision=dict(text,enum=['APPROVED','REJECTED','CANCELLED']),draft=dict(text,maxLength=3000))
@@ -190,6 +205,10 @@ schemas['MailLink']=record(url=text)
 schemas['MailApproval']=record(draft=dict(text,maxLength=3000),recipient=email,evidence=dict(text,minLength=8,maxLength=300))
 schemas['Delivery']=record(state=text,recipient=text)
 routes = [
+    ('GET','/workspaces/{id}/outreach/{kind}/{record}','outreachHistory',None,collection('OutreachEvent')),
+    ('POST','/workspaces/{id}/outreach/{kind}/{record}/opt-out','recordOptOut','OptOut',ref('OutreachStatus')),
+    ('POST','/workspaces/{id}/outreach/{kind}/{record}/restore','restoreOutreach','OutreachRestore',ref('OutreachStatus')),
+    ('PATCH','/workspaces/{id}/leads/{lead}/permission','changePermission','LeadPermission',ref('LeadView')),
     ('POST','/workspaces/{id}/agents/{record}/{run}/conversation','converse','VoiceTurn',ref('VoiceAnswer')),
     ('GET','/workspaces/{id}/gmail','mailbox',None,ref('MailStatus')),
     ('POST','/workspaces/{id}/gmail/connect','connectMailbox',None,ref('MailLink')),
@@ -290,7 +309,7 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'converse','approveFollowUp','reviewAgent','editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
+        if action not in {'recordOptOut','restoreOutreach','changePermission','converse','approveFollowUp','reviewAgent','editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
@@ -305,7 +324,13 @@ for verb, path, action, body, response in routes:
     if action == 'mergeLead':
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
                                      description='Invalid selection or missing explicit confirmation')
-    if action in {'editLead', 'archiveLead'}:
+    if action in {'outreachHistory','recordOptOut','restoreOutreach'}:
+        args[1]['schema'] = dict(text, enum=['leads','contacts'])
+        op['responses']['403'] = dict(json_body(ref('Error')), description='Sales access required. Owner or administrator for history and restore')
+        op['responses']['404'] = dict(json_body(ref('Error')), description='Unavailable workspace or record')
+    if action == 'restoreOutreach':
+        op['responses']['409'] = dict(json_body(ref('Error')), description='No active opt-out')
+    if action in {'editLead', 'archiveLead', 'changePermission'}:
         op['responses']['400'] = dict(json_body({'oneOf': [ref('Error'), ref('LeadError')]}),
                                      description='Invalid record or version')
         op['responses']['409'] = dict(json_body(ref('Error')), description='Stale version or inactive lead')
@@ -367,4 +392,4 @@ if '--check' in sys.argv:
     if output.read_text() != content:
         sys.exit('Regenerate with python3 scripts/contract.py and review the API changes')
 else:
-    output.write_text(content)
+    output.write_text(content, newline="\n")

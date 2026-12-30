@@ -13,6 +13,7 @@ import { api, type Deal, type Lead, type Session, type Workspace } from "./api";
 import { usePipelinePages } from "./Conversion";
 import { RecordFields, useScope } from "./Fields";
 import { Gmail } from "./Gmail";
+import { OptOutForm } from "./Outreach";
 import { Playback } from "./Playback";
 import { RecordError, RecordPager, useRecordPages } from "./RecordControls";
 import { RunPanel } from "./RunPanel";
@@ -404,9 +405,12 @@ function Result({
 					</label>
 					<Playback key={text} script={reply ? replies[reply] : work.body} />
 					{reply === "Stop calls" && (
-						<p>
-							End the call and record the opt-out before any further outreach.
-						</p>
+						<>
+							<p>
+								End the call and record the opt-out before any further outreach.
+							</p>
+							<OptOutForm kind="leads" record={recordId} channel="LIVE_CALL" />
+						</>
 					)}
 				</>
 			)}

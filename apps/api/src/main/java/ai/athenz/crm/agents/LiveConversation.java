@@ -14,7 +14,7 @@ class LiveConversation {
     private static long msSince(long start){return (System.nanoTime()-start)/1000000;}
 
     record VoiceTurn(String pcm,String context,boolean consent) {}
-    record VoiceAnswer(String heard,String reply,String wav,boolean handoff) {}
+    record VoiceAnswer(String heard,String reply,String wav,boolean handoff,boolean optOut) {}
     private final SpeechRecognizer recognizer;
     private final LocalModel model;
     private final AgentService agents;
@@ -22,6 +22,11 @@ class LiveConversation {
     private final Semaphore capacity=new Semaphore(1);
     private static final Pattern STOP=Pattern.compile(
         "(?i)\\b(stop|unsubscribe|hang up|goodbye|no thanks|no thank you|not interested|do not call|don.t call|human|real person|speak to someone|end the call)\\b");
+    // Prompts the host to save an opt-out. It never records one from a transcript alone.
+    private static final Pattern OPT_OUT=Pattern.compile(
+        "(?i)\\b(unsubscribe|opt(ing|ed)?[ -]?out|not interested|no more (calls|emails|messages)|"+
+        "(do not|don.?t|dont|stop|never|quit) (ever )?(call|contact|email|e-mail|text|messag|phon|ring)(e|es|ing|ling)?|"+
+        "(take|remove|delete) (me|my (name|number|email|details))\\b.{0,20}\\b(off|from))\\b");
     private static final String TASK="""
         You are the disclosed voice assistant for ATHENZ Studio, a freelance software team.
         We build websites and mobile apps for booking, collaboration and account management; CRM for records,
@@ -76,8 +81,9 @@ class LiveConversation {
         try {
             long start=System.nanoTime();
             String heard=recognizer.recognize(audio).strip();
-            if(heard.isBlank())return new VoiceAnswer("","","",false);
-            if(STOP.matcher(heard).find())return new VoiceAnswer(heard,"","",true);
+            if(heard.isBlank())return new VoiceAnswer("","","",false,false);
+            boolean optOut=OPT_OUT.matcher(heard).find();
+            if(optOut||STOP.matcher(heard).find())return new VoiceAnswer(heard,"","",true,optOut);
             long recognitionMs=msSince(start);
             long inferenceStart=System.nanoTime();
             String reply=portfolioReply(heard);
@@ -91,13 +97,13 @@ class LiveConversation {
                 }
             }
             long inferenceMs=msSince(inferenceStart);
-            if(reply.length()>350||reply.matches("(?is).*[£€$₹].*"))return new VoiceAnswer(heard,"","",true);
+            if(reply.length()>350||reply.matches("(?is).*[£€$₹].*"))return new VoiceAnswer(heard,"","",true,false);
             agents.liveProject(scope,run);
             long audioStart=System.nanoTime();
             String wav=voice.synthesize(reply);
             LOG.info("Live voice timing pcmBytes={} recognitionMs={} inferenceMs={} audioMs={}",
                 audio.length,recognitionMs,inferenceMs,msSince(audioStart));
-            return new VoiceAnswer(heard,reply,wav,false);
+            return new VoiceAnswer(heard,reply,wav,false,false);
         } catch(ResponseStatusException e){throw e;}
         catch(Exception e){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);}
         finally{capacity.release();}

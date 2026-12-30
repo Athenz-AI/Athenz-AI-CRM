@@ -26,9 +26,10 @@ public class LeadService {
     public record LeadView(UUID id, String name, String company, String email, String phone, String domain,
                     String source, String channel, String provenance, String permissionBasis, String verification,
                     OffsetDateTime createdAt, boolean merged, boolean possibleDuplicate,
-                    long version, UUID ownerId, OffsetDateTime archivedAt, boolean converted) {}
+                    long version, UUID ownerId, OffsetDateTime archivedAt, boolean converted, boolean optedOut) {}
     record LeadEdit(Long version,String name,String company,String email,String phone,String domain,List<FieldValue> customFields) {}
     record LeadArchive(Long version) {}
+    record LeadPermission(Long version,String permissionBasis,String evidence) {}
     enum State { ACTIVE, ARCHIVED, ALL }
     enum Ownership { ALL, UNASSIGNED }
     record MergeLead(UUID survivorId,String confirmation) {}
@@ -42,7 +43,7 @@ public class LeadService {
     private static final String SELECT_LEADS = """
         select lead.id,lead.name,lead.company,lead.email,lead.phone,lead.domain,lead.source,lead.channel,
           lead.provenance,lead.permission_basis,lead.verification,lead.created_at,lead.merged_at is not null as merged,
-          lead.version,lead.owner_id,lead.archived_at,
+          lead.version,lead.owner_id,lead.archived_at,outreach_blocked('leads',lead.id) as opted_out,
           exists (select from lead_conversions c where c.tenant_id=lead.tenant_id and c.lead_id=lead.id) as converted,
           exists (select 1 from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id
              and other.merged_at is null and other.archived_at is null
@@ -172,6 +173,23 @@ public class LeadService {
             update leads set archived_at=clock_timestamp(),version=version+1
             where tenant_id=:tenant and id=:lead and version=:version and archived_at is null and merged_at is null
             """).param("tenant",tenant).param("lead",lead).param("version",input.version()).update();
+        if (changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        return visibleLead(tenant,lead);
+    }
+
+    /** Records a new permission basis with its evidence. An active opt-out stays in force. */
+    public LeadView changePermission(Principal user,UUID tenant,UUID lead,LeadPermission input,UUID requestId) {
+        authorize(user,tenant,true);
+        checkVersion(tenant,lead,input.version());
+        String basis = LeadDraft.permission(input.permissionBasis());
+        String evidence = LeadDraft.evidence(input.evidence());
+        auditContext(requestId);
+        db.sql("select set_config('crm.evidence',?,true)").param(evidence).query(String.class).single();
+        int changed = db.sql("""
+            update leads set permission_basis=:basis,version=version+1
+            where tenant_id=:tenant and id=:lead and version=:version and archived_at is null and merged_at is null
+              and permission_basis<>:basis
+            """).param("tenant",tenant).param("lead",lead).param("version",input.version()).param("basis",basis).update();
         if (changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
         return visibleLead(tenant,lead);
     }

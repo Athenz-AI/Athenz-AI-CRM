@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { useScope } from "./Fields";
 import { listen } from "./liveSpeech";
+import { OptOutForm } from "./Outreach";
 
 export function CallHost({ record, run }: { record: string; run: string }) {
 	const { session, workspace } = useScope();
@@ -17,6 +18,7 @@ export function CallHost({ record, run }: { record: string; run: string }) {
 	const [muted, mute] = useState(false);
 	const [consent, confirm] = useState(false);
 	const [blocked, block] = useState(false);
+	const [asked, ask] = useState<"heard" | "ended">();
 	const [live, toggle] = useState(false);
 	const [last, caption] = useState("");
 	const [speaking, speak] = useState(false);
@@ -32,6 +34,7 @@ export function CallHost({ record, run }: { record: string; run: string }) {
 		source?: AudioBufferSourceNode;
 		request?: symbol;
 		timer?: number;
+		guest?: boolean;
 	}>({});
 	const cleanup = useCallback(() => {
 		const room = active.current;
@@ -92,7 +95,10 @@ export function CallHost({ record, run }: { record: string; run: string }) {
 				session.csrf,
 				notice,
 				caption,
-				(reason) => pause(reason, true),
+				(reason, optOut) => {
+					pause(reason, true);
+					if (optOut) ask("heard");
+				},
 			);
 			toggle(true);
 			if (r.control?.open) r.control.send("started");
@@ -101,6 +107,8 @@ export function CallHost({ record, run }: { record: string; run: string }) {
 		}
 	}
 	function end(reason: string) {
+		// A guest call always closes with the chance to save an opt-out.
+		if (active.current.guest) ask((current) => current ?? "ended");
 		setPhone(false);
 		setMicLevel(0);
 		confirm(false);
@@ -116,6 +124,7 @@ export function CallHost({ record, run }: { record: string; run: string }) {
 	}
 	async function start(solo = false, mobile = false) {
 		setPhone(mobile);
+		ask(undefined);
 		cleanup();
 		const room = active.current;
 		set("starting");
@@ -287,6 +296,7 @@ export function CallHost({ record, run }: { record: string; run: string }) {
 						return;
 					}
 					speaker.current.srcObject = stream;
+					room.guest = true;
 					set("live");
 					notice("Connected · audio only");
 					void speaker.current
@@ -446,6 +456,25 @@ export function CallHost({ record, run }: { record: string; run: string }) {
 							</button>
 						</>
 					)}
+				</section>
+			)}
+			{asked && (
+				<section aria-label="Guest opt-out">
+					<p role="alert">
+						{asked === "heard"
+							? "Your guest may have asked not to be contacted. Confirm and save the opt-out."
+							: "Did your guest ask not to be contacted again?"}
+					</p>
+					<OptOutForm
+						kind="leads"
+						record={record}
+						channel="LIVE_CALL"
+						onSaved={(message) => {
+							ask(undefined);
+							notice(message);
+						}}
+						onCancel={() => ask(undefined)}
+					/>
 				</section>
 			)}
 			<div className="record-actions">

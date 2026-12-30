@@ -99,6 +99,14 @@ record LeadDraft(String name, String company, String email, String phone, String
         return value;
     }
 
+    static String permission(String value) { return option("permissionBasis",value,PERMISSIONS); }
+
+    static String evidence(String value) {
+        String cleaned = input("evidence",value,500,true);
+        if (cleaned.length()<8) throw new InvalidLead("evidence","Describe the source and date in at least 8 characters.");
+        return cleaned;
+    }
+
     String fingerprintInput() {
         String input = String.join("\u0000",name,company,email,phone,domain,source,channel,provenance,permissionBasis);
         return Boolean.TRUE.equals(unassigned) ? input + "\u0000unassigned" : input;

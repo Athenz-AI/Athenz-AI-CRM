@@ -55,6 +55,12 @@ class LeadController {
         return service.archive(Principal.from(user),id,lead,input,requestId);
     }
 
+    @PatchMapping("/workspaces/{id}/leads/{lead}/permission")
+    LeadView changePermission(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID lead,
+                              @RequestBody LeadService.LeadPermission input,@RequestAttribute UUID requestId) {
+        return service.changePermission(Principal.from(user),id,lead,input,requestId);
+    }
+
     @GetMapping("/workspaces/{id}/leads/{lead}/candidates")
     List<DuplicateCandidate> leadCandidates(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID lead) {
         return service.candidates(Principal.from(user),id,lead);
