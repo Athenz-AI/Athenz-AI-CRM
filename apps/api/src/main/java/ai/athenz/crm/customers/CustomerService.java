@@ -32,7 +32,7 @@ class CustomerService {
         CONTACT("contacts","""
             name,email,phone,
             (select a.id from accounts a where a.tenant_id=contacts.tenant_id and a.id=contacts.account_id) as account_id,
-            provenance
+            provenance,outreach_blocked('contacts',id) as opted_out
             """);
 
         final String table;

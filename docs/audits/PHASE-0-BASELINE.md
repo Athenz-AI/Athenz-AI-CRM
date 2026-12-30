@@ -1,6 +1,8 @@
 # Phase 0 baseline · 30 December 2026
 
-**Verdict: BLOCKED.** The untouched commit `994a1374235ced1b542e1c9805318017a790b467` fails its release gate on branch coverage. Commit `564e51e` fixes that in every check that runs on this workstation. The full `make release` has not run on the fix because Docker is unavailable here and the branch has not been pushed.
+**Update: PASS.** [Hosted run 52729316930](https://github.com/Athenz-AI/Athenz-AI-CRM/actions/runs/52729316930) later passed `make release` in full, and the fix merged as `3d0cc23`. The record below is the state before that run.
+
+**Verdict at the time: BLOCKED.** The untouched commit `994a1374235ced1b542e1c9805318017a790b467` fails its release gate on branch coverage. Commit `564e51e` fixes that in every check that runs on this workstation. The full `make release` has not run on the fix because Docker is unavailable here and the branch has not been pushed.
 
 ## Untouched commit
 

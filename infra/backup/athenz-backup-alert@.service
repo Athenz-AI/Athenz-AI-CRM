@@ -1,0 +1,7 @@
+[Unit]
+Description=Alert that %i failed
+
+[Service]
+Type=oneshot
+# Supplied by the operator. It receives the failed unit name and must reach a person.
+ExecStart=/etc/athenz/backup-alert %i

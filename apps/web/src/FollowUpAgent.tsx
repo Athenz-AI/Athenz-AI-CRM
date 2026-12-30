@@ -3,7 +3,7 @@ import { Mail } from "lucide-react";
 import { useState } from "react";
 import { api, type Lead } from "./api";
 import { useScope } from "./Fields";
-import { exclude, preview } from "./followUp";
+import { exclude, preview, todayIn } from "./followUp";
 import { RecordError } from "./RecordControls";
 
 export function FollowUpAgent({ leads }: { leads: Lead[] }) {
@@ -60,10 +60,7 @@ export function FollowUpAgent({ leads }: { leads: Lead[] }) {
 				}),
 			),
 	});
-	const now = new Date();
-	const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-		.toISOString()
-		.slice(0, 10);
+	const today = todayIn(workspace.timeZone);
 	const results = reviewed.map(({ lead, reason }) => {
 		const fields = values.data?.find((row) => row.id === lead.id);
 		const draft = fields

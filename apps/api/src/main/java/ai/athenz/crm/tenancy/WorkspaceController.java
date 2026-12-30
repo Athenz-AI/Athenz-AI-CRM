@@ -13,28 +13,36 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/v1")
 class WorkspaceController {
-    record Session(String email,String csrf,List<Workspace> workspaces) {}
+    record Session(String email,String csrf,List<Workspace> workspaces,Features features,boolean canCreateWorkspaces) {}
     record Created(UUID id) {}
     record Create(@NotBlank @Size(max=80) @Pattern(regexp="[^\\p{Cntrl}]+") String name) {}
     record Invite(@NotBlank @Email @Size(max=254) String email,@NotNull @Pattern(regexp="OWNER|ADMIN|MANAGER|REP|DELIVERY|READ_ONLY") String role) {}
     record Accept() {}
 
     private final WorkspaceService service;
-    WorkspaceController(WorkspaceService service) {
+    private final Features features;
+    WorkspaceController(WorkspaceService service,Features features) {
         this.service = service;
+        this.features = features;
     }
 
     @GetMapping("/session")
     Session session(@AuthenticationPrincipal OidcUser user, CsrfToken token,
             @RequestParam(required=false) UUID after, @RequestParam(required=false) UUID focus) {
         Principal caller = Principal.from(user);
-        return new Session(caller.email(),token.getToken(),service.list(caller,after,focus));
+        return new Session(caller.email(),token.getToken(),service.list(caller,after,focus),features,service.canCreate(caller));
     }
 
     @PostMapping("/workspaces")
     Created create(@AuthenticationPrincipal OidcUser user, @RequestBody @Valid Create body,
             @RequestHeader("Idempotency-Key") UUID key, @RequestAttribute UUID requestId) {
         return new Created(service.create(Principal.from(user),body.name().strip(),key,requestId));
+    }
+
+    @PatchMapping("/workspaces/{id}")
+    Workspace configureWorkspace(@AuthenticationPrincipal OidcUser user, @PathVariable UUID id, @RequestBody WorkspaceSettings body,
+            @RequestAttribute UUID requestId) {
+        return service.configure(Principal.from(user),id,body,requestId);
     }
 
     @GetMapping("/workspaces/{id}/members")

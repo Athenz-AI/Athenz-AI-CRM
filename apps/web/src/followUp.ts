@@ -24,10 +24,12 @@ type Candidate = Pick<
 	| "permissionBasis"
 	| "possibleDuplicate"
 	| "ownerId"
+	| "optedOut"
 >;
 export function exclude(lead: Candidate) {
 	if (lead.archivedAt || lead.merged || lead.converted)
 		return "Inactive or converted";
+	if (lead.optedOut) return "Opted out";
 	if (lead.permissionBasis === "DO_NOT_CONTACT") return "Do not contact";
 	if (lead.permissionBasis !== "CONSENT_RECORDED") return "No recorded consent";
 	if (!lead.ownerId) return "Unassigned";
@@ -35,6 +37,18 @@ export function exclude(lead: Candidate) {
 		return "Missing or invalid email";
 	if (lead.possibleDuplicate) return "Review duplicate";
 	return null;
+}
+
+/** The current date where the workspace operates, whatever the browser's zone. */
+export function todayIn(timeZone: string, now = new Date()) {
+	const parts = new Intl.DateTimeFormat("en", {
+		timeZone,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).formatToParts(now);
+	const part = (type: string) => parts.find((p) => p.type === type)?.value;
+	return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 export function preview(

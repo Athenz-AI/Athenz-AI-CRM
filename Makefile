@@ -61,6 +61,15 @@ release: verify-milestone
 	scripts/release-smoke.sh
 	scripts/google-smoke.sh
 
-test-ai-eval test-load backup restore-test:
-	@echo "Unavailable at M0. See ROADMAP.md for evaluation, recovery (M3) and representative capacity gates (M5)." >&2
+backup:
+	scripts/backup.sh base
+
+restore-test:
+	scripts/restore-test.sh
+
+test-load:
+	scripts/load-test.sh
+
+test-ai-eval:
+	@echo "Unavailable at M0. See ROADMAP.md for evaluation." >&2
 	@exit 2

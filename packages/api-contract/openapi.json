@@ -5,6 +5,385 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/v1/workspaces/{id}/outreach/{kind}/{record}": {
+      "get": {
+        "operationId": "outreachHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "leads",
+                "contacts"
+              ]
+            }
+          },
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "$ref": "#/components/schemas/OutreachEvent"
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Sales access required. Owner or administrator for history and restore"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unavailable workspace or record"
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/outreach/{kind}/{record}/opt-out": {
+      "post": {
+        "operationId": "recordOptOut",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "leads",
+                "contacts"
+              ]
+            }
+          },
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutreachStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Sales access required. Owner or administrator for history and restore"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unavailable workspace or record"
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/outreach/{kind}/{record}/restore": {
+      "post": {
+        "operationId": "restoreOutreach",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "leads",
+                "contacts"
+              ]
+            }
+          },
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutreachRestore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutreachStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Sales access required. Owner or administrator for history and restore"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unavailable workspace or record"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No active opt-out"
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/leads/{lead}/permission": {
+      "patch": {
+        "operationId": "changePermission",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lead",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadPermission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadView"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LeadError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid record or version"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Stale version or inactive lead"
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/agents/{record}/{run}/conversation": {
       "post": {
         "operationId": "converse",
@@ -770,6 +1149,62 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Created"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}": {
+      "patch": {
+        "operationId": "configureWorkspace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
                 }
               }
             },
@@ -4602,13 +5037,41 @@
             "items": {
               "$ref": "#/components/schemas/Workspace"
             }
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
+          },
+          "canCreateWorkspaces": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false,
         "required": [
           "email",
           "csrf",
-          "workspaces"
+          "workspaces",
+          "features",
+          "canCreateWorkspaces"
+        ]
+      },
+      "Features": {
+        "type": "object",
+        "properties": {
+          "ai": {
+            "type": "boolean"
+          },
+          "voice": {
+            "type": "boolean"
+          },
+          "gmail": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ai",
+          "voice",
+          "gmail"
         ]
       },
       "Workspace": {
@@ -4633,13 +5096,40 @@
               "DELIVERY",
               "READ_ONLY"
             ]
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "additionalProperties": false,
         "required": [
           "id",
           "name",
-          "role"
+          "role",
+          "timeZone",
+          "version"
+        ]
+      },
+      "WorkspaceSettings": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA time zone, such as Asia/Kolkata"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "timeZone"
         ]
       },
       "Member": {
@@ -5918,6 +6408,9 @@
           },
           "converted": {
             "type": "boolean"
+          },
+          "optedOut": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false,
@@ -5939,7 +6432,8 @@
           "version",
           "ownerId",
           "archivedAt",
-          "converted"
+          "converted",
+          "optedOut"
         ]
       },
       "LeadEdit": {
@@ -5999,6 +6493,35 @@
         "additionalProperties": false,
         "required": [
           "version"
+        ]
+      },
+      "LeadPermission": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "permissionBasis": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "CONSENT_RECORDED",
+              "OTHER_BASIS_RECORDED",
+              "DO_NOT_CONTACT"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "permissionBasis",
+          "evidence"
         ]
       },
       "DuplicateCandidate": {
@@ -6442,6 +6965,9 @@
                 "type": "null"
               }
             ]
+          },
+          "optedOut": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false,
@@ -6455,7 +6981,119 @@
           "ownerId",
           "version",
           "createdAt",
-          "archivedAt"
+          "archivedAt",
+          "optedOut"
+        ]
+      },
+      "OptOut": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "PHONE",
+              "LIVE_CALL",
+              "WEB",
+              "IN_PERSON",
+              "OTHER"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "channel",
+          "reason"
+        ]
+      },
+      "OutreachRestore": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "reason",
+          "evidence"
+        ]
+      },
+      "OutreachStatus": {
+        "type": "object",
+        "properties": {
+          "optedOut": {
+            "type": "boolean"
+          },
+          "cancelledRuns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inFlight": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Messages already handed to the provider when the opt-out was saved."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "optedOut",
+          "cancelledRuns",
+          "inFlight"
+        ]
+      },
+      "OutreachEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "OPTED_OUT",
+              "RESTORED"
+            ]
+          },
+          "channel": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "operation",
+          "channel",
+          "reason",
+          "evidence",
+          "actor",
+          "createdAt"
         ]
       },
       "AgentActivity": {
@@ -6534,6 +7172,9 @@
           },
           "handoff": {
             "type": "boolean"
+          },
+          "optOut": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false,
@@ -6541,7 +7182,8 @@
           "heard",
           "reply",
           "wav",
-          "handoff"
+          "handoff",
+          "optOut"
         ]
       },
       "AgentAudio": {
@@ -6663,6 +7305,17 @@
           },
           "tokens": {
             "type": "integer"
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "",
+              "MODEL_UNAVAILABLE",
+              "INVALID_OUTPUT",
+              "RECORD_CHANGED",
+              "ACCESS_LOST",
+              "TIMED_OUT"
+            ]
           }
         },
         "additionalProperties": false,
@@ -6675,7 +7328,8 @@
           "dueAt",
           "createdAt",
           "model",
-          "tokens"
+          "tokens",
+          "failure"
         ]
       },
       "MailStatus": {

@@ -5,11 +5,18 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AccessControl } from "./Access";
 import { App, allowed } from "./App";
 
+const zone = { timeZone: "Asia/Kolkata", version: 1 };
 const workspaces = [
-	{ id: crypto.randomUUID(), name: "North", role: "OWNER" },
-	{ id: crypto.randomUUID(), name: "West", role: "REP" },
+	{ id: crypto.randomUUID(), name: "North", role: "OWNER", ...zone },
+	{ id: crypto.randomUUID(), name: "West", role: "REP", ...zone },
 ];
-const session = { email: "owner@example.test", csrf: "synthetic", workspaces };
+const session = {
+	email: "owner@example.test",
+	csrf: "synthetic",
+	workspaces,
+	features: { ai: true, voice: true, gmail: true },
+	canCreateWorkspaces: true,
+};
 const base = () => Promise.resolve(Response.json(session));
 function mount() {
 	const client = new QueryClient({
@@ -98,6 +105,19 @@ it("rejects invalid roles without exposing malformed data", async () => {
 	mount();
 	expect(await screen.findByRole("alert")).toBeTruthy();
 	expect(screen.queryByText("North")).toBeNull();
+});
+it("hides workspace creation from accounts that are not approved", async () => {
+	vi.stubGlobal("fetch", async () =>
+		Response.json({ ...session, workspaces: [], canCreateWorkspaces: false }),
+	);
+	mount();
+	expect(
+		await screen.findByText(/Ask an administrator to invite you/),
+	).toBeTruthy();
+	expect(screen.queryByRole("button", { name: /workspace$/ })).toBeTruthy();
+	expect(screen.queryByRole("button", { name: /(New|Create) workspace/ })).toBe(
+		null,
+	);
 });
 it("offers a workspace action for a new account", async () => {
 	vi.stubGlobal("fetch", async () =>
@@ -199,8 +219,14 @@ it("uses the last authorized workspace ID and returns to the previous page by ke
 		id: crypto.randomUUID(),
 		name: `Studio ${i}`,
 		role: "REP",
+		...zone,
 	}));
-	const next = { id: crypto.randomUUID(), name: "Last studio", role: "REP" };
+	const next = {
+		id: crypto.randomUUID(),
+		name: "Last studio",
+		role: "REP",
+		...zone,
+	};
 	const fetch = vi.fn(async (path: string) =>
 		Response.json({
 			...session,
@@ -265,7 +291,12 @@ it("finds expired invitations on the next page, revokes them and navigates back 
 	expect(fetch.mock.calls[5]?.[0]).toBe(path);
 });
 it("focuses a joined workspace using the requested workspace ID, not the new membership ID", async () => {
-	const joined = { id: crypto.randomUUID(), name: "Joined", role: "REP" };
+	const joined = {
+		id: crypto.randomUUID(),
+		name: "Joined",
+		role: "REP",
+		...zone,
+	};
 	const fetch = vi
 		.fn()
 		.mockResolvedValueOnce(Response.json({ ...session, workspaces: [] }))

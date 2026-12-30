@@ -100,6 +100,36 @@ class LeadIT {
             .andExpect(jsonPath("$[1].possibleDuplicate").value(true));
     }
 
+    @Test void duplicateFlagChecksEachKeyAndIgnoresBlankRetiredAndHiddenLeads() throws Exception {
+        String empty = """
+            {"name":"Blank","company":"","email":"","phone":"","domain":"","source":"OTHER","channel":"OTHER",
+             "provenance":"Synthetic","permissionBasis":"UNKNOWN"}
+            """;
+        String blank = created(submit(owner,tenant,UUID.randomUUID(),empty));
+        created(submit(owner,tenant,UUID.randomUUID(),empty));
+        assertDuplicate(owner,blank,false);
+        for (String key : new String[]{"\"email\":\"same@key.test\"","\"phone\":\"+12025550199\"","\"domain\":\"key.test\"","\"company\":\"Key Studio\""}) {
+            String field = key.substring(0,key.indexOf(':'));
+            String body = empty.replace(field+":\"\"",key);
+            String first = created(submit(owner,tenant,UUID.randomUUID(),body));
+            assertDuplicate(owner,first,false);
+            String second = created(submit(owner,tenant,UUID.randomUUID(),body));
+            assertDuplicate(owner,first,true);
+            mvc.perform(actor(post(path(tenant)+"/"+second+"/archive"),owner).with(csrf()).contentType("application/json")
+                .content("{\"version\":1}")).andExpect(status().isOk());
+            assertDuplicate(owner,first,false);
+        }
+        workspaces.invite(owner,tenant,other.email(),Role.REP,UUID.randomUUID(),UUID.randomUUID());
+        workspaces.accept(other,tenant,UUID.randomUUID(),UUID.randomUUID());
+        String email = empty.replace("\"email\":\"\"","\"email\":\"same@key.test\"");
+        String theirs = created(submit(other,tenant,UUID.randomUUID(),email));
+        assertDuplicate(other,theirs,false);
+        assertDuplicate(owner,theirs,true);
+    }
+    private void assertDuplicate(Principal caller,String lead,boolean expected) throws Exception {
+        mvc.perform(actor(get(path(tenant)+"/"+lead),caller)).andExpect(jsonPath("$.possibleDuplicate").value(expected));
+    }
+
     @Test void deniesForgedWorkspaceCursorBodyAndCsrf() throws Exception {
         String id = created(submit(other,outside,UUID.randomUUID(),DRAFT));
         mvc.perform(actor(get(path(outside)),owner).header("X-Tenant-ID",tenant)).andExpect(status().isNotFound());

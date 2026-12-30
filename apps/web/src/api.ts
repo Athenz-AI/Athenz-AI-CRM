@@ -46,7 +46,17 @@ const access = z.object({
 	version: z.int().positive(),
 	memberIds: z.array(z.uuid()),
 });
-const workspace = entry.extend({ name: z.string(), role });
+const workspace = entry.extend({
+	name: z.string(),
+	role,
+	timeZone: z.string(),
+	version: z.int().positive(),
+});
+const features = z.object({
+	ai: z.boolean(),
+	voice: z.boolean(),
+	gmail: z.boolean(),
+});
 const members = z.array(
 	entry.extend({
 		email: z.string(),
@@ -58,6 +68,8 @@ const session = z.object({
 	email: z.string(),
 	csrf: z.string().min(1),
 	workspaces: z.array(workspace),
+	features,
+	canCreateWorkspaces: z.boolean(),
 });
 const problem = z.object({
 	request_id: z.uuid(),
@@ -131,6 +143,7 @@ const lead = recordMeta.extend({
 	merged: z.boolean(),
 	converted: z.boolean(),
 	possibleDuplicate: z.boolean(),
+	optedOut: z.boolean(),
 });
 const account = recordMeta.extend({
 	domain: z.string(),
@@ -143,6 +156,7 @@ const contact = recordMeta.extend({
 	phone: z.string(),
 	accountId: z.uuid().nullable(),
 	provenance: z.string(),
+	optedOut: z.boolean(),
 });
 const leadMerged = z.object({ sourceId: z.uuid(), survivorId: z.uuid() });
 const conversion = z.object({
@@ -182,6 +196,7 @@ export type LeadInput = Omit<
 	| "possibleDuplicate"
 	| "merged"
 	| "converted"
+	| "optedOut"
 > & { unassigned?: boolean; customFields?: FieldValue[] };
 export type Lead = z.infer<typeof lead>;
 export type Account = z.infer<typeof account>;
@@ -308,6 +323,14 @@ const agentRun = entry.extend({
 	createdAt: z.iso.datetime({ offset: true }),
 	model: z.string(),
 	tokens: z.int(),
+	failure: z.enum([
+		"",
+		"MODEL_UNAVAILABLE",
+		"INVALID_OUTPUT",
+		"RECORD_CHANGED",
+		"ACCESS_LOST",
+		"TIMED_OUT",
+	]),
 });
 const agentActivity = entry.extend({
 	record: z.uuid(),
@@ -322,7 +345,22 @@ const voiceAnswer = z.object({
 	reply: z.string(),
 	wav: z.string(),
 	handoff: z.boolean(),
+	optOut: z.boolean(),
 });
+const outreachStatus = z.object({
+	optedOut: z.boolean(),
+	cancelledRuns: z.int(),
+	inFlight: z.int(),
+});
+const outreachEvent = entry.extend({
+	operation: z.enum(["OPTED_OUT", "RESTORED"]),
+	channel: z.string(),
+	reason: z.string(),
+	evidence: z.string(),
+	actor: z.string(),
+	createdAt: z.iso.datetime({ offset: true }),
+});
+export type OutreachKind = "leads" | "contacts";
 const agentAudio = z.object({ wav: z.string() });
 export type AgentRun = z.infer<typeof agentRun>;
 const mailbox = z.object({
@@ -724,6 +762,63 @@ export const api = {
 			{ ...profile, version },
 			csrf,
 		),
+	configureWorkspace: (
+		id: string,
+		body: { version: number; timeZone: string },
+		csrf: string,
+	) => updateRecord(`/v1/workspaces/${id}`, workspace, "PATCH", body, csrf),
+	changePermission: (
+		id: string,
+		record: string,
+		body: { version: number; permissionBasis: string; evidence: string },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/leads/${record}/permission`,
+			lead,
+			"PATCH",
+			body,
+			csrf,
+		),
+	outreachHistory: (
+		id: string,
+		kind: OutreachKind,
+		record: string,
+		signal: AbortSignal,
+	) =>
+		request(
+			`/v1/workspaces/${id}/outreach/${kind}/${record}`,
+			z.array(outreachEvent).max(100),
+			{ signal },
+		),
+	optOut: (
+		id: string,
+		kind: OutreachKind,
+		record: string,
+		body: { channel: string; reason: string },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/outreach/${kind}/${record}/opt-out`,
+			outreachStatus,
+			"POST",
+			body,
+			csrf,
+		),
+	restoreOutreach: (
+		id: string,
+		kind: OutreachKind,
+		record: string,
+		body: { reason: string; evidence: string },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/outreach/${kind}/${record}/restore`,
+			outreachStatus,
+			"POST",
+			body,
+			csrf,
+		),
 	archiveLead: (id: string, record: string, version: number, csrf: string) =>
 		updateRecord(
 			`/v1/workspaces/${id}/leads/${record}/archive`,
@@ -818,6 +913,8 @@ export const wireSchemas = {
 	AgentRun: agentRun,
 	AgentAudio: agentAudio,
 	VoiceAnswer: voiceAnswer,
+	OutreachStatus: outreachStatus,
+	OutreachEvent: outreachEvent,
 	DealView: deal,
 	DealHistory: dealHistory,
 	ConversionView: conversion,
@@ -829,6 +926,7 @@ export const wireSchemas = {
 	RecordAccess: access,
 	Session: session,
 	Workspace: workspace,
+	Features: features,
 	Member: members.element,
 	Created: entry,
 	Error: problem,

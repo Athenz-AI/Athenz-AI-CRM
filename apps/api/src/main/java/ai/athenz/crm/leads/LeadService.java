@@ -26,9 +26,10 @@ public class LeadService {
     public record LeadView(UUID id, String name, String company, String email, String phone, String domain,
                     String source, String channel, String provenance, String permissionBasis, String verification,
                     OffsetDateTime createdAt, boolean merged, boolean possibleDuplicate,
-                    long version, UUID ownerId, OffsetDateTime archivedAt, boolean converted) {}
+                    long version, UUID ownerId, OffsetDateTime archivedAt, boolean converted, boolean optedOut) {}
     record LeadEdit(Long version,String name,String company,String email,String phone,String domain,List<FieldValue> customFields) {}
     record LeadArchive(Long version) {}
+    record LeadPermission(Long version,String permissionBasis,String evidence) {}
     enum State { ACTIVE, ARCHIVED, ALL }
     enum Ownership { ALL, UNASSIGNED }
     record MergeLead(UUID survivorId,String confirmation) {}
@@ -42,16 +43,21 @@ public class LeadService {
     private static final String SELECT_LEADS = """
         select lead.id,lead.name,lead.company,lead.email,lead.phone,lead.domain,lead.source,lead.channel,
           lead.provenance,lead.permission_basis,lead.verification,lead.created_at,lead.merged_at is not null as merged,
-          lead.version,lead.owner_id,lead.archived_at,
+          lead.version,lead.owner_id,lead.archived_at,outreach_blocked('leads',lead.id) as opted_out,
           exists (select from lead_conversions c where c.tenant_id=lead.tenant_id and c.lead_id=lead.id) as converted,
-          exists (select 1 from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id
-             and other.merged_at is null and other.archived_at is null
-             and ((lead.email_key<>'' and other.email_key=lead.email_key)
-               or (lead.phone_key<>'' and other.phone_key=lead.phone_key)
-               or (lead.domain_key<>'' and other.domain_key=lead.domain_key)
-               or (lead.company_key<>'' and other.company_key=lead.company_key))) as possible_duplicate
+          (:duplicates) as possible_duplicate
         from leads lead where lead.tenant_id=:tenant
-        """;
+        """.replace(":duplicates",java.util.stream.Stream.of("email_key","phone_key","domain_key","company_key")
+            .map(LeadService::sameKey).collect(java.util.stream.Collectors.joining(" or ")));
+
+    // One check per key. A single check with OR cannot use the partial indexes and scans the workspace for every row.
+    private static String sameKey(String key) {
+        return """
+            exists (select from leads other where other.tenant_id=lead.tenant_id and other.id<>lead.id
+              and other.merged_at is null and other.archived_at is null
+              and lead.KEY<>'' and other.KEY<>'' and other.KEY=lead.KEY)
+            """.replace("KEY",key);
+    }
 
     private final JdbcClient db;
     private final FieldService customFields;
@@ -176,6 +182,23 @@ public class LeadService {
         return visibleLead(tenant,lead);
     }
 
+    /** Records a new permission basis with its evidence. An active opt-out stays in force. */
+    public LeadView changePermission(Principal user,UUID tenant,UUID lead,LeadPermission input,UUID requestId) {
+        authorize(user,tenant,true);
+        checkVersion(tenant,lead,input.version());
+        String basis = LeadDraft.permission(input.permissionBasis());
+        String evidence = LeadDraft.evidence(input.evidence());
+        auditContext(requestId);
+        db.sql("select set_config('crm.evidence',?,true)").param(evidence).query(String.class).single();
+        int changed = db.sql("""
+            update leads set permission_basis=:basis,version=version+1
+            where tenant_id=:tenant and id=:lead and version=:version and archived_at is null and merged_at is null
+              and permission_basis<>:basis
+            """).param("tenant",tenant).param("lead",lead).param("version",input.version()).param("basis",basis).update();
+        if (changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        return visibleLead(tenant,lead);
+    }
+
     private void checkVersion(UUID tenant,UUID lead,Long version) {
         LeadView record = visibleLead(tenant,lead);
         if (version==null || version<1) throw new InvalidLead("version","A positive record version is required.");
@@ -214,7 +237,7 @@ public class LeadService {
         var nearby = db.sql("""
             select id,name,company,company_key from leads where tenant_id=:tenant and id<>:lead
               and merged_at is null and archived_at is null
-              and char_length(company_key)>=6 and left(company_key,3)=left(:company,3)
+              and company_prefix<>'' and company_prefix=left(:company,3)
               and company_key<>:company order by created_at desc,id desc limit 50
             """).param("tenant",tenant).param("lead",lead).param("company",keys.companyKey())
             .query(CompanyCandidate.class).list();

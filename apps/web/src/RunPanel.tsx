@@ -24,6 +24,15 @@ const labels = {
 	CANCELLED: "Cancelled",
 	FAILED: "Generation failed",
 };
+const failures: Partial<Record<AgentRun["failure"], string>> = {
+	MODEL_UNAVAILABLE:
+		"The AI model did not respond after three attempts. Check that it is running, then try again.",
+	INVALID_OUTPUT: "The AI model returned an unusable draft. Try again.",
+	RECORD_CHANGED:
+		"The record changed or is no longer eligible. Refresh it, then try again.",
+	ACCESS_LOST: "Access to this record was removed before the run finished.",
+	TIMED_OUT: "The run was interrupted three times. Try again.",
+};
 const active = (run: AgentRun) =>
 	run.status === "QUEUED" || run.status === "RUNNING";
 
@@ -75,6 +84,8 @@ export function RunPanel({
 	if (history.isError) return <RecordError error={history.error} />;
 	if (history.isPending) return <p role="status">Loading private history…</p>;
 	const busy = history.data.some(active);
+	const { ai, voice } = session.features;
+	const available = ai && (mode !== "Voice" || voice);
 	return (
 		<section className="run-history" aria-label="AI drafts">
 			<h4>AI drafts</h4>
@@ -82,7 +93,10 @@ export function RunPanel({
 				Runs on this computer using selected project fields and your last
 				approved wording for this record. Verify the details before use.
 			</p>
-			{!busy && !focus && (
+			{!available && (
+				<p>{ai ? "Live voice is" : "AI drafting is"} off on this server.</p>
+			)}
+			{available && !busy && !focus && (
 				<div className="record-actions">
 					<select
 						aria-label="Generate when"
@@ -149,6 +163,7 @@ function Run({
 	latest: boolean;
 	act: (action: Action) => void;
 }) {
+	const { voice } = useScope().session.features;
 	const [draft, setDraft] = useState<string>();
 	const value = draft ?? run.draft;
 	const stale = run.version !== version;
@@ -169,8 +184,12 @@ function Run({
 			)}
 			{run.status === "FAILED" && (
 				<p role="alert">
-					Check that the local model is running and the record is still
-					eligible, then try again.
+					{failures[run.failure] ?? "The run stopped. Try again."}
+				</p>
+			)}
+			{run.status === "QUEUED" && run.failure && (
+				<p role="status">
+					The last attempt did not finish. It will retry automatically.
 				</p>
 			)}
 			{run.status === "REVIEW" ? (
@@ -245,7 +264,7 @@ function Run({
 						draft={run.revision || value}
 					/>
 				)}
-			{mode === "Voice" && run.status === "APPROVED" && !stale && (
+			{mode === "Voice" && voice && run.status === "APPROVED" && !stale && (
 				<CallHost record={recordId} run={run.id} />
 			)}
 			{mode === "Voice" && ["REVIEW", "APPROVED"].includes(run.status) && (

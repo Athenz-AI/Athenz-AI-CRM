@@ -93,7 +93,7 @@ export function plan(
 						? `Confirm ${gaps.join(", ").toLowerCase()}.`
 						: "Review the brief with the client.",
 					ask,
-					record.permissionBasis === "DO_NOT_CONTACT"
+					record.optedOut || record.permissionBasis === "DO_NOT_CONTACT"
 						? "Internal review only. Do not contact."
 						: due
 							? `Follow-up date · ${due}`
@@ -112,6 +112,7 @@ export function plan(
 				};
 		}
 		if (mode === "Voice") {
+			if (record.optedOut) return { status: "Opted out" };
 			if (record.permissionBasis === "DO_NOT_CONTACT")
 				return { status: "Do not contact" };
 			if (

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { exclude, preview } from "./followUp";
+import { exclude, preview, todayIn } from "./followUp";
 
 const candidate = {
 	email: "client@example.test",
@@ -9,6 +9,7 @@ const candidate = {
 	merged: false,
 	converted: false,
 	archivedAt: null,
+	optedOut: false,
 };
 it("excludes restricted leads before preparing previews", () => {
 	expect(exclude(candidate)).toBeNull();
@@ -17,6 +18,7 @@ it("excludes restricted leads before preparing previews", () => {
 		{ permissionBasis: "UNKNOWN" as const },
 		{ permissionBasis: "OTHER_BASIS_RECORDED" as const },
 		{ ownerId: null },
+		{ optedOut: true },
 		{ converted: true },
 		{ merged: true },
 		{ archivedAt: "2026-02-01" },
@@ -25,6 +27,11 @@ it("excludes restricted leads before preparing previews", () => {
 		{ email: "bad address" },
 	])
 		expect(exclude({ ...candidate, ...change })).toBeTruthy();
+});
+it("uses the workspace date on both sides of midnight", () => {
+	const instant = new Date("2026-12-31T19:00:00Z");
+	expect(todayIn("Asia/Kolkata", instant)).toBe("2027-01-01");
+	expect(todayIn("America/New_York", instant)).toBe("2026-12-31");
 });
 it("uses only known templates on or after the scheduled day", () => {
 	const draft = (date: string, service = "CRM") =>

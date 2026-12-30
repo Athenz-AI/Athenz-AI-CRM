@@ -5,6 +5,7 @@ import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.*;
 import org.slf4j.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
@@ -16,8 +17,20 @@ public class HttpBoundary extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(HttpBoundary.class);
     private final java.time.Clock clock;
 
-    public HttpBoundary() { this(java.time.Clock.systemUTC()); }
-    HttpBoundary(java.time.Clock clock) { this.clock = clock; }
+    private final boolean strictTransport;
+    private final AddressLimit addresses;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    HttpBoundary(@Value("${crm.strict-transport:false}") boolean strictTransport,
+                 @Value("${crm.anonymous-limit:60}") int anonymousLimit,
+                 @Value("${crm.client-address-header:}") String addressHeader) {
+        this(java.time.Clock.systemUTC(),strictTransport,anonymousLimit,addressHeader);
+    }
+    HttpBoundary(java.time.Clock clock,boolean strictTransport,int anonymousLimit,String addressHeader) {
+        this.clock = clock;
+        this.strictTransport = strictTransport;
+        this.addresses = new AddressLimit(anonymousLimit,addressHeader);
+    }
 
     public static void error(HttpServletRequest req, HttpServletResponse res, int status) throws IOException {
         HttpStatus code = HttpStatus.resolve(status);
@@ -40,6 +53,8 @@ public class HttpBoundary extends OncePerRequestFilter {
         res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; "
                 + "img-src 'self' data:; font-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; media-src 'self' blob:; base-uri 'none'; "
                 + "frame-ancestors 'none'; form-action 'self'");
+        // The tunnel ends TLS, so the application never sees HTTPS and must send this itself.
+        if (strictTransport) res.setHeader("Strict-Transport-Security", "max-age=31536000");
         MDC.put("request_id",requestId.toString());
         try {
             if (req.getRequestURI().startsWith("/v1/") &&
@@ -48,6 +63,13 @@ public class HttpBoundary extends OncePerRequestFilter {
                 return;
             }
             HttpSession session = req.getSession(false);
+            String path = req.getRequestURI();
+            boolean signIn = path.startsWith("/oauth2/") || path.startsWith("/login");
+            if ((signIn || (session == null && path.startsWith("/v1/"))) && !addresses.allow(req,clock.millis()/60000)) {
+                res.setHeader("Retry-After","60");
+                error(req,res,429);
+                return;
+            }
             if (session != null && req.getRequestURI().startsWith("/v1/")) {
                 long now = clock.millis();
                 if (now-session.getCreationTime() > 3600000) {

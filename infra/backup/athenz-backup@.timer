@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Athenz CRM base backup (%i)
+
+[Timer]
+OnCalendar=*-*-* 20:30:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -36,7 +36,7 @@ final class CustomerData {
     record AccountView(UUID id,String name,String domain,String industry,String location,String serviceFit,
                        UUID ownerId,long version,OffsetDateTime createdAt,OffsetDateTime archivedAt) implements View {}
     record ContactView(UUID id,String name,String email,String phone,UUID accountId,String provenance,
-                       UUID ownerId,long version,OffsetDateTime createdAt,OffsetDateTime archivedAt) implements View {}
+                       UUID ownerId,long version,OffsetDateTime createdAt,OffsetDateTime archivedAt,boolean optedOut) implements View {}
 
     static final class InvalidCustomer extends RuntimeException {
         private static final long serialVersionUID = 1L;

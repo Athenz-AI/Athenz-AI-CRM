@@ -12,7 +12,9 @@ import { type Mode, plan, replies, type Work } from "./agentRules";
 import { api, type Deal, type Lead, type Session, type Workspace } from "./api";
 import { usePipelinePages } from "./Conversion";
 import { RecordFields, useScope } from "./Fields";
+import { todayIn } from "./followUp";
 import { Gmail } from "./Gmail";
+import { OptOutForm } from "./Outreach";
 import { Playback } from "./Playback";
 import { RecordError, RecordPager, useRecordPages } from "./RecordControls";
 import { RunPanel } from "./RunPanel";
@@ -241,10 +243,7 @@ function Queue({ mode, pipeline }: { mode: Mode; pipeline?: string }) {
 			const records: (Lead | Deal)[] = pipeline
 				? await api.deals(workspace.id, pages.filters, pipeline, "", signal)
 				: await api.leads(workspace.id, pages.filters, signal);
-			const now = new Date();
-			const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-				.toISOString()
-				.slice(0, 10);
+			const today = todayIn(workspace.timeZone);
 			const items = await Promise.all(
 				records.map(async (record) => {
 					if (
@@ -404,9 +403,12 @@ function Result({
 					</label>
 					<Playback key={text} script={reply ? replies[reply] : work.body} />
 					{reply === "Stop calls" && (
-						<p>
-							End the call and record the opt-out before any further outreach.
-						</p>
+						<>
+							<p>
+								End the call and record the opt-out before any further outreach.
+							</p>
+							<OptOutForm kind="leads" record={recordId} channel="LIVE_CALL" />
+						</>
 					)}
 				</>
 			)}

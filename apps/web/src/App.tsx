@@ -488,15 +488,17 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 							</button>
 						)}
 						<div className="workspace-actions">
-							<button
-								type="button"
-								title="New workspace"
-								aria-label="New workspace"
-								onClick={() => open(false)}
-							>
-								<Plus />
-								<span>New workspace</span>
-							</button>
+							{session.canCreateWorkspaces && (
+								<button
+									type="button"
+									title="New workspace"
+									aria-label="New workspace"
+									onClick={() => open(false)}
+								>
+									<Plus />
+									<span>New workspace</span>
+								</button>
+							)}
 							<button
 								type="button"
 								title="Join workspace"
@@ -563,14 +565,21 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 							Choose an existing workspace, create one or join with an
 							invitation.
 						</p>
-						<button
-							type="button"
-							className="primary"
-							onClick={() => open(false)}
-						>
-							<Plus />
-							Create workspace
-						</button>
+						{session.canCreateWorkspaces ? (
+							<button
+								type="button"
+								className="primary"
+								onClick={() => open(false)}
+							>
+								<Plus />
+								Create workspace
+							</button>
+						) : (
+							<p>
+								Ask an administrator to invite you, then join with the workspace
+								ID.
+							</p>
+						)}
 					</div>
 				)}
 			</main>
@@ -981,17 +990,73 @@ function Overview({
 						)}
 					</RecordFields>
 				) : grants.length ? (
-					<Team
-						key={workspace.role}
-						workspace={workspace}
-						session={session}
-						grants={grants}
-					/>
+					<>
+						<TimeZone
+							key={workspace.version}
+							workspace={workspace}
+							session={session}
+						/>
+						<Team
+							key={workspace.role}
+							workspace={workspace}
+							session={session}
+							grants={grants}
+						/>
+					</>
 				) : (
 					<p>Ask a workspace administrator to manage your team’s access.</p>
 				)}
 			</div>
 		</>
+	);
+}
+function TimeZone({
+	workspace,
+	session,
+}: {
+	workspace: Workspace;
+	session: Session;
+}) {
+	const query = useQueryClient();
+	const [zone, setZone] = useState(workspace.timeZone);
+	const zones = Intl.supportedValuesOf("timeZone");
+	const save = useMutation({
+		mutationFn: () =>
+			api.configureWorkspace(
+				workspace.id,
+				{ version: workspace.version, timeZone: zone },
+				session.csrf,
+			),
+		onSettled: () => query.invalidateQueries({ queryKey: ["session"] }),
+	});
+	return (
+		<form
+			className="panel"
+			aria-label="Workspace time zone"
+			onSubmit={(event) => {
+				event.preventDefault();
+				save.mutate();
+			}}
+		>
+			<label>
+				Time zone for due dates
+				<select value={zone} onChange={(event) => setZone(event.target.value)}>
+					{(zones.includes(workspace.timeZone)
+						? zones
+						: [workspace.timeZone, ...zones]
+					).map((name) => (
+						<option key={name}>{name}</option>
+					))}
+				</select>
+			</label>
+			<button
+				type="submit"
+				disabled={save.isPending || zone === workspace.timeZone}
+			>
+				Save time zone
+			</button>
+			<Message error={save.error} />
+		</form>
 	);
 }
 function Team({

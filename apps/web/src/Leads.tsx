@@ -14,6 +14,7 @@ import {
 import { Conversion } from "./Conversion";
 import { FieldDetails, FieldSettings, useFieldInputs } from "./Fields";
 import { FollowUpAgent } from "./FollowUpAgent";
+import { OutreachControls, PermissionControl } from "./Outreach";
 import {
 	ArchiveRecord,
 	RecordEmpty,
@@ -583,6 +584,9 @@ export function Leads({
 									{lead.ownerId === null && (
 										<StatusBadge>Unassigned</StatusBadge>
 									)}
+									{lead.optedOut && (
+										<StatusBadge tone="warning">Opted out</StatusBadge>
+									)}
 									{lead.possibleDuplicate && (
 										<StatusBadge tone="warning">Possible duplicate</StatusBadge>
 									)}
@@ -635,6 +639,14 @@ export function Leads({
 											onChanged={changed}
 										/>
 									)}
+									{!lead.archivedAt && !lead.merged && (
+										<PermissionControl lead={lead} onChanged={changed} />
+									)}
+									<OutreachControls
+										kind="leads"
+										record={lead}
+										onChanged={changed}
+									/>
 									{!lead.archivedAt && !lead.merged && canSeeUnassigned && (
 										<AccessControl
 											workspace={workspace.id}

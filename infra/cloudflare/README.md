@@ -21,7 +21,12 @@ OIDC_ISSUER=https://id.example.com/realms/crm
 OIDC_SECRET=<client-secret>
 DB_URL=jdbc:postgresql://postgres.internal:5432/crm?sslmode=verify-full&sslrootcert=/etc/athenz/db-ca.pem
 DB_PASSWORD=<runtime-password>
+CRM_WORKSPACE_CREATORS=<founder@example.com>
 ```
+
+`CRM_WORKSPACE_CREATORS` lists the verified addresses that may create workspaces, separated by commas. Leave it empty after the first workspace exists. `CRM_AGENTS_ENABLED`, `CRM_VOICE_ENABLED` and `CRM_GMAIL_ENABLED` default to `false`. Leave them out for the internal release.
+
+The application reads the visitor address from `CF-Connecting-IP`, but only on connections from loopback. Cloudflare overwrites that header. Do not run another proxy or untrusted process on this host.
 
 `/etc/athenz/migrate.env`
 

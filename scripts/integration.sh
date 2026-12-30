@@ -159,6 +159,28 @@ BEGIN
            latest.currency,latest.close_date,latest.lost_reason)
      )
   THEN RAISE EXCEPTION 'Deal stage and audit reconciliation failed'; END IF;
+  IF NOT EXISTS (SELECT FROM outreach_events WHERE operation='RESTORED')
+     OR EXISTS (
+       SELECT FROM leads l WHERE l.permission_basis='DO_NOT_CONTACT' AND NOT EXISTS (
+         SELECT FROM outreach_suppressions s
+         WHERE s.tenant_id=l.tenant_id AND s.kind='LEAD' AND s.value_key=l.id::text
+       )
+     ) OR EXISTS (
+       SELECT FROM outreach_suppressions s
+       JOIN outreach_events o ON o.tenant_id=s.tenant_id AND o.id=s.opted_out_event
+       LEFT JOIN outreach_events r ON r.tenant_id=s.tenant_id AND r.id=s.restored_event
+       WHERE o.operation<>'OPTED_OUT' OR (s.restored_event IS NOT NULL AND
+         (r.operation<>'RESTORED' OR r.created_at<o.created_at))
+     ) OR EXISTS (
+       SELECT FROM agent_runs a
+       JOIN leads l ON l.tenant_id=a.tenant_id AND l.id=a.lead_id
+       JOIN outreach_suppressions s ON s.tenant_id=l.tenant_id AND s.restored_event IS NULL AND (
+         (s.kind='LEAD' AND s.value_key=l.id::text) OR (s.kind='EMAIL' AND s.value_key=l.email_key)
+         OR (s.kind='PHONE' AND s.value_key=l.phone_key))
+       WHERE a.mode IN ('EMAIL','VOICE') AND a.status IN ('QUEUED','RUNNING','REVIEW','APPROVED')
+         AND NOT EXISTS (SELECT FROM gmail_delivery d WHERE d.tenant_id=a.tenant_id AND d.actor=a.actor AND d.run_id=a.id)
+     )
+  THEN RAISE EXCEPTION 'Opt-out reconciliation failed'; END IF;
 END
 $$;
 SQL

@@ -1,6 +1,8 @@
 # Engineering tracker
 
-**PROD-0 · BLOCKED.** Baseline measured and the coverage failure fixed with tests. Needs a full `make release` on the branch. See [audit](docs/audits/PHASE-0-BASELINE.md). Work order follows [ADR 0015](docs/architecture/ADR/0015-production-order.md).
+**PROD-1 · CODE READY.** 1A opt-outs, 1B durable jobs, 1C backup and restore, 1D list performance and 1E safe defaults. See [audit](docs/audits/PHASE-1-INTERNAL-BLOCKERS.md).
+
+**PROD-0 · PASS.** Baseline measured and the coverage failure fixed. See [audit](docs/audits/PHASE-0-BASELINE.md). Work order follows [ADR 0015](docs/architecture/ADR/0015-production-order.md).
 
 **LIVE-VOICE** · Local calls use neural speech and a smaller live model when installed. Busy responses retry automatically. The host can test the agent privately with a desktop or phone microphone. With guest permission, the host can enable spoken English replies for approved calls, interrupt playback and resume human conversation. See [checks](docs/audits/LIVE-VOICE.md).
 

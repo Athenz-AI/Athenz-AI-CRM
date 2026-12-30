@@ -17,6 +17,7 @@ import {
 	type Workspace,
 } from "./api";
 import { FieldDetails, FieldSettings, useFieldInputs } from "./Fields";
+import { OutreachControls } from "./Outreach";
 import {
 	ArchiveRecord,
 	RecordEmpty,
@@ -181,6 +182,9 @@ function CustomerCard({
 				{record.ownerId === null && (
 					<span className="status-badge">Unassigned</span>
 				)}
+				{"optedOut" in record && record.optedOut && (
+					<span className="status-badge">Opted out</span>
+				)}
 			</div>
 			<div className="record-tools">
 				<details
@@ -239,6 +243,13 @@ function CustomerCard({
 							</div>
 						)}
 					</div>
+				)}
+				{"optedOut" in record && (
+					<OutreachControls
+						kind="contacts"
+						record={record}
+						onChanged={onChanged}
+					/>
 				)}
 				{!record.archivedAt && canManageAccess && (
 					<AccessControl

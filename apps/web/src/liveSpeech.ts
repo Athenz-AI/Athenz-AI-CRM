@@ -18,7 +18,7 @@ export function listen(
 	csrf: string,
 	notice: (message: string) => void,
 	caption: (text: string) => void,
-	stop: (reason: string) => void,
+	stop: (reason: string, optOut?: boolean) => void,
 	phone = false,
 	meter?: (power: number) => void,
 ) {
@@ -91,7 +91,10 @@ export function listen(
 				stop(
 					!mix || phone
 						? "Microphone test ended."
-						: "Assistant paused. Take over the conversation and note any opt-out.",
+						: result.optOut
+							? "Assistant stopped. Your guest may have opted out. Save it below."
+							: "Assistant paused. Take over the conversation and note any opt-out.",
+					result.optOut,
 				);
 				return;
 			}
