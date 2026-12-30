@@ -22,10 +22,10 @@ class DealController {
                              @RequestParam(defaultValue="ACTIVE") State state,
                              @RequestParam(defaultValue="ALL") Ownership ownership,
                              @RequestParam(defaultValue="25") int limit,
-                             @RequestParam(required=false) UUID after,
+                             @RequestParam(required=false) String after,
                              @RequestParam(required=false) UUID pipelineId,
-                             @RequestParam(required=false) UUID stageId) {
-        return service.list(Principal.from(user),id,state,ownership,limit,after,pipelineId,stageId);
+                             @RequestParam(required=false) UUID stageId,jakarta.servlet.http.HttpServletResponse response) {
+        return service.list(Principal.from(user),id,state,ownership,limit,after,pipelineId,stageId).send(response);
     }
 
     @GetMapping("/workspaces/{id}/deals/{deal}")

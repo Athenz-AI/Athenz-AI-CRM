@@ -33,6 +33,7 @@ class LoadCheck {
     private record Sample(String operation,double millis) {}
     @Autowired WebApplicationContext context;
     private MockMvc mvc;
+    private final ThreadLocal<String> cursor=new ThreadLocal<>();
     private final AtomicInteger failures=new AtomicInteger();
 
     @Test void run() throws Exception {
@@ -72,7 +73,12 @@ class LoadCheck {
     private void act(User user,Random random,Queue<Sample> samples) throws Exception {
         String root=user.root();
         int pick=random.nextInt(100);
-        if(pick<30) { call("read lead list",user,get(root+"/leads"),samples); return; }
+        if(pick<22) { call("read lead list",user,get(root+"/leads"),samples); return; }
+        if(pick<26) { call("read tasks",user,get(root+"/tasks").param("owner","ALL"),samples); return; }
+        if(pick<30) {
+            call("read search",user,post(root+"/search").with(csrf()).contentType("application/json").content("{\"text\":\"person77\"}"),samples);
+            return;
+        }
         if(pick<45) {
             String stages=call("read pipelines",user,get(root+"/pipelines"),samples);
             String pipeline=JsonPath.read(stages,"$[0].id"),stage=JsonPath.read(stages,"$[0].stages["+random.nextInt(6)+"].id");
@@ -88,11 +94,12 @@ class LoadCheck {
                 """.formatted(UUID.randomUUID())),samples);
             return;
         }
-        String page=call("read lead list",user,get(root+"/leads"),samples);
+        String page=call("read lead list",user,get(root+"/leads"),samples),next=cursor.get();
         List<String> ids=JsonPath.read(page,"$[*].id");
         if(ids.isEmpty()) return;
         String id=ids.get(random.nextInt(ids.size()));
-        if(pick<75) call("read next page",user,get(root+"/leads").param("after",ids.getLast()),samples);
+        if(pick<75&&next!=null) call("read next page",user,get(root+"/leads").param("after",next),samples);
+        else if(pick<75) call("read search",user,post(root+"/search").with(csrf()).contentType("application/json").content("{\"text\":\"studio 12\"}"),samples);
         else if(pick<85) call("read lead",user,get(root+"/leads/"+id),samples);
         else if(pick<95) call("read duplicates",user,get(root+"/leads/"+id+"/candidates"),samples);
         else {
@@ -115,6 +122,7 @@ class LoadCheck {
             if(failures.incrementAndGet()<=5) System.out.println("LOAD unexpected "+operation+" "+response.getStatus());
             return "[]";
         }
+        cursor.set(response.getHeader(Cursors.HEADER));
         return response.getContentAsString();
     }
 

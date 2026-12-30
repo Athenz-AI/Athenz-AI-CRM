@@ -134,7 +134,7 @@ class LeadIT {
         String id = created(submit(other,outside,UUID.randomUUID(),DRAFT));
         mvc.perform(actor(get(path(outside)),owner).header("X-Tenant-ID",tenant)).andExpect(status().isNotFound());
         mvc.perform(actor(get(path(tenant)+"/"+id),owner)).andExpect(status().isNotFound());
-        mvc.perform(actor(get(path(tenant)).param("after",id),owner)).andExpect(status().isNotFound());
+        mvc.perform(actor(get(path(tenant)).param("after",id),owner)).andExpect(status().isBadRequest());
         submit(owner,outside,UUID.randomUUID(),DRAFT).andExpect(status().isNotFound());
         submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("\"name\":","\"verification\":\"VERIFIED\",\"name\":"))
             .andExpect(status().isBadRequest());
@@ -181,9 +181,10 @@ class LeadIT {
         for (int i=0; i<24; i++) {
             created(submit(owner,tenant,UUID.randomUUID(),DRAFT.replace("Alex Example","Page "+i)));
         }
-        mvc.perform(actor(get(path(tenant)),owner)).andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(25)).andExpect(jsonPath("$[24].id").value(cursor));
-        mvc.perform(actor(get(path(tenant)).param("after",cursor),owner)).andExpect(status().isOk())
+        String next = mvc.perform(actor(get(path(tenant)),owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(25)).andExpect(jsonPath("$[24].id").value(cursor))
+            .andReturn().getResponse().getHeader(Cursors.HEADER);
+        mvc.perform(actor(get(path(tenant)).param("after",next),owner)).andExpect(header().doesNotExist(Cursors.HEADER)).andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("Alex Example"));
     }
 
@@ -329,7 +330,7 @@ class LeadIT {
         mvc.perform(actor(get(path(tenant)),owner)).andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.contains(candidate)));
         mvc.perform(actor(get(path(tenant)).param("state","ARCHIVED"),owner))
             .andExpect(jsonPath("$[0].id").value(lead)).andExpect(jsonPath("$[0].name").value("Alex Renamed"));
-        mvc.perform(actor(get(path(tenant)).param("after",lead),owner)).andExpect(status().isNotFound());
+        mvc.perform(actor(get(path(tenant)).param("after",lead),owner)).andExpect(status().isBadRequest());
         mvc.perform(actor(get(path(tenant)+"/"+candidate+"/candidates"),owner)).andExpect(jsonPath("$.length()").value(0));
         merge(owner,tenant,candidate,lead,UUID.randomUUID(),"MERGE").andExpect(status().isConflict());
         merge(owner,tenant,lead,candidate,UUID.randomUUID(),"MERGE").andExpect(status().isConflict());

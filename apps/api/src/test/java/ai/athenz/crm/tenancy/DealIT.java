@@ -145,7 +145,7 @@ class DealIT {
         read(owner,deals+"?ownership=UNASSIGNED").andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].id").value(later));
         read(owner,deals+"?limit=1").andExpect(jsonPath("$[0].id").value(later));
-        read(owner,deals+"?after="+later+"&limit=1").andExpect(jsonPath("$[0].id").value(id));
+        read(owner,deals+"?after="+read(owner,deals+"?limit=1").andExpect(jsonPath("$[0].id").value(later)).andReturn().getResponse().getHeader(Cursors.HEADER)+"&limit=1").andExpect(jsonPath("$[0].id").value(id));
         read(owner,deals+"?limit=101").andExpect(status().isBadRequest());
         String path = deals+"/"+id;
         write(owner,put(path),"{\"version\":1,\"title\":\"Updated\"}").andExpect(status().isOk())
@@ -180,7 +180,7 @@ class DealIT {
         String path = deals+"/"+id;
         write(owner,patch(path),transition("1",foreignStage,"")).andExpect(status().isNotFound());
         read(owner,outside+"/deals/"+id+"/history").andExpect(status().isNotFound());
-        read(owner,outside+"/deals?after="+id).andExpect(status().isNotFound());
+        read(owner,outside+"/deals?after="+id).andExpect(status().isBadRequest());
         read(owner,path+"/history").andExpect(jsonPath("$.length()").value(1));
         write(owner,post(root+"/accounts/"+account+"/archive"),"{\"version\":1}").andExpect(status().isOk());
         submit(owner,randomUUID(),draft).andExpect(status().isConflict());

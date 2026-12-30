@@ -97,16 +97,17 @@ class CustomerIT {
         String unassigned = created(submit(owner,tenant,"accounts",UUID.randomUUID(),
             "{\"name\":\"Unassigned example\",\"unassigned\":true}"));
         view("accounts",unassigned).andExpect(jsonPath("$.ownerId").isEmpty());
-        mvc.perform(actor(get(url(tenant,"accounts")).param("limit","1"),owner))
-            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(unassigned));
-        mvc.perform(actor(get(url(tenant,"accounts")).param("limit","1").param("after",unassigned),owner))
+        String next = mvc.perform(actor(get(url(tenant,"accounts")).param("limit","1"),owner))
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(unassigned))
+            .andReturn().getResponse().getHeader(Cursors.HEADER);
+        mvc.perform(actor(get(url(tenant,"accounts")).param("limit","1").param("after",next),owner))
             .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(assigned));
         mvc.perform(actor(get(url(tenant,"accounts")).param("ownership","UNASSIGNED"),owner))
             .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(unassigned));
-        mvc.perform(actor(get(url(tenant,"accounts")).param("ownership","UNASSIGNED").param("after",assigned),owner))
-            .andExpect(status().isNotFound());
+        mvc.perform(actor(get(url(tenant,"accounts")).param("ownership","UNASSIGNED").param("after",next),owner))
+            .andExpect(status().isBadRequest());
         mvc.perform(actor(get(url(tenant,"accounts")).param("state","ARCHIVED").param("after",assigned),owner))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isBadRequest());
         mvc.perform(actor(get(url(tenant,"accounts")).param("limit","101"),owner))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("limit"));
         submit(owner,tenant,"accounts",UUID.randomUUID(),ACCOUNT.replace("Example.TEST.","https://example.test"))
@@ -121,7 +122,7 @@ class CustomerIT {
         String foreign = created(submit(other,outside,"accounts",UUID.randomUUID(),ACCOUNT));
         String owned = created(submit(owner,tenant,"accounts",UUID.randomUUID(),ACCOUNT));
         submit(owner,tenant,"contacts",UUID.randomUUID(),CONTACT.formatted(foreign)).andExpect(status().isNotFound());
-        mvc.perform(actor(get(url(tenant,"accounts")).param("after",foreign),owner)).andExpect(status().isNotFound());
+        mvc.perform(actor(get(url(tenant,"accounts")).param("after",foreign),owner)).andExpect(status().isBadRequest());
         change(owner,put(url(tenant,"accounts",foreign)),withVersion(ACCOUNT,1)).andExpect(status().isNotFound());
         mvc.perform(actor(post(url(tenant,"accounts",owned)+"/archive"),owner)
             .contentType("application/json").content("{\"version\":1}")).andExpect(status().isForbidden());

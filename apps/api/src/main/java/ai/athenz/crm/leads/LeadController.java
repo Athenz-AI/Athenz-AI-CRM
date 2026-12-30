@@ -31,11 +31,11 @@ class LeadController {
 
     @GetMapping("/workspaces/{id}/leads")
     List<LeadView> listLeads(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,
-                             @RequestParam(required=false) UUID after,
+                             @RequestParam(required=false) String after,
                              @RequestParam(defaultValue="ACTIVE") LeadService.State state,
                              @RequestParam(defaultValue="ALL") LeadService.Ownership ownership,
-                             @RequestParam(defaultValue="25") int limit) {
-        return service.list(Principal.from(user),id,after,state,ownership,limit);
+                             @RequestParam(defaultValue="25") int limit,jakarta.servlet.http.HttpServletResponse response) {
+        return service.list(Principal.from(user),id,after,state,ownership,limit).send(response);
     }
 
     @GetMapping("/workspaces/{id}/leads/{lead}")
