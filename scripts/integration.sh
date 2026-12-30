@@ -181,6 +181,17 @@ BEGIN
          AND NOT EXISTS (SELECT FROM gmail_delivery d WHERE d.tenant_id=a.tenant_id AND d.actor=a.actor AND d.run_id=a.id)
      )
   THEN RAISE EXCEPTION 'Opt-out reconciliation failed'; END IF;
+  IF NOT EXISTS (SELECT FROM task_audit WHERE operation='task.reassigned') OR NOT EXISTS (SELECT FROM export_audit) OR EXISTS (
+       SELECT FROM tasks t WHERE t.version<>(SELECT count(*) FROM task_audit a WHERE a.tenant_id=t.tenant_id AND a.task_id=t.id)
+     ) OR EXISTS (
+       SELECT FROM tasks t JOIN LATERAL (
+         SELECT next_assignee FROM task_audit a WHERE a.tenant_id=t.tenant_id AND a.task_id=t.id AND next_assignee IS NOT NULL ORDER BY version DESC LIMIT 1
+       ) latest ON true WHERE latest.next_assignee<>t.assignee_id
+     ) OR EXISTS (
+       SELECT FROM import_jobs j WHERE j.imported<>(SELECT count(*) FROM import_rows r WHERE r.tenant_id=j.tenant_id AND r.job_id=j.id AND r.state='IMPORTED')
+         OR (j.status='DONE' AND EXISTS (SELECT FROM import_rows r WHERE r.tenant_id=j.tenant_id AND r.job_id=j.id AND r.state='VALID'))
+     ) OR EXISTS (SELECT FROM import_rows WHERE lead_id IS NOT NULL GROUP BY tenant_id,lead_id HAVING count(*)>1)
+  THEN RAISE EXCEPTION 'Task, import or export reconciliation failed'; END IF;
 END
 $$;
 SQL

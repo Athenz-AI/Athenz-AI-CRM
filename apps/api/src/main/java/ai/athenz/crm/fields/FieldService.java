@@ -162,6 +162,22 @@ public class FieldService {
         }
     }
 
+    /** The rules of save() without a database or an exception, for import checks. */
+    public static boolean accepts(List<FieldView> definitions,List<FieldValue> input) {
+        try {
+            Map<UUID,FieldValue> given = new HashMap<>();
+            for (var value:checked(input)) given.put(value.fieldId(),value);
+            for (var field:definitions) {
+                var value = given.get(field.id());
+                if (value==null && field.required()) return false;
+                if (value!=null) validateValue(field,value.value());
+            }
+            return true;
+        } catch (ResponseStatusException invalid) {
+            return false;
+        }
+    }
+
     private static List<FieldValue> checked(List<FieldValue> input) {
         if (input.size()>MAX_FIELDS) throw invalid();
         var ids = new HashSet<UUID>();

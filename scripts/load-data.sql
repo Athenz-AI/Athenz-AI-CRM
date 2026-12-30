@@ -54,6 +54,9 @@ INSERT INTO sales_teams(tenant_id,name,created_by,request_key,fingerprint) SELEC
 INSERT INTO sales_team_members(tenant_id,team_id,member_id) SELECT t.tenant_id,t.id,member FROM sales_teams t JOIN people ON tenant=t.tenant_id AND p IN (3,4);
 INSERT INTO record_shares(tenant_id,kind,record_id,member_id)
   SELECT l.tenant_id,'leads',l.id,p.member FROM leads l JOIN people p ON p.tenant=l.tenant_id AND p.p=6 WHERE abs(hashtext(l.id::text))%500=0;
+INSERT INTO tasks(tenant_id,title,type,priority,due_date,assignee_id,kind,record_id,created_by,request_key,fingerprint,created_at)
+  SELECT tenant_id,'Follow up '||name,'CALL','NORMAL',current_date+(abs(hashtext(id::text))%60)-30,owner_id,'leads',id,created_by,gen_random_uuid(),sha256('load'),created_at
+  FROM leads WHERE merged_at IS NULL AND abs(hashtext(id::text))%10=0;
 -- One percent of people have opted out by email.
 WITH picked AS (SELECT tenant_id,id,created_by,email_key,gen_random_uuid() AS event FROM leads
                 WHERE email_key<>'' AND merged_at IS NULL AND abs(hashtext(id::text))%100=0), noted AS (

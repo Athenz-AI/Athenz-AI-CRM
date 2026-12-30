@@ -36,6 +36,11 @@ service += (java.parent/'agents/LiveConversation.java').read_text()
 outreach = java.parent / 'outreach'
 controller += (outreach / 'OutreachController.java').read_text()
 service += (outreach / 'OutreachService.java').read_text()
+for folder, names in {'activity': ('ActivityController','ActivityService','TaskService'), 'search': ('SearchController','SearchService'),
+                      'leads': ('ImportController','ImportService'), 'audit': ('DataController','DataService')}.items():
+    for source in names:
+        content = (java.parent / folder / (source + '.java')).read_text(encoding='utf8')
+        controller, service = (controller + content, service) if source.endswith('Controller') else (controller, service + content)
 output = root / 'packages/api-contract/openapi.json'
 text = {'type': 'string'}
 uuid = dict(text, format='uuid')
@@ -193,6 +198,43 @@ schemas['OutreachStatus'] = record(optedOut={'type':'boolean'}, cancelledRuns={'
     inFlight={'type':'integer','minimum':0,'description':'Messages already handed to the provider when the opt-out was saved.'})
 schemas['OutreachEvent'] = record(id=uuid, operation=dict(text,enum=['OPTED_OUT','RESTORED']), channel=text, reason=text,
     evidence=text, actor=text, createdAt=dict(text,format='date-time'))
+timestamp = dict(text, format='date-time')
+sales_kind = dict(text, enum=['leads','accounts','contacts','deals'])
+nullable_kind = {'anyOf': [sales_kind, {'type':'null'}]}
+count = {'type':'integer','minimum':0}
+schemas['ContactCandidate'] = record(id=uuid, kind=dict(text,enum=['contacts','leads']), name=text, detail=text,
+                                     reason=dict(text,enum=['SAME_EMAIL','SAME_PHONE','SAME_COMPANY','SIMILAR_NAME']))
+activity = dict(type=dict(text,enum=['NOTE','CALL','MEETING']), subject=dict(text,minLength=1,maxLength=160), body=dict(text,maxLength=4000), occurredAt=timestamp)
+schemas['ActivityDraft'] = record(**activity)
+schemas['ActivityDraft']['required'] = ['type','subject','occurredAt']
+schemas['ActivityView'] = record(id=uuid, kind=sales_kind, recordId=uuid, **activity, actor=text, createdAt=timestamp)
+task = dict(title=dict(text,minLength=1,maxLength=160), details=dict(text,maxLength=2000), type=dict(text,enum=['CALL','EMAIL','MEETING','TODO']),
+            priority=dict(text,enum=['LOW','NORMAL','HIGH']), dueDate=dict(text,format='date'))
+task_status = dict(text, enum=['OPEN','DONE','CANCELLED'])
+schemas['TaskDraft'] = record(**task, assigneeId=uuid, kind=sales_kind, recordId=uuid)
+schemas['TaskDraft']['required'] = ['title','type','priority','dueDate']
+schemas['TaskDraft']['description'] = 'Assigned to the caller unless assigneeId is given. Send kind and recordId together to link a record.'
+schemas['TaskEdit'] = record(version=version, **task, assigneeId=uuid)
+schemas['TaskMove'] = record(version=version, status=task_status)
+schemas['TaskView'] = record(id=uuid, **task, status=task_status, overdue={'type':'boolean'}, assigneeId=uuid, assignee=text, kind=nullable_kind,
+                             recordId=nullable_uuid, recordTitle={'type':['string','null']}, createdAt=timestamp, completedAt=nullable_timestamp, version=version)
+schemas['Assignee'] = record(id=uuid, email=text)
+schemas['TaskCounts'] = record(overdue=count, today=count, upcoming=count)
+schemas['SearchQuery'] = record(text=dict(text,minLength=2,maxLength=100), kind=sales_kind, archived={'type':'boolean'})
+schemas['SearchQuery']['required'] = ['text']
+schemas['SearchHit'] = record(id=uuid, title=text, detail=text, archived={'type':'boolean'})
+schemas['SearchGroup'] = record(kind=sales_kind, total=count, hits=dict(collection('SearchHit'),maxItems=25))
+schemas['ImportMapping'] = record(version=version, columns={'type':'object','additionalProperties':{'type':'integer','minimum':0,'maximum':49},
+    'description':'Zero-based column for each field. Fields are name, company, email, phone, domain, provenance or a custom field ID. name is required.'},
+    source=lead_fields['source'], channel=lead_fields['channel'], permissionBasis=lead_fields['permissionBasis'], provenance=dict(text,minLength=1,maxLength=300))
+schemas['ImportStart'] = record(version=version, skipDuplicates={'type':'boolean'})
+schemas['ImportView'] = record(id=uuid, fileName=text, headers={'type':'array','items':text},
+    status=dict(text,enum=['UPLOADED','CHECKED','QUEUED','RUNNING','DONE','FAILED','CANCELLED']), total=count, valid=count, invalid=count, duplicates=count,
+    optedOut=count, imported=count, rejected=count, failure=dict(text,enum=['','ACCESS_LOST','TIMED_OUT']), createdAt=timestamp, finishedAt=nullable_timestamp, version=version)
+schemas['ImportRow'] = record(rowNumber={'type':'integer','minimum':1}, state=text, field=text, message=text, cells={'type':'array','items':text})
+schemas['ExportRequest'] = record(state=dict(text,enum=['ACTIVE','ARCHIVED','ALL']))
+schemas['AuditEvent'] = record(id=uuid, at=timestamp, operation=text, kind=text, resourceId=uuid, person=text,
+    changedFields={'type':'array','items':text}, detail=text, requestId=uuid)
 agent_mode = dict(text, enum=['ENQUIRY','EMAIL','VOICE','PROPOSAL','PROJECT','HANDOVER'])
 schemas['AgentActivity'] = record(id=uuid,record=uuid,title=text,mode=text,status=text,dueAt=dict(text,format='date-time'),version=version)
 schemas['VoiceTurn']=record(pcm=dict(text,maxLength=640000),context=dict(text,maxLength=1200),consent={'type':'boolean'})
@@ -208,6 +250,27 @@ schemas['MailLink']=record(url=text)
 schemas['MailApproval']=record(draft=dict(text,maxLength=3000),recipient=email,evidence=dict(text,minLength=8,maxLength=300))
 schemas['Delivery']=record(state=text,recipient=text)
 routes = [
+    ('GET','/workspaces/{id}/contacts/{record}/candidates','contactCandidates',None,dict(collection('ContactCandidate'),maxItems=10)),
+    ('GET','/workspaces/{id}/activities/{kind}/{record}','timeline',None,collection('ActivityView')),
+    ('POST','/workspaces/{id}/activities/{kind}/{record}','addActivity','ActivityDraft',ref('ActivityView')),
+    ('GET','/workspaces/{id}/tasks','listTasks',None,collection('TaskView')),
+    ('GET','/workspaces/{id}/task-counts','taskCounts',None,ref('TaskCounts')),
+    ('GET','/workspaces/{id}/assignees','taskAssignees',None,dict(collection('Assignee'),maxItems=200)),
+    ('POST','/workspaces/{id}/tasks','createTask','TaskDraft',ref('TaskView')),
+    ('GET','/workspaces/{id}/tasks/{task}','getTask',None,ref('TaskView')),
+    ('PUT','/workspaces/{id}/tasks/{task}','editTask','TaskEdit',ref('TaskView')),
+    ('PATCH','/workspaces/{id}/tasks/{task}','moveTask','TaskMove',ref('TaskView')),
+    ('POST','/workspaces/{id}/search','searchRecords','SearchQuery',dict(collection('SearchGroup'),maxItems=4)),
+    ('POST','/workspaces/{id}/imports','uploadImport',None,ref('ImportView')),
+    ('GET','/workspaces/{id}/imports','listImports',None,dict(collection('ImportView'),maxItems=20)),
+    ('GET','/workspaces/{id}/imports/{job}','getImport',None,ref('ImportView')),
+    ('GET','/workspaces/{id}/imports/{job}/rows','importRows',None,collection('ImportRow')),
+    ('POST','/workspaces/{id}/imports/{job}/check','checkImport','ImportMapping',ref('ImportView')),
+    ('POST','/workspaces/{id}/imports/{job}/start','startImport','ImportStart',ref('ImportView')),
+    ('POST','/workspaces/{id}/imports/{job}/cancel','cancelImport',None,ref('ImportView')),
+    ('POST','/workspaces/{id}/imports/{job}/retry','retryImport',None,ref('ImportView')),
+    ('POST','/workspaces/{id}/exports/{kind}','exportRecords','ExportRequest',None),
+    ('GET','/workspaces/{id}/audit','auditEvents',None,collection('AuditEvent')),
     ('GET','/workspaces/{id}/outreach/{kind}/{record}','outreachHistory',None,collection('OutreachEvent')),
     ('POST','/workspaces/{id}/outreach/{kind}/{record}/opt-out','recordOptOut','OptOut',ref('OutreachStatus')),
     ('POST','/workspaces/{id}/outreach/{kind}/{record}/restore','restoreOutreach','OutreachRestore',ref('OutreachStatus')),
@@ -291,8 +354,24 @@ def parameter(field, location, schema):
 
 for verb, path, action, body, response in routes:
     args = [parameter(p, 'path', record_kind if p=='kind' else uuid) for p in re.findall(r'{(\w+)}', path)]
-    if action in {'members', 'session', 'listTeams', 'listPipelines'} | record_lists:
+    if action in {'members', 'session', 'listTeams', 'listPipelines'}:
         args.append(parameter('after', 'query', uuid))
+    signed_lists = record_lists | {'timeline','listTasks','importRows','auditEvents'}
+    if action in signed_lists:
+        args.append(parameter('after', 'query', dict(text, minLength=80, maxLength=80,
+            description='The X-Next-Cursor value of the previous page. It is valid only for the same person, workspace, list and filters.')))
+    if action in signed_lists - record_lists:
+        args.append(parameter('limit', 'query', {'type':'integer','minimum':1,'maximum':100,'default':50 if action=='auditEvents' else 25}))
+    if action in {'listTasks','taskCounts'}:
+        args.append(parameter('owner','query',dict(text,enum=['MINE','ALL'],default='MINE')))
+    if action == 'listTasks':
+        args.extend([parameter('status','query',dict(text,enum=['OPEN','DONE','CANCELLED','ALL'],default='OPEN')),
+                     parameter('due','query',dict(text,enum=['ALL','OVERDUE','TODAY','UPCOMING'],default='ALL')),
+                     parameter('kind','query',sales_kind), parameter('record','query',uuid)])
+    if action == 'importRows':
+        args.append(dict(parameter('state','query',dict(text,enum=['INVALID','DUPLICATE','REJECTED','VALID','NEW'])),required=True))
+    if action == 'auditEvents':
+        args.append(parameter('area','query',dict(text,enum=['members','leads','contacts','accounts','deals','tasks','access','settings','outreach','data'])))
     if action in record_lists:
         args.extend([
             parameter('state', 'query', dict(text, enum=['ACTIVE','ARCHIVED','ALL'], default='ACTIVE')),
@@ -313,10 +392,21 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'configureWorkspace','recordOptOut','restoreOutreach','changePermission','converse','approveFollowUp','reviewAgent','editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
+        if action not in {'configureWorkspace','editTask','moveTask','searchRecords','checkImport','startImport','exportRecords','recordOptOut','restoreOutreach','changePermission','converse','approveFollowUp','reviewAgent','editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}
+    if action in signed_lists:
+        success['200']['headers'] = {'X-Next-Cursor': {'description':'Present when another page exists.','schema':text}}
+    if action == 'uploadImport':
+        args.extend([parameter('Idempotency-Key','header',uuid), parameter('X-File-Name','header',dict(text,description='Percent-encoded UTF-8 file name.'))])
+        op['requestBody'] = {'required':True,'content':{'text/csv':{'schema':dict(text,description='UTF-8 CSV with a header row, up to 5 MiB, 10,000 rows and 50 columns.')}}}
+    if action == 'exportRecords':
+        success = {'200':{'description':'CSV file with formula-safe cells','content':{'text/csv':{'schema':text}}}}
+    if action == 'editTask':
+        success['204'] = {'description':'Reassigned to someone else. The caller can no longer see the task'}
+    if action in {'uploadImport','addActivity','createTask'}:
+        success = {'201': success['200']}
     if action=='gmailCallback':
         args.extend(dict(parameter(k,'query',text),required=True) for k in ('code','state'))
         success={'303':{'description':'Return to CRM'}}
@@ -393,7 +483,7 @@ for model, schema in schemas.items():
         sys.exit('Wire record drift: '+model)
 content = json.dumps(spec, indent=2)+'\n'
 if '--check' in sys.argv:
-    if output.read_text() != content:
+    if output.read_text(encoding='utf8') != content:
         sys.exit('Regenerate with python3 scripts/contract.py and review the API changes')
 else:
     output.write_text(content, newline="\n")
