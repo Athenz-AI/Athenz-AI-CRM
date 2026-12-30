@@ -2,6 +2,7 @@ package ai.athenz.crm.deals;
 
 import ai.athenz.crm.fields.FieldService;
 import ai.athenz.crm.fields.FieldService.FieldValue;
+import ai.athenz.crm.tenancy.Cursors;
 import ai.athenz.crm.tenancy.WorkspaceService;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import java.math.BigDecimal;
@@ -55,11 +56,13 @@ public class DealService {
     private final JdbcClient db;
     private final WorkspaceService workspaces;
     private final FieldService fields;
+    private final Cursors cursors;
 
-    DealService(JdbcClient db,WorkspaceService workspaces,FieldService fields) {
+    DealService(JdbcClient db,WorkspaceService workspaces,FieldService fields,Cursors cursors) {
         this.db = db;
         this.workspaces = workspaces;
         this.fields = fields;
+        this.cursors = cursors;
     }
 
     private void authorize(Principal user,UUID tenant,UUID requestId,boolean unassigned) {
@@ -70,8 +73,8 @@ public class DealService {
         }
     }
 
-    public List<DealView> list(Principal user,UUID tenant,State state,Ownership ownership,int limit,
-                               UUID after,UUID pipeline,UUID stage) {
+    public Cursors.Page<DealView> list(Principal user,UUID tenant,State state,Ownership ownership,int limit,
+                               String after,UUID pipeline,UUID stage) {
         authorize(user,tenant,null,false);
         if (limit<1 || limit>100) throw invalid();
         Map<String,Object> params = new HashMap<>();
@@ -90,15 +93,16 @@ public class DealService {
             filter += " and d.stage_id=:stage";
             params.put("stage",stage);
         }
-        if (after!=null) {
-            params.put("after",after);
-            OffsetDateTime time = db.sql("select d.created_at from deals d where d.tenant_id=:tenant"+filter+" and d.id=:after")
-                .params(params).query(OffsetDateTime.class).optional().orElseThrow(DealService::missing);
-            params.put("time",time);
+        String scope = cursors.scope(user,tenant,"deals",state,ownership,pipeline,stage);
+        var mark = cursors.read(scope,after);
+        if (mark!=null) {
+            params.put("time",mark.at());
+            params.put("after",mark.id());
             filter += " and (d.created_at,d.id)<(:time,:after)";
         }
-        return db.sql(SELECT+filter+" order by d.created_at desc,d.id desc limit :limit")
-            .params(params).param("limit",limit).query(DealView.class).list();
+        var rows = db.sql(SELECT+filter+" order by d.created_at desc,d.id desc limit :limit")
+            .params(params).param("limit",limit+1).query(DealView.class).list();
+        return cursors.page(scope,rows,limit,row -> new Cursors.Mark(row.createdAt(),row.id()));
     }
 
     private DealView find(UUID tenant,UUID id) {

@@ -28,7 +28,11 @@ final class CustomerData {
     record RecordArchive(Long version) {}
     record CustomerCreated(UUID id) {}
 
+    record ContactCandidate(UUID id,String kind,String name,String detail,String reason) {}
+
     interface View {
+        UUID id();
+        OffsetDateTime createdAt();
         long version();
         OffsetDateTime archivedAt();
         default UUID accountId() { return null; }

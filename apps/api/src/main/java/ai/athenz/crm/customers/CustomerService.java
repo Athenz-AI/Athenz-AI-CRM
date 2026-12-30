@@ -2,6 +2,8 @@ package ai.athenz.crm.customers;
 
 import ai.athenz.crm.fields.FieldService.FieldValue;
 import ai.athenz.crm.fields.FieldService;
+import ai.athenz.crm.leads.CompanyMatch;
+import ai.athenz.crm.tenancy.Cursors;
 import ai.athenz.crm.tenancy.WorkspaceService;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import java.nio.charset.StandardCharsets;
@@ -46,10 +48,12 @@ class CustomerService {
     private final JdbcClient db;
     private final FieldService customFields;
     private final WorkspaceService workspaces;
+    private final Cursors cursors;
 
-    CustomerService(JdbcClient db,WorkspaceService workspaces,FieldService customFields) {
+    CustomerService(JdbcClient db,WorkspaceService workspaces,FieldService customFields,Cursors cursors) {
         this.customFields = customFields;
         this.db = db;
+        this.cursors = cursors;
         this.workspaces = workspaces;
     }
 
@@ -81,8 +85,8 @@ class CustomerService {
         return new CustomerCreated(id);
     }
 
-    public <T extends View> List<T> list(Principal actor,UUID tenant,Kind kind,Class<T> model,State state,
-                                        Ownership ownership,int limit,UUID after) {
+    public <T extends View> Cursors.Page<T> list(Principal actor,UUID tenant,Kind kind,Class<T> model,State state,
+                                        Ownership ownership,int limit,String after) {
         authorize(actor,tenant,false);
         if (limit<1 || limit>100) throw new InvalidCustomer("limit","Enter a page size from 1 to 100.");
         String filter = switch (state) {
@@ -91,17 +95,49 @@ class CustomerService {
             case ALL -> "";
         };
         if (ownership == Ownership.UNASSIGNED) filter += " and owner_id is null";
-        String scope = " from "+kind.table+" where tenant_id=:tenant"+filter;
-        String cursor = "";
-        if (after != null) {
-            db.sql("select 1"+scope+" and id=:after").param("tenant",tenant).param("after",after)
-                .query(Integer.class).optional().orElseThrow(CustomerService::missing);
-            cursor = " and (created_at,id)<(select created_at,id"+scope+" and id=:after)";
+        String scope = cursors.scope(actor,tenant,kind,state,ownership);
+        var mark = cursors.read(scope,after);
+        if (mark != null) filter += " and (created_at,id)<(:at,:after)";
+        var statement = db.sql(kind.selection+filter+" order by created_at desc,id desc limit :limit")
+            .param("tenant",tenant).param("limit",limit+1);
+        if (mark != null) statement.param("at",mark.at()).param("after",mark.id());
+        return cursors.page(scope,statement.query(model).list(),limit,row -> new Cursors.Mark(row.createdAt(),row.id()));
+    }
+
+    /** Possible duplicates of a contact among visible contacts and leads. Signals only, and nothing is changed. */
+    public List<ContactCandidate> candidates(Principal actor,UUID tenant,UUID id) {
+        ContactView contact = detail(actor,tenant,Kind.CONTACT,ContactView.class,id);
+        if (contact.archivedAt()!=null) throw missing();
+        var found = new java.util.ArrayList<>(db.sql("""
+            with me as (select id,email_key,phone_key,account_id from contacts where tenant_id=:tenant and id=:id),
+            company as (select lower(a.name) as key from accounts a join me on a.id=me.account_id where a.tenant_id=:tenant)
+            select * from (
+              select 'contacts' as kind,c.id,c.name,c.email as detail,
+                case when me.email_key<>'' and c.email_key=me.email_key then 'SAME_EMAIL' else 'SAME_PHONE' end as reason,c.created_at
+              from contacts c,me where c.tenant_id=:tenant and c.id<>me.id and c.archived_at is null
+                and ((c.email_key<>'' and c.email_key=me.email_key) or (c.phone_key<>'' and c.phone_key=me.phone_key))
+              union all
+              select 'leads',l.id,l.name,coalesce(nullif(l.email,''),l.company),
+                case when me.email_key<>'' and l.email_key=me.email_key then 'SAME_EMAIL'
+                  when me.phone_key<>'' and l.phone_key=me.phone_key then 'SAME_PHONE' else 'SAME_COMPANY' end,l.created_at
+              from leads l,me where l.tenant_id=:tenant and l.archived_at is null and l.merged_at is null
+                and ((l.email_key<>'' and l.email_key=me.email_key) or (l.phone_key<>'' and l.phone_key=me.phone_key)
+                  or (l.company_key<>'' and l.company_key=(select key from company)))
+                and not exists (select from lead_conversions r where r.tenant_id=l.tenant_id and r.lead_id=l.id and r.contact_id=me.id)
+            ) matches order by case reason when 'SAME_EMAIL' then 0 when 'SAME_PHONE' then 1 else 2 end,created_at desc,id limit 10
+            """).param("tenant",tenant).param("id",id).query(ContactCandidate.class).list());
+        if (contact.accountId()!=null && found.size()<10) {
+            var seen = found.stream().map(ContactCandidate::id).collect(Collectors.toSet());
+            String name = contact.name().toLowerCase(java.util.Locale.ROOT);
+            db.sql("""
+                select 'contacts' as kind,id,name,email as detail,'SIMILAR_NAME' as reason from contacts
+                where tenant_id=? and account_id=? and id<>? and archived_at is null order by created_at desc,id limit 200
+                """).param(tenant).param(contact.accountId()).param(id).query(ContactCandidate.class).list().stream()
+                .filter(other -> !seen.contains(other.id()))
+                .filter(other -> other.name().equalsIgnoreCase(contact.name()) || CompanyMatch.nearby(name,other.name().toLowerCase(java.util.Locale.ROOT)))
+                .limit(10-found.size()).forEach(found::add);
         }
-        var statement = db.sql(kind.selection+filter+cursor+" order by created_at desc,id desc limit :limit")
-            .param("tenant",tenant).param("limit",limit);
-        if (after != null) statement.param("after",after);
-        return statement.query(model).list();
+        return found;
     }
 
     public <T extends View> T detail(Principal actor,UUID tenant,Kind kind,Class<T> model,UUID id) {

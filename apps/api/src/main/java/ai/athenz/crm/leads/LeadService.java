@@ -3,6 +3,7 @@ package ai.athenz.crm.leads;
 import ai.athenz.crm.tenancy.Role;
 import ai.athenz.crm.fields.FieldService.FieldValue;
 import ai.athenz.crm.fields.FieldService;
+import ai.athenz.crm.tenancy.Cursors;
 import ai.athenz.crm.tenancy.WorkspaceService;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import java.nio.charset.StandardCharsets;
@@ -62,10 +63,12 @@ public class LeadService {
     private final JdbcClient db;
     private final FieldService customFields;
     private final WorkspaceService workspaces;
+    private final Cursors cursors;
 
-    LeadService(JdbcClient db,WorkspaceService workspaces,FieldService customFields) {
+    LeadService(JdbcClient db,WorkspaceService workspaces,FieldService customFields,Cursors cursors) {
         this.customFields = customFields;
         this.db = db;
+        this.cursors = cursors;
         this.workspaces = workspaces;
     }
 
@@ -114,7 +117,7 @@ public class LeadService {
         return new LeadCreated(id);
     }
 
-    public List<LeadView> list(Principal user,UUID tenant,UUID after,State state,Ownership ownership,int limit) {
+    public Cursors.Page<LeadView> list(Principal user,UUID tenant,String after,State state,Ownership ownership,int limit) {
         authorize(user,tenant,false);
         if (limit<1 || limit>100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         String filter = " and lead.merged_at is null" + switch (state) {
@@ -123,19 +126,13 @@ public class LeadService {
             case ALL -> "";
         };
         if (ownership==Ownership.UNASSIGNED) filter += " and lead.owner_id is null";
-        String bound = after == null ? "" : ("""
-             and (lead.created_at,lead.id) < (
-               select created_at,id from leads lead where lead.tenant_id=:tenant and lead.id=:after %s
-             )
-            """).formatted(filter);
-        if (after != null) {
-            db.sql("select 1 from leads lead where lead.tenant_id=:tenant and lead.id=:after" + filter)
-                .param("tenant",tenant).param("after",after).query(Integer.class).optional().orElseThrow(LeadService::missing);
-        }
+        String scope = cursors.scope(user,tenant,"leads",state,ownership);
+        var mark = cursors.read(scope,after);
+        String bound = mark == null ? "" : " and (lead.created_at,lead.id)<(:at,:after)";
         var query = db.sql(SELECT_LEADS + filter + bound + " order by lead.created_at desc,lead.id desc limit :size")
-            .param("tenant",tenant).param("size",limit);
-        if (after != null) query.param("after",after);
-        return query.query(LeadView.class).list();
+            .param("tenant",tenant).param("size",limit+1);
+        if (mark != null) query.param("at",mark.at()).param("after",mark.id());
+        return cursors.page(scope,query.query(LeadView.class).list(),limit,row -> new Cursors.Mark(row.createdAt(),row.id()));
     }
 
     public LeadView detail(Principal user,UUID tenant,UUID lead) {

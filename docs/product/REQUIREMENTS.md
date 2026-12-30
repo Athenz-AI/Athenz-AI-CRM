@@ -63,15 +63,15 @@ DEFERRED means scheduled beyond the active gate. BLOCKED means evidence is outst
 |CRM-007 pipelines|M1-007|Configure multiple pipelines|Pipeline, Stage, /v1/pipelines, settings|Validate order, names, probabilities and stage rules, seed synthetic agency stages|M1-ACCEPTANCE.md|TESTED|
 |CRM-006 conversion|M1-008|Qualify and convert|V14, /v1/workspaces/{id}/leads/{lead}/qualification and /conversion, lead card|Concurrent retries yield one account/contact/deal set and history, injected failure rolls back, reject foreign links|M1-ACCEPTANCE.md|TESTED|
 |CRM-007 pipelines|M1-009|Move deal atomically|StageHistory, PATCH /v1/deals/{id}, table and keyboard Kanban|Stale version conflicts, won needs amount, ISO currency and date, lost needs reason, preserve history|M1-ACCEPTANCE.md|TESTED|
-|CRM-008 activities|M1-010|Timeline and activities|Activity, record detail|Log note, call and meeting with actor, timestamp and scoped links|M1-ACCEPTANCE.md|DEFERRED|
-|CRM-008 activities|M1-011|Assigned follow-up|Task, /v1/tasks, queue and Home|Check priority, type, dated action, completion, overdue state and audited reassignment|M1-ACCEPTANCE.md|DEFERRED|
-|CRM-009 import/export|M1-012|CSV mapping and dry run|ImportJob, /v1/imports, preview|Test encoding, limits, mapping, row errors, duplicates and counts before commit|M1-ACCEPTANCE.md|DEFERRED|
-|CRM-003 lead intake|M1-013|Background CSV intake|ImportJob, outbox and inbox, import progress|Process 10k rows, verify provenance and row errors, cancel and retry without duplicate effects|M1-ACCEPTANCE.md|DEFERRED|
-|CRM-009 import/export|M1-014|Policy-limited export|/v1/exports, export action|Verify permitted columns and rows, neutralize spreadsheet formulas and audit each export|M1-ACCEPTANCE.md|DEFERRED|
-|CRM-010 search|M1-015|Scoped lookup|Search indexes, global search and recent views|Search names, email, domain and deal title, check filters, suggestions, counts and empty states|M1-ACCEPTANCE.md|DEFERRED|
-|CRM-018 audit|M1-016|Sales audit coverage|AuditLog, sales transactions|Reconcile conversion, export, merge, assignment and stage events with redacted changes|M1-ACCEPTANCE.md|DEFERRED|
-|CRM-019 API|M1-017|Stable filtered paging|v1 collections, cursors and table controls|Reject forged and foreign cursors, bound page sizes, verify rate limits and stable ordering|M1-ACCEPTANCE.md|DEFERRED|
-|CRM-004 data quality|M1-018|Contact duplicate candidates|Contact normalized indexes and candidate review|Verify shared contact identifiers, exact and near company matches, visibility and preserved originals|M1-ACCEPTANCE.md|DEFERRED|
+|CRM-008 activities|M1-010|Timeline and activities|Activity, record detail|Log note, call and meeting with actor, timestamp and scoped links|PHASE-3-CORE-CRM.md|CODE_READY|
+|CRM-008 activities|M1-011|Assigned follow-up|Task, /v1/tasks, queue and Home|Check priority, type, dated action, completion, overdue state and audited reassignment|PHASE-3-CORE-CRM.md|CODE_READY|
+|CRM-009 import/export|M1-012|CSV mapping and dry run|ImportJob, /v1/imports, preview|Test encoding, limits, mapping, row errors, duplicates and counts before commit|PHASE-3-CORE-CRM.md|CODE_READY|
+|CRM-003 lead intake|M1-013|Background CSV intake|ImportJob, outbox and inbox, import progress|Process 10k rows, verify provenance and row errors, cancel and retry without duplicate effects|PHASE-3-CORE-CRM.md|CODE_READY|
+|CRM-009 import/export|M1-014|Policy-limited export|/v1/exports, export action|Verify permitted columns and rows, neutralize spreadsheet formulas and audit each export|PHASE-3-CORE-CRM.md|CODE_READY|
+|CRM-010 search|M1-015|Scoped lookup|Search indexes, global search and recent views|Search names, email, domain and deal title, check filters, suggestions, counts and empty states|PHASE-3-CORE-CRM.md|CODE_READY|
+|CRM-018 audit|M1-016|Sales audit coverage|AuditLog, sales transactions|Reconcile conversion, export, merge, assignment and stage events with redacted changes|PHASE-3-CORE-CRM.md|CODE_READY|
+|CRM-019 API|M1-017|Stable filtered paging|v1 collections, cursors and table controls|Reject forged and foreign cursors, bound page sizes, verify rate limits and stable ordering|PHASE-3-CORE-CRM.md|CODE_READY|
+|CRM-004 data quality|M1-018|Contact duplicate candidates|Contact normalized indexes and candidate review|Verify shared contact identifiers, exact and near company matches, visibility and preserved originals|PHASE-3-CORE-CRM.md|CODE_READY|
 
 ## M2
 

@@ -1,11 +1,11 @@
 package ai.athenz.crm.leads;
 
-final class CompanyMatch {
+public final class CompanyMatch {
     private CompanyMatch() {}
 
     // A single insertion, deletion, substitution, or adjacent transposition.
     // The SQL caller narrows the candidate set by company prefix and tenant.
-    static boolean nearby(String original,String candidate) {
+    public static boolean nearby(String original,String candidate) {
         int[] first = original.codePoints().toArray();
         int[] second = candidate.codePoints().toArray();
         if (Math.min(first.length,second.length)<6 || Math.abs(first.length-second.length)>1) return false;

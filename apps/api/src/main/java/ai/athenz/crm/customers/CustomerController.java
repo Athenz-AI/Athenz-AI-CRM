@@ -32,8 +32,8 @@ class CustomerController {
                                    @RequestParam(defaultValue="ACTIVE") State state,
                                    @RequestParam(defaultValue="ALL") Ownership ownership,
                                    @RequestParam(defaultValue="25") int limit,
-                                   @RequestParam(required=false) UUID after) {
-        return service.list(Principal.from(user),id,ACCOUNT,AccountView.class,state,ownership,limit,after);
+                                   @RequestParam(required=false) String after,jakarta.servlet.http.HttpServletResponse response) {
+        return service.list(Principal.from(user),id,ACCOUNT,AccountView.class,state,ownership,limit,after).send(response);
     }
 
     @GetMapping("/workspaces/{id}/accounts/{record}")
@@ -66,8 +66,8 @@ class CustomerController {
                                    @RequestParam(defaultValue="ACTIVE") State state,
                                    @RequestParam(defaultValue="ALL") Ownership ownership,
                                    @RequestParam(defaultValue="25") int limit,
-                                   @RequestParam(required=false) UUID after) {
-        return service.list(Principal.from(user),id,CONTACT,ContactView.class,state,ownership,limit,after);
+                                   @RequestParam(required=false) String after,jakarta.servlet.http.HttpServletResponse response) {
+        return service.list(Principal.from(user),id,CONTACT,ContactView.class,state,ownership,limit,after).send(response);
     }
 
     @GetMapping("/workspaces/{id}/contacts/{record}")
@@ -85,6 +85,11 @@ class CustomerController {
     ContactView archiveContact(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID record,
                                @RequestBody RecordArchive draft,@RequestAttribute UUID requestId) {
         return service.archive(Principal.from(user),id,CONTACT,ContactView.class,record,draft.version(),requestId);
+    }
+
+    @GetMapping("/workspaces/{id}/contacts/{record}/candidates")
+    List<ContactCandidate> contactCandidates(@AuthenticationPrincipal OidcUser user,@PathVariable UUID id,@PathVariable UUID record) {
+        return service.candidates(Principal.from(user),id,record);
     }
 
     record CustomerError(String code,String message,UUID request_id,String field) {}

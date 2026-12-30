@@ -56,15 +56,16 @@ public class HttpBoundary extends OncePerRequestFilter {
                 + "frame-ancestors 'none'; form-action 'self'");
         // The tunnel ends TLS, so the application never sees HTTPS and must send this itself.
         if (strictTransport) res.setHeader("Strict-Transport-Security", "max-age=31536000");
+        String path = req.getRequestURI();
         MDC.put("request_id",requestId.toString());
         try {
             if (req.getRequestURI().startsWith("/v1/") &&
-                    (req.getContentLengthLong() > (req.getRequestURI().matches("/v1/workspaces/[0-9a-f-]{36}/agents/[0-9a-f-]{36}/[0-9a-f-]{36}/conversation") ? 650000 : 16384) || req.getHeader("Transfer-Encoding") != null)) {
+                    (req.getContentLengthLong() > (req.getRequestURI().matches("/v1/workspaces/[0-9a-f-]{36}/agents/[0-9a-f-]{36}/[0-9a-f-]{36}/conversation") ? 650000
+                        : "POST".equals(req.getMethod()) && path.matches("/v1/workspaces/[0-9a-f-]{36}/imports") ? 5_242_880 : 16384) || req.getHeader("Transfer-Encoding") != null)) {
                 error(req,res,413);
                 return;
             }
             HttpSession session = req.getSession(false);
-            String path = req.getRequestURI();
             boolean signIn = path.startsWith("/oauth2/") || path.startsWith("/login");
             if ((signIn || (session == null && path.startsWith("/v1/"))) && !addresses.allow(req,clock.millis()/60000)) {
                 res.setHeader("Retry-After","60");

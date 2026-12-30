@@ -10,7 +10,6 @@ import {
 	type ConversionDraft,
 	type ConversionView,
 	type Lead,
-	recordPageSize,
 	type Session,
 } from "./api";
 import { useNewRecordFields } from "./Fields";
@@ -293,8 +292,7 @@ export function useCustomerPicker(workspace: string, session: Session) {
 				{ state: "ACTIVE", ownership: "ALL", after: pageParam },
 				signal,
 			),
-		getNextPageParam: (page) =>
-			page.length === recordPageSize ? page.at(-1)?.id : undefined,
+		getNextPageParam: (page) => page.next,
 	});
 	const contacts = useInfiniteQuery({
 		queryKey: ["contacts", workspace, session.email, "picker"],
@@ -305,8 +303,7 @@ export function useCustomerPicker(workspace: string, session: Session) {
 				{ state: "ACTIVE", ownership: "ALL", after: pageParam },
 				signal,
 			),
-		getNextPageParam: (page) =>
-			page.length === recordPageSize ? page.at(-1)?.id : undefined,
+		getNextPageParam: (page) => page.next,
 		enabled: !!accountId,
 	});
 	const linked =
