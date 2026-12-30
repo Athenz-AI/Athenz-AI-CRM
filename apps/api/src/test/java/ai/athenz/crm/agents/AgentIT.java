@@ -178,6 +178,89 @@ class AgentIT {
         write(owner,post(call),"{\"mode\":\"VOICE\",\"decision\":\"REJECTED\",\"draft\":\"\"}").andExpect(status().isOk());
         write(owner,post(call+"/voice"),"").andExpect(status().isConflict());
     }
+    private String outreachLead(String channel,String email,String phone,String followUp) throws Exception {
+        String fields=read(owner,root+"/fields/leads").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        java.util.List<String> known=JsonPath.read(fields,"$[?(@.name=='Next follow-up')].id");
+        String field=known.isEmpty()?create(owner,"fields/leads","""
+            {"name":"Next follow-up","type":"DATE","required":false,"options":[]}
+            """).toString():known.getFirst();
+        String values=followUp==null?"":"{\"fieldId\":\"%s\",\"version\":1,\"value\":\"%s\"}".formatted(field,followUp);
+        return root+"/agents/"+create(owner,"leads","""
+            {"source":"EVENT","channel":"%s","provenance":"Synthetic","permissionBasis":"CONSENT_RECORDED",
+             "name":"Example","company":"","email":"%s","phone":"%s","domain":"","customFields":[%s]}
+            """.formatted(channel,email,phone,values));
+    }
+    // Conflicts share one status, so establish whether the duplicate rule could be the cause.
+    private String duplicate(String path,boolean expected) throws Exception {
+        read(owner,path.replace("/agents/","/leads/")).andExpect(jsonPath("$.possibleDuplicate").value(expected));
+        return path;
+    }
+    private ResultActions submit(String path,String mode) throws Exception {
+        return write(owner,post(path).header("Idempotency-Key",randomUUID()),DRAFT.replace("ENQUIRY",mode));
+    }
+
+    @Test void consentAloneDoesNotMakeOutreachDueOrDeliverable() throws Exception {
+        String due="2020-01-01";
+        String ready=outreachLead("PHONE","ready@example.test","+12025550101",due);
+        submit(ready,"EMAIL").andExpect(status().isOk());
+        submit(ready,"VOICE").andExpect(status().isOk());
+        for(String followUp:new String[]{null,"2999-01-01"}) {
+            String early=outreachLead("PHONE","early"+followUp+"@example.test",followUp==null?"+12025550102":"+12025550103",followUp);
+            duplicate(early,false);
+            for(String mode:new String[]{"EMAIL","VOICE"}) submit(early,mode).andExpect(status().isConflict());
+        }
+        submit(duplicate(outreachLead("PHONE","","+12025550104",due),false),"EMAIL").andExpect(status().isConflict());
+        submit(duplicate(outreachLead("EMAIL","mail@example.test","+12025550105",due),false),"VOICE").andExpect(status().isConflict());
+        submit(duplicate(outreachLead("PHONE","nophone@example.test","",due),false),"VOICE").andExpect(status().isConflict());
+        String copy=outreachLead("PHONE","ready@example.test","+12025550106",due);
+        submit(duplicate(copy,true),"EMAIL").andExpect(status().isConflict());
+    }
+
+    @Test void malformedRequestsAndReviewsLeaveTheRunUnchanged() throws Exception {
+        String path=lead();
+        for(String invalid:new String[]{
+            DRAFT.replace("\"ENQUIRY\"","null"),DRAFT.replace(":1,",":0,"),DRAFT.replace(":1,",":null,"),
+            DRAFT.replace("60","null"),DRAFT.replace("60","10081")
+        }) write(owner,post(path).header("Idempotency-Key",randomUUID()),invalid).andExpect(status().isBadRequest());
+        UUID key=randomUUID();
+        String queued=write(owner,post(path).header("Idempotency-Key",key),DRAFT).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        write(owner,post(path).header("Idempotency-Key",key),DRAFT.replace(":1,",":2,")).andExpect(status().isConflict());
+        String run=path+"/"+JsonPath.read(queued,"$.id");
+        String review="{\"mode\":\"ENQUIRY\",\"decision\":\"REJECTED\",\"draft\":\"\"}";
+        for(String invalid:new String[]{
+            review.replace("\"REJECTED\"","null"),review.replace("\"\"","null"),review.replace("REJECTED","SENT"),
+            review.replace("\"\"","\""+"a".repeat(3001)+"\"")
+        }) write(owner,post(run),invalid).andExpect(status().isBadRequest());
+        write(owner,post(run),review).andExpect(status().isConflict());
+        read(owner,path+"?mode=ENQUIRY").andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].status").value("QUEUED")).andExpect(jsonPath("$[0].revision").value(""));
+    }
+
+    @Test void cancellationDuringGenerationDiscardsTheLateDraft() throws Exception {
+        String path=lead();
+        when(model.generate(anyString(),anyMap())).thenAnswer(call->{
+            String active=read(owner,path+"?mode=ENQUIRY").andExpect(jsonPath("$[0].status").value("RUNNING"))
+                .andReturn().getResponse().getContentAsString();
+            write(owner,post(path+"/"+JsonPath.read(active,"$[0].id")),
+                "{\"mode\":\"ENQUIRY\",\"decision\":\"CANCELLED\",\"draft\":\"\"}").andExpect(status().isOk());
+            return new LocalModel.Output("Late draft",10);
+        });
+        String cancelled=run(path,"ENQUIRY",1,"CANCELLED");
+        // A second run proves the dispatcher finished with the first one before the final check.
+        reset(model);
+        when(model.generate(anyString(),anyMap())).thenReturn(new LocalModel.Output("New draft",10));
+        run(path,"ENQUIRY",1,"REVIEW");
+        String id=cancelled.substring(cancelled.lastIndexOf('/')+1);
+        read(owner,path+"?mode=ENQUIRY").andExpect(jsonPath("$[?(@.id=='"+id+"')].status").value("CANCELLED"))
+            .andExpect(jsonPath("$[?(@.id=='"+id+"')].draft").value(""));
+    }
+
+    @Test void activeRunsAreCappedPerMember() throws Exception {
+        for(int i=0;i<6;i++) submit(outreachLead("PHONE","cap"+i+"@example.test","",null),"ENQUIRY").andExpect(status().isOk());
+        submit(outreachLead("PHONE","cap6@example.test","",null),"ENQUIRY").andExpect(status().isTooManyRequests());
+    }
+
     @Test void dealScopeFollowsCommercialAndDeliveryStage() throws Exception {
         UUID account=create(owner,"accounts","{\"name\":\"Studio\"}");
         UUID contact=create(owner,"contacts","{\"name\":\"Sam\",\"provenance\":\"Test\",\"accountId\":\""+account+"\"}");

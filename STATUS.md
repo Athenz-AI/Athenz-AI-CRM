@@ -1,4 +1,20 @@
-# Engineering handoff · 28 December 2026
+# Engineering handoff · 30 December 2026
+
+**PHASE 0 · BLOCKED.** `994a137` fails hosted CI on branch coverage (74.41%, required 75%). Tests on branch `prod/phase-0-baseline` raise it to 75.95%. A full `make release` on that branch is outstanding. See the [baseline audit](docs/audits/PHASE-0-BASELINE.md) and the [production order](docs/architecture/ADR/0015-production-order.md). Phase 1 has not started.
+
+## Founder actions
+
+None of these is complete.
+
+- Repository visibility and access. The repository is currently public and `main` is unprotected.
+- Domain, hosting, budget and cloud accounts
+- Production secrets and MFA enrolment
+- Google Cloud consent screen and any required verification
+- Privacy policy, terms and legal review
+- Independent security review
+- Final production approval for one named commit and environment
+
+## Earlier checkpoints
 
 **LIVE-VOICE** · Local calls use neural speech and a smaller live model when installed. Busy responses retry automatically. The host can test the agent privately with a desktop or phone microphone. With guest permission, the host can enable spoken English replies for approved calls, interrupt playback and resume human conversation. See [checks](docs/audits/LIVE-VOICE.md).
 
@@ -109,7 +125,7 @@ The active checkout stays at `/mnt/D/Athenz AI CRM`. Local Maven, npm, Chromium 
 
 At `4f892a3`, local `make verify-milestone` passed 44 tests with zero skips on the relocated database. The copy preserved 10 workspaces, 18 memberships and 28 audit rows at migration time. PostgreSQL on this NTFS3 mount warned that some files from the dropped disposable database remained in its old directory. The application database, runtime access and browser journey passed. See `.local/storage-verify.log`.
 
-The repository has a private GitHub origin. Fetch uses the supplied HTTPS URL and push uses the workstation's authorized GitHub SSH credentials. The HTTPS OAuth token lacks the workflow scope. New commits use PRABHUSIDDARTH's GitHub no-reply email and the Codex co-author trailer. Existing commit IDs are preserved for evidence.
+The repository was recorded here as private. On 30 December 2026 it was publicly readable. Fetch uses the supplied HTTPS URL and push uses the workstation's authorized GitHub SSH credentials. The HTTPS OAuth token lacks the workflow scope. New commits use PRABHUSIDDARTH's GitHub no-reply email and the Codex co-author trailer. Existing commit IDs are preserved for evidence.
 
 [Hosted M0 run](https://github.com/PS-TECH-Solution/Athenz-AI-CRM/actions/runs/52140292065) was dispatched for `4f892a34b6ab2bbfad2606ff713c9ff8cd250a35`.
 
