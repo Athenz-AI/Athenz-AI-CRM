@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { api, type SalesKind, type Session, type Workspace } from "./api";
-import { RecordError } from "./RecordControls";
+import { focusFirst, RecordError, useOpener } from "./RecordControls";
 import { nouns, TaskList } from "./Tasks";
 
 const types = { NOTE: "Note", CALL: "Call", MEETING: "Meeting" };
@@ -45,6 +45,7 @@ export function RecordHistory(props: Props) {
 
 export function History({ workspace, session, kind, record }: Props) {
 	const [logging, setLogging] = useState(false);
+	const opener = useOpener(logging);
 	const rows = useInfiniteQuery({
 		queryKey: ["timeline", workspace.id, session.email, kind, record],
 		initialPageParam: undefined as string | undefined,
@@ -77,7 +78,7 @@ export function History({ workspace, session, kind, record }: Props) {
 					/>
 				) : (
 					<div className="record-actions">
-						<button type="button" onClick={() => setLogging(true)}>
+						<button type="button" ref={opener} onClick={() => setLogging(true)}>
 							Log activity
 						</button>
 					</div>
@@ -153,6 +154,7 @@ function LogForm({
 	});
 	return (
 		<form
+			ref={focusFirst}
 			className="lead-form"
 			aria-labelledby={heading}
 			onSubmit={(event) => {

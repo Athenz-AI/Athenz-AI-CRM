@@ -136,6 +136,32 @@ start moment || die 'point-in-time cluster did not start'
 for _ in {1..240}; do [[ $(sql 55434 postgres -c 'select pg_is_in_recovery()') == f ]] && break; sleep 0.25; done
 [[ $(present 55434 before) == 1 && $(present 55434 after) == 0 ]] || die 'point-in-time recovery'
 
+# Privacy replay: erase one person, opt another out and close a workspace on the newest copy, then apply its ledger to the
+# older point-in-time copy, which still holds all three.
+read -r t who person < <(sql 55433 crm -F ' ' -c "select l.tenant_id,m.actor,l.id from leads l join members m on m.tenant_id=l.tenant_id and m.role='OWNER' and m.status='ACTIVE'
+  where l.erased_at is null and l.merged_at is null and l.email_key<>'' order by l.id limit 1")
+read -r t2 who2 refused < <(sql 55433 crm -F ' ' -c "select l.tenant_id,m.actor,l.id from leads l join members m on m.tenant_id=l.tenant_id and m.role='OWNER' and m.status='ACTIVE'
+  where l.tenant_id<>'$t' and l.merged_at is null and l.email_key<>'' and not exists (select from outreach_suppressions s where s.tenant_id=l.tenant_id) order by l.id limit 1")
+read -r t3 who3 < <(sql 55433 crm -F ' ' -c "select m.tenant_id,m.actor from members m where m.role='OWNER' and m.status='ACTIVE' and m.tenant_id not in ('$t','$t2') and exists (select from leads l where l.tenant_id=m.tenant_id) order by 1 limit 1")
+address=$(sql 55434 crm -c "select email_key from leads where id='$person'")
+sql 55433 crm >/dev/null <<SQL
+begin; select set_config('crm.tenant','$t',true),set_config('crm.actor','$who',true),set_config('crm.request',gen_random_uuid()::text,true); select erase_person('leads','$person'); commit;
+begin; select set_config('crm.tenant','$t2',true),set_config('crm.actor','$who2',true),set_config('crm.request',gen_random_uuid()::text,true);
+insert into outreach_events(tenant_id,operation,lead_id,channel,reason,actor,request_id) values ('$t2','OPTED_OUT','$refused','EMAIL','Drill','$who2',gen_random_uuid()); commit;
+begin; select set_config('crm.tenant','$t3',true),set_config('crm.actor','$who3',true),set_config('crm.request',gen_random_uuid()::text,true); select purge_workspace('$t3',now()); commit;
+SQL
+PGPASSWORD=$admin PGPORT=55433 PGUSER=postgres scripts/privacy-ledger.sh save "$work/ledgers"
+PGPASSWORD=$admin PGPORT=55433 PGUSER=postgres scripts/privacy-ledger.sh save "$work/ledgers" | grep -q LEDGER_CURRENT || die 'an unchanged ledger was written again'
+ledger=$(find "$work/ledgers" -name '*.jsonl' | sort | tail -1)
+if grep -qF "$address" "$ledger"; then die 'the ledger contains an address'; fi
+[[ $(sql 55434 crm -c "select count(*) from leads where id='$person' and erased_at is null") == 1 ]] || die 'the older copy should still hold the person'
+PGPASSWORD=$admin PGPORT=55434 PGUSER=postgres scripts/privacy-ledger.sh replay "$ledger"
+[[ $(sql 55434 crm -c "select name from leads where id='$person'") == 'Erased person' ]] || die 'the erasure was not reapplied'
+[[ $(sql 55434 crm -c "select count(*) from workspaces where tenant_id='$t3'") == 0 ]] || die 'the closed workspace came back'
+[[ $(sql 55434 crm -c "select set_config('crm.tenant','$t2',false)" -c "select outreach_blocked('leads','$refused')" | tail -1) == t ]] || die 'the opt-out was not reapplied'
+PGPASSWORD=$admin PGPORT=55434 PGUSER=postgres scripts/privacy-ledger.sh replay "$ledger" | grep -q 'applied=0' || die 'a second replay changed something'
+say 'Erasures, opt-outs and workspace closures were reapplied to an older copy'
+
 # Failures must be loud: damaged data, damaged WAL, a missing chunk, a wrong key and an existing target.
 refused() { if scripts/restore.sh "$id" "$work/damaged" 55435 >/dev/null 2>&1; then die "$1 was accepted"; fi; rm -rf "$work/damaged"; }
 flip() { python3 -c 'import sys; p=sys.argv[1]; d=bytearray(open(p,"rb").read()); d[len(d)//2]^=1; open(p,"wb").write(d)' "$1"; }

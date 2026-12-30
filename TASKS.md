@@ -110,11 +110,11 @@ See [M0 acceptance](docs/audits/M0-ACCEPTANCE.md) for the code, tests and failur
 |M2-004|CRM-012|P0|003|Approve locked versions|Preserve expiry and evidence, prevent submitted edits, require explicit or verified acceptance|False acceptance|NOT_STARTED|
 |M2-005|CRM-012|P0|002,004|Produce authorized PDF|Compare rendered lines and totals with snapshot, reject wrong tenant and expired link|Incorrect document|NOT_STARTED|
 |M2-006|CRM-013|P0|004|Won event consumer|Crash, retry and reopen produce one scope, contacts, price, risks, owner, dates and task set, expose failure and explicit correction|Duplicate delivery|NOT_STARTED|
-|M2-007|CRM-014|P0|006|Scoped measures|Reconcile open stage totals, close-date wins, source, conversion, win rate, stale deals and overdue tasks by timezone, archive and currency|Inflated metrics|NOT_STARTED|
-|M2-008|CRM-015|P0|-|Purpose and channel policy|Deny on missing permission, opt-out and stale authorization, verify revocation history|Unauthorized contact|NOT_STARTED|
+|M2-007|CRM-014|P0|006|Scoped measures|Reconcile open stage totals, close-date wins, source, conversion, win rate, stale deals and overdue tasks by timezone, archive and currency|Inflated metrics|CODE_READY|
+|M2-008|CRM-015|P0|-|Purpose and channel policy|Deny on missing permission, opt-out and stale authorization, verify revocation history|Unauthorized contact|CODE_READY|
 |M2-009|CRM-015|P0|008|Manual communications|Distinguish manually logged activity from delivery, restrict body access and expose disconnected state|False delivery|NOT_STARTED|
-|M2-010|CRM-015|P0|008|Privacy requests|Authorize export and erasure, minimize retained audit data and document backup expiry|Over-retention|NOT_STARTED|
-|M2-011|CRM-018|P0|010|Audit review|Verify role and privacy changes, deny cross-tenant admin access and body leakage|Operator overreach|NOT_STARTED|
+|M2-010|CRM-015|P0|008|Privacy requests|Authorize export and erasure, minimize retained audit data and document backup expiry|Over-retention|CODE_READY|
+|M2-011|CRM-018|P0|010|Audit review|Verify role and privacy changes, deny cross-tenant admin access and body leakage|Operator overreach|CODE_READY|
 |M2-012|CRM-019|P0|005,011|API access scopes|Check rotation, expiry, least privilege, contract compatibility and rate limits|Credential misuse|NOT_STARTED|
 
 ## M3

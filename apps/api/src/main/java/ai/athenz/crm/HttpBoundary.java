@@ -35,10 +35,14 @@ public class HttpBoundary extends OncePerRequestFilter {
     public static void error(HttpServletRequest req, HttpServletResponse res, int status) throws IOException {
         HttpStatus code = HttpStatus.resolve(status);
         if (code == null) code = HttpStatus.INTERNAL_SERVER_ERROR;
+        error(req,res,status,code.name(),code.getReasonPhrase());
+    }
+
+    /** Callers pass fixed text only. Never request input. */
+    static void error(HttpServletRequest req, HttpServletResponse res, int status, String code, String message) throws IOException {
         res.setStatus(status);
         res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        res.getWriter().printf("{\"code\":\"%s\",\"message\":\"%s\",\"request_id\":\"%s\"}",
-                code.name(), code.getReasonPhrase(), req.getAttribute("requestId"));
+        res.getWriter().printf("{\"code\":\"%s\",\"message\":\"%s\",\"request_id\":\"%s\"}",code,message,req.getAttribute("requestId"));
     }
 
     @Override

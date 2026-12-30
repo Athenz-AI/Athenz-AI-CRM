@@ -50,6 +50,8 @@ const workspace = entry.extend({
 	name: z.string(),
 	role,
 	timeZone: z.string(),
+	retentionMonths: z.int().nullable(),
+	closesAt: z.iso.datetime({ offset: true }).nullable(),
 	version: z.int().positive(),
 });
 const features = z.object({
@@ -278,7 +280,9 @@ async function send(path: string, init: RequestInit) {
 					validation.data.code,
 				)
 				? validation.data
-				: undefined,
+				: issue.data?.code === "LIMIT_REACHED"
+					? { field: "", message: issue.data.message }
+					: undefined,
 			(response.status === 401 || response.status === 403) &&
 				response.headers.get("X-CRM-Google-Login") === "enabled",
 		);
@@ -472,7 +476,7 @@ const importJob = entry.extend({
 	optedOut: z.int(),
 	imported: z.int(),
 	rejected: z.int(),
-	failure: z.enum(["", "ACCESS_LOST", "TIMED_OUT"]),
+	failure: z.enum(["", "ACCESS_LOST", "TIMED_OUT", "LIMIT_REACHED"]),
 	createdAt: timestamp,
 	finishedAt: timestamp.nullable(),
 	version: z.int().positive(),
@@ -494,6 +498,44 @@ const auditEvent = entry.extend({
 	changedFields: z.array(z.string()),
 	detail: z.string(),
 	requestId: z.uuid().nullable(),
+});
+const workspaceUse = z.object({
+	records: z.int(),
+	recordLimit: z.int(),
+	members: z.int(),
+	memberLimit: z.int(),
+});
+const stageTotal = z.object({
+	pipeline: z.string(),
+	stage: z.string(),
+	deals: z.int(),
+});
+const revenue = z.object({
+	currency: z.string(),
+	amount: z.string(),
+	deals: z.int(),
+});
+const sourceTotal = z.object({
+	source: z.string(),
+	leads: z.int(),
+	converted: z.int(),
+});
+const staleDeal = entry.extend({
+	title: z.string(),
+	stage: z.string(),
+	lastActivity: z.iso.date(),
+});
+const dashboard = z.object({
+	from: z.iso.date(),
+	to: z.iso.date(),
+	open: z.array(stageTotal),
+	won: z.array(revenue),
+	wonDeals: z.int(),
+	lostDeals: z.int(),
+	sources: z.array(sourceTotal),
+	overdueTasks: z.int(),
+	staleDeals: z.int(),
+	stale: z.array(staleDeal),
 });
 /** One page of a list. `next` is the signed position of the following page. */
 export type Paged<T> = T[] & { next?: string };
@@ -905,6 +947,53 @@ export const api = {
 	) => updateRecord(`/v1/workspaces/${id}`, workspace, "PATCH", body, csrf),
 	lead: (id: string, record: string, signal: AbortSignal) =>
 		request(`/v1/workspaces/${id}/leads/${record}`, lead, { signal }),
+	dashboard: (id: string, days: number, signal: AbortSignal) =>
+		request(`/v1/workspaces/${id}/dashboard?days=${days}`, dashboard, {
+			signal,
+		}),
+	workspaceUse: (id: string, signal: AbortSignal) =>
+		request(`/v1/workspaces/${id}/usage`, workspaceUse, { signal }),
+	erasePerson: (id: string, kind: OutreachKind, record: string, csrf: string) =>
+		updateRecord(
+			`/v1/workspaces/${id}/erasures/${kind}/${record}`,
+			z.undefined(),
+			"POST",
+			{ confirmation: "ERASE" },
+			csrf,
+		),
+	setRetention: (
+		id: string,
+		body: { version: number; months: number | null },
+		csrf: string,
+	) =>
+		updateRecord(
+			`/v1/workspaces/${id}/retention`,
+			workspace,
+			"PUT",
+			body,
+			csrf,
+		),
+	closeWorkspace: (
+		id: string,
+		body: { version: number; confirmation: string },
+		csrf: string,
+	) =>
+		updateRecord(`/v1/workspaces/${id}/closure`, workspace, "POST", body, csrf),
+	cancelClosure: (id: string, version: number, csrf: string) =>
+		updateRecord(
+			`/v1/workspaces/${id}/closure/cancel`,
+			workspace,
+			"POST",
+			{ version },
+			csrf,
+		),
+	exportWorkspace: async (id: string, csrf: string) =>
+		(
+			await send(`/v1/workspaces/${id}/archive`, {
+				method: "POST",
+				headers: { "X-CSRF-TOKEN": csrf },
+			})
+		).blob(),
 	contactCandidates: (id: string, record: string, signal: AbortSignal) =>
 		request(
 			`/v1/workspaces/${id}/contacts/${record}/candidates`,
@@ -1213,6 +1302,12 @@ export const wireSchemas = {
 	VoiceAnswer: voiceAnswer,
 	OutreachStatus: outreachStatus,
 	ContactCandidate: contactCandidate,
+	Dashboard: dashboard,
+	StageTotal: stageTotal,
+	Revenue: revenue,
+	SourceTotal: sourceTotal,
+	StaleDeal: staleDeal,
+	WorkspaceUse: workspaceUse,
 	ActivityView: activity,
 	TaskView: task,
 	Assignee: assignee,

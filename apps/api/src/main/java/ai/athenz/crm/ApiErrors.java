@@ -10,8 +10,19 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 class ApiErrors {
+    /** The database raises SQLSTATE 54000 when a workspace limit is exceeded. */
+    private static boolean limitReached(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause())
+            if (cause instanceof java.sql.SQLException sql && "54000".equals(sql.getSQLState())) return true;
+        return false;
+    }
+
     @ExceptionHandler(Exception.class)
     void handle(Exception e, HttpServletRequest req, HttpServletResponse res) throws IOException {
+        if (limitReached(e)) {
+            HttpBoundary.error(req,res,409,"LIMIT_REACHED","This workspace has reached its limit. Ask your provider to raise it.");
+            return;
+        }
         int status = switch (e) {
             case DuplicateKeyException ignored -> 409;
             case org.springframework.http.converter.HttpMessageNotReadableException ignored -> 400;

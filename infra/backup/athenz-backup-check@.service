@@ -11,6 +11,9 @@ Group=postgres
 EnvironmentFile=/etc/athenz/backup-%i.env
 ExecStart=/opt/athenz/scripts/backup.sh ship
 ExecStart=/opt/athenz/scripts/backup.sh check
+# The privacy ledger needs the administrator, over the local socket. It runs last so that a fault in it raises an alert
+# without holding up backups. A new ledger file leaves the host with the next copy.
+ExecStart=/usr/bin/env -u PGHOST -u PGPASSWORD PGUSER=postgres CRM_DATABASE=%i /opt/athenz/scripts/privacy-ledger.sh save /var/backups/athenz/%i/privacy-ledger
 TimeoutStartSec=9min
 UMask=0077
 NoNewPrivileges=true

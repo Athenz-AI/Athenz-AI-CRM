@@ -13,6 +13,7 @@ import {
 	Crown,
 	Ellipsis,
 	GitBranch,
+	House,
 	Info,
 	KeyRound,
 	ListTodo,
@@ -48,8 +49,10 @@ import { Customers } from "./Customers";
 import { AuditLog } from "./DataTools";
 import { Deals } from "./Deals";
 import { RecordFields } from "./Fields";
+import { Home } from "./Home";
 import { Leads } from "./Leads";
 import { Pipelines } from "./Pipelines";
+import { ClosureNotice, WorkspaceData } from "./Privacy";
 import { RecordSearch } from "./RecordSearch";
 import { Tasks } from "./Tasks";
 import { useRowMotion } from "./useRowMotion";
@@ -71,7 +74,7 @@ function Message({ error }: { error: Error | null }) {
 	return error ? (
 		<p role="alert">
 			{error instanceof ApiError
-				? error.message
+				? (error.detail?.message ?? error.message)
 				: "Unable to reach the server. Refresh before trying again."}
 		</p>
 	) : null;
@@ -540,6 +543,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 						key={workspace.id}
 						onSelect={chooseWorkspace}
 						activeView={activeView}
+						onOpen={setView}
 						account={
 							<AccountMenu
 								session={session}
@@ -664,6 +668,7 @@ function Dashboard({ session, pages }: { session: Session; pages: Pages }) {
 	);
 }
 const workspaceViews = [
+	{ id: "home", label: "Home", icon: House },
 	{ id: "tasks", label: "Tasks", icon: ListTodo },
 	{ id: "leads", label: "Leads", icon: ScanLine },
 	{ id: "accounts", label: "Accounts", icon: Building2 },
@@ -907,7 +912,12 @@ function Overview({
 	workspace,
 	onSelect,
 	activeView,
-}: WorkspaceProps & { activeView: View; account: ReactNode }) {
+	onOpen,
+}: WorkspaceProps & {
+	activeView: View;
+	account: ReactNode;
+	onOpen: (view: View) => void;
+}) {
 	const [copy, setCopy] = useState("");
 	useEffect(() => {
 		if (copy !== "Copied") return;
@@ -972,7 +982,15 @@ function Overview({
 						</div>
 					</div>
 				)}
-				{activeView === "tasks" ? (
+				<ClosureNotice workspace={workspace} />
+				{activeView === "home" ? (
+					<Home
+						workspace={workspace}
+						session={session}
+						key={workspace.id}
+						onOpen={onOpen}
+					/>
+				) : activeView === "tasks" ? (
 					<Tasks workspace={workspace} session={session} key={workspace.id} />
 				) : activeView === "agents" ? (
 					<Agents workspace={workspace} session={session} key={workspace.id} />
@@ -1017,6 +1035,11 @@ function Overview({
 							workspace={workspace}
 							session={session}
 							grants={grants}
+						/>
+						<WorkspaceData
+							key={`data:${workspace.id}`}
+							workspace={workspace}
+							session={session}
 						/>
 						<AuditLog workspace={workspace} session={session} />
 					</>

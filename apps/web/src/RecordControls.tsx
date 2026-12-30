@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Archive, Inbox, Search, SearchX } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, type Paged, type RecordFilters } from "./api";
 import { useRowMotion } from "./useRowMotion";
 
@@ -177,6 +177,24 @@ export function RecordPager({
 			)}
 		</div>
 	);
+}
+
+/** Moves the keyboard into a form that has just replaced the button that opened it. */
+export function focusFirst(form: HTMLElement | null) {
+	form
+		?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea")
+		?.focus();
+}
+
+/** Gives the keyboard back to the opening button when its form closes. */
+export function useOpener(open: boolean) {
+	const button = useRef<HTMLButtonElement>(null);
+	const wasOpen = useRef(false);
+	useEffect(() => {
+		if (wasOpen.current && !open) button.current?.focus();
+		wasOpen.current = open;
+	}, [open]);
+	return button;
 }
 
 export function RecordError({ error }: { error: Error | null }) {

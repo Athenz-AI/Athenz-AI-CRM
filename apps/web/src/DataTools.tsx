@@ -18,6 +18,15 @@ import { RecordError } from "./RecordControls";
 
 type Scope = { workspace: Workspace; session: Session };
 
+/** Offers a file to the browser as a download. */
+export function save(file: Blob, name: string) {
+	const link = document.createElement("a");
+	link.href = URL.createObjectURL(file);
+	link.download = name;
+	link.click();
+	URL.revokeObjectURL(link.href);
+}
+
 export function ExportButton({
 	kind,
 	state,
@@ -26,16 +35,10 @@ export function ExportButton({
 	state: string;
 }) {
 	const { workspace, session } = useScope();
-	const save = useMutation({
+	const download = useMutation({
 		mutationFn: () =>
 			api.exportRecords(workspace.id, kind, state, session.csrf),
-		onSuccess: (file) => {
-			const link = document.createElement("a");
-			link.href = URL.createObjectURL(file);
-			link.download = `athenz-${kind}.csv`;
-			link.click();
-			URL.revokeObjectURL(link.href);
-		},
+		onSuccess: (file) => save(file, `athenz-${kind}.csv`),
 	});
 	if (!["OWNER", "ADMIN", "MANAGER"].includes(workspace.role)) return null;
 	return (
@@ -43,12 +46,12 @@ export function ExportButton({
 			<button
 				type="button"
 				className="secondary"
-				disabled={save.isPending}
-				onClick={() => save.mutate()}
+				disabled={download.isPending}
+				onClick={() => download.mutate()}
 			>
-				{save.isPending ? "Exporting…" : "Export CSV"}
+				{download.isPending ? "Exporting…" : "Export CSV"}
 			</button>
-			<RecordError error={save.error} />
+			<RecordError error={download.error} />
 		</>
 	);
 }
@@ -174,6 +177,12 @@ export function LeadImport({ onImported }: { onImported: () => unknown }) {
 							max={job.total}
 							value={job.imported + job.rejected}
 						/>
+					)}
+					{job.failure === "LIMIT_REACHED" && (
+						<p role="alert">
+							This workspace reached its record limit. Ask your provider to
+							raise it, then continue the import.
+						</p>
 					)}
 					{job.failure === "ACCESS_LOST" && (
 						<p role="alert">

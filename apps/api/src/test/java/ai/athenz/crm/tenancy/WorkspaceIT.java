@@ -243,6 +243,18 @@ class WorkspaceIT {
     }
 
     @Test void boundedPagesNeverIncludeForeignRows() throws Exception {
+        // Paging needs more people than the starting limit allows, so raise it the way an operator does.
+        try (var connection = java.sql.DriverManager.getConnection(System.getenv("DB_URL"),"crm_migrator",System.getenv("MIGRATION_PASSWORD"));
+             var sql = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            sql.execute("select set_config('crm.tenant','"+tenant+"',true)");
+            sql.execute("alter table workspaces disable trigger user");
+            sql.execute("create policy raise_limit on workspaces to crm_migrator using (tenant_id=workspace_id())");
+            assertThat(sql.executeUpdate("update workspaces set member_limit=200 where tenant_id='"+tenant+"'")).isEqualTo(1);
+            sql.execute("drop policy raise_limit on workspaces");
+            sql.execute("alter table workspaces enable trigger user");
+            connection.commit();
+        }
         for (int i=0;i<100;i++) {
             service.invite(a,tenant,synthetic().email(),Role.REP,randomUUID(),randomUUID());
             service.create(a,"Page "+i,randomUUID(),randomUUID());

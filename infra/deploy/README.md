@@ -81,6 +81,18 @@ Logs are JSON with a request ID, method, route template, status and duration. Th
 2. From another machine run `node scripts/staging-smoke.mjs` with the variables at the top of that file. Run it once with `CHECK_IDLE_EXPIRY=yes`.
 3. On the host repeat the failure drills: stop PostgreSQL, stop Keycloak, restart the CRM, install a release and roll it back, restore a backup and rotate both secrets. Confirm that a person receives each alert.
 
+## Raise a workspace limit
+
+Workspaces start with 25 members and 50,000 records. Twenty CSV uploads a day are allowed. The CRM cannot change its own limits. As the database administrator, using the workspace ID the customer sees in Settings:
+
+```
+ALTER TABLE workspaces DISABLE TRIGGER workspace_changed;
+UPDATE workspaces SET record_limit = 100000 WHERE tenant_id = '<workspace id>';
+ALTER TABLE workspaces ENABLE TRIGGER workspace_changed;
+```
+
+Run all three in one transaction and record who approved it. List speed was measured up to 100,000 leads in one workspace.
+
 ## Known limits
 
 - Sessions live in memory. A restart signs everyone out, and a second instance would break sign-in. Run one instance until sessions are shared.

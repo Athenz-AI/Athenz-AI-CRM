@@ -10,4 +10,5 @@ test-results/
 .local/
 *.log
 reports/
+!apps/api/src/main/java/**/reports/
 __pycache__/

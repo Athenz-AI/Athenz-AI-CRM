@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { exclude, preview, todayIn } from "./followUp";
+import { money } from "./Home";
 
 const candidate = {
 	email: "client@example.test",
@@ -40,4 +41,10 @@ it("uses only known templates on or after the scheduled day", () => {
 	expect(draft("2027-01-01")).toBeNull();
 	expect(draft("2026-12-31")?.body).toContain("sales process");
 	expect(draft("2026-12-29", "custom")?.subject).not.toContain("custom");
+});
+it("keeps every digit of large amounts", () => {
+	expect(money("9007199254740993.5").replaceAll(/[^\d.]/g, "")).toBe(
+		"9007199254740993.50",
+	);
+	expect(money("0.2")).toBe("0.20");
 });
