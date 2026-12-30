@@ -187,7 +187,7 @@ public class WorkspaceService {
             select member_id,fingerprint from receipts
             where tenant_id=workspace_id() and actor=actor_id() and operation=? and request_key=?
             """).param(operation).param(key).query(Receipt.class).optional().map(r -> {
-                if (!Arrays.equals(digest,r.fingerprint())) throw new ResponseStatusException(HttpStatus.CONFLICT);
+                if (!java.security.MessageDigest.isEqual(digest,r.fingerprint())) throw new ResponseStatusException(HttpStatus.CONFLICT);
                 return r.memberId();
             });
     }

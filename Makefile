@@ -57,9 +57,13 @@ verify-milestone: contract lint typecheck test-security
 
 .PHONY: release
 release: verify-milestone
+	scripts/security-scan.sh
 	cd apps/api/target && sha256sum crm-*.jar > SHA256SUMS
 	scripts/release-smoke.sh
 	scripts/google-smoke.sh
+
+security-scan:
+	scripts/security-scan.sh
 
 backup:
 	scripts/backup.sh base

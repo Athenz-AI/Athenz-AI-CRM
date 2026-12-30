@@ -13,6 +13,8 @@ final class ReleaseSettings {
         check("127.0.0.1".equals(env.getProperty("server.address")), "loopback bind");
         if (profiles.equals(java.util.List.of("local"))) return;
         check(profiles.equals(java.util.List.of("prod")), "prod profile");
+        check("127.0.0.1".equals(env.getProperty("management.server.address"))
+                && !java.util.Objects.equals(env.getProperty("management.server.port"),env.getProperty("server.port")), "separate management port");
         check("true".equals(env.getProperty("server.servlet.session.cookie.secure"))
                 && "true".equals(env.getProperty("server.servlet.session.cookie.http-only"))
                 && "lax".equals(env.getProperty("server.servlet.session.cookie.same-site")), "cookie policy");

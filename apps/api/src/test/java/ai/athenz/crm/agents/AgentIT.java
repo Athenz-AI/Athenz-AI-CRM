@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties={"crm.agents.enabled=true","crm.agents.backoff-seconds=0","crm.gmail.sender=sender@example.test",
     "crm.gmail.id=test-client","crm.gmail.secret=test-secret",
-    "crm.gmail.key=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"})
+    "crm.gmail.key=cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"})
 class AgentIT {
     @Autowired WorkspaceService workspaces;
     @Autowired WebApplicationContext context;

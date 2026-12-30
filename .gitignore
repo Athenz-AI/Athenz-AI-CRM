@@ -10,3 +10,4 @@ test-results/
 .local/
 *.log
 reports/
+__pycache__/

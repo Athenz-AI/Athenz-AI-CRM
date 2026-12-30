@@ -1,0 +1,16 @@
+[Unit]
+Description=Athenz CRM checks
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=true
+SupplementaryGroups=postgres
+StateDirectory=athenz-monitor
+ExecStart=/usr/bin/python3 -I /opt/athenz/scripts/monitor.py /etc/athenz/monitor.json
+TimeoutStartSec=55
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=

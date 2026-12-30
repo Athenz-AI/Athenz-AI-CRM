@@ -1,0 +1,14 @@
+{
+  "management": "http://127.0.0.1:8081",
+  "identity": "https://id.example.com/realms/crm/.well-known/openid-configuration",
+  "certificates": ["crm.example.com", "id.example.com"],
+  "disks": ["/", "/var/lib/postgresql", "/var/backups/athenz"],
+  "backup_marker": "/var/backups/athenz/crm/CHECKED",
+  "state": "/var/lib/athenz-monitor/state.json",
+  "alert": ["/etc/athenz/alert"],
+  "heartbeat": "",
+  "owners": {
+    "readiness": "", "metrics": "", "errors": "", "latency": "", "database_pool": "", "queue_age": "",
+    "failed_jobs": "", "backup": "", "disk": "", "certificate": "", "identity": ""
+  }
+}

@@ -88,6 +88,10 @@ check() {
   [[ $state == ok* ]] || fail "$state"
   local wal=${state#ok }
   [[ -z $wal || -s $root/wal/$wal.cms ]] || fail 'archived WAL is missing from storage'
+  # The monitor reads this file. Only its time is stored.
+  date +%s > "$root/.CHECKED"
+  chmod 644 "$root/.CHECKED"
+  mv "$root/.CHECKED" "$root/CHECKED"
   echo "BACKUP_CURRENT $cluster age=${age}s"
 }
 

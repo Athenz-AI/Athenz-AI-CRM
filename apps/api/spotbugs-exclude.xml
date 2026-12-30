@@ -1,0 +1,21 @@
+<FindBugsFilter>
+  <!-- Reviewed one class at a time. Anything new fails the build. Never exclude a pattern for the whole project. -->
+  <!-- Response text is built from HTTP reason phrases and a generated UUID. -->
+  <Match><Class name="ai.athenz.crm.HttpBoundary"/><Bug pattern="XSS_SERVLET"/></Match>
+  <!-- The redirect target is the configured application origin, never request input. -->
+  <Match><Class name="ai.athenz.crm.Security"/><Bug pattern="UNVALIDATED_REDIRECT"/></Match>
+  <!-- Checks operator configuration once at startup. -->
+  <Match><Class name="ai.athenz.crm.ReleaseSettings"/><Bug pattern="REDOS"/></Match>
+  <!-- Fixed interpreter and script names. Client data goes through standard input only. -->
+  <Match><Class name="ai.athenz.crm.agents.AudioWorker"/><Bug pattern="COMMAND_INJECTION,OS_OPEN_STREAM"/></Match>
+  <!-- Optional warm-up. A failure is retried by the first real call. -->
+  <Match><Class name="ai.athenz.crm.agents.VoiceWarmup"/><Bug pattern="DE_MIGHT_IGNORE"/></Match>
+  <!-- Sessions stay in this process and are never serialized. Revisit if sessions become shared. -->
+  <Match><Class name="ai.athenz.crm.agents.GmailController"/><Bug pattern="J2EE_STORE_OF_NON_SERIALIZABLE_OBJECT_INTO_SESSION"/></Match>
+  <!-- The line break is part of formatted SQL. -->
+  <Match><Package name="~ai\.athenz\.crm\.(access|leads|outreach|pipeline)"/><Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/></Match>
+  <!-- Records passed between JSON and services within one request. -->
+  <Match><Class name="~ai\.athenz\.crm\.fields\.FieldService\$.*"/><Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/></Match>
+  <!-- Email and verification are checked for null in the same method. -->
+  <Match><Class name="ai.athenz.crm.tenancy.WorkspaceService$Principal"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+</FindBugsFilter>
