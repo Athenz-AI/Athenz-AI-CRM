@@ -24,6 +24,15 @@ const labels = {
 	CANCELLED: "Cancelled",
 	FAILED: "Generation failed",
 };
+const failures: Partial<Record<AgentRun["failure"], string>> = {
+	MODEL_UNAVAILABLE:
+		"The AI model did not respond after three attempts. Check that it is running, then try again.",
+	INVALID_OUTPUT: "The AI model returned an unusable draft. Try again.",
+	RECORD_CHANGED:
+		"The record changed or is no longer eligible. Refresh it, then try again.",
+	ACCESS_LOST: "Access to this record was removed before the run finished.",
+	TIMED_OUT: "The run was interrupted three times. Try again.",
+};
 const active = (run: AgentRun) =>
 	run.status === "QUEUED" || run.status === "RUNNING";
 
@@ -169,8 +178,12 @@ function Run({
 			)}
 			{run.status === "FAILED" && (
 				<p role="alert">
-					Check that the local model is running and the record is still
-					eligible, then try again.
+					{failures[run.failure] ?? "The run stopped. Try again."}
+				</p>
+			)}
+			{run.status === "QUEUED" && run.failure && (
+				<p role="status">
+					The last attempt did not finish. It will retry automatically.
 				</p>
 			)}
 			{run.status === "REVIEW" ? (

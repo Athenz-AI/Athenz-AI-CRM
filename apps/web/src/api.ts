@@ -311,6 +311,14 @@ const agentRun = entry.extend({
 	createdAt: z.iso.datetime({ offset: true }),
 	model: z.string(),
 	tokens: z.int(),
+	failure: z.enum([
+		"",
+		"MODEL_UNAVAILABLE",
+		"INVALID_OUTPUT",
+		"RECORD_CHANGED",
+		"ACCESS_LOST",
+		"TIMED_OUT",
+	]),
 });
 const agentActivity = entry.extend({
 	record: z.uuid(),

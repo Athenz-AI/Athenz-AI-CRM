@@ -7,7 +7,6 @@ import ai.athenz.crm.deals.DealService;
 import ai.athenz.crm.fields.FieldService;
 import java.time.*;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,8 +15,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -38,11 +35,12 @@ public class AgentService {
     record AgentRequest(Mode mode,Long version,Integer delayMinutes) {}
     record AgentReview(Mode mode,String decision,String draft) {}
     record AgentRun(UUID id,String status,String draft,String revision,long version,OffsetDateTime dueAt,
-                    OffsetDateTime createdAt,String model,int tokens) {}
+                    OffsetDateTime createdAt,String model,int tokens,String failure) {}
     record AgentActivity(UUID id,UUID record,String title,String mode,String status,OffsetDateTime dueAt,long version) {}
-    record Job(Scope scope,UUID id) {}
+    private record Claim(UUID tenantId,UUID id,String mode,UUID recordId,String issuer,String subject,String email,UUID leaseToken) {}
+    private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(AgentService.class);
     private static final String SELECT="""
-        select id,status,draft,revision,record_version as version,due_at,created_at,model,tokens
+        select id,status,draft,revision,record_version as version,due_at,created_at,model,tokens,failure
           from agent_runs where tenant_id=workspace_id() and actor=actor_id()
           and coalesce(lead_id,deal_id)=? and mode=?
         """;
@@ -54,12 +52,19 @@ public class AgentService {
     private final TransactionTemplate tx;
     private final LocalModel model;
     private final boolean enabled;
-    private final Map<Job,Instant> pending=new ConcurrentHashMap<>();
+    private final boolean worker;
+    private final int leaseSeconds;
+    private final int backoffSeconds;
 
     AgentService(JdbcClient db,WorkspaceService workspaces,LeadService leads,DealService deals,FieldService fields,
-                 TransactionTemplate tx,LocalModel model,@Value("${crm.agents.enabled:false}") boolean enabled) {
+                 TransactionTemplate tx,LocalModel model,@Value("${crm.agents.enabled:false}") boolean enabled,
+                 @Value("${crm.agents.worker:true}") boolean worker,
+                 // Longer than the model's two-minute request timeout, so a healthy worker keeps its lease.
+                 @Value("${crm.agents.lease-seconds:180}") int leaseSeconds,
+                 @Value("${crm.agents.backoff-seconds:30}") int backoffSeconds) {
         this.db=db; this.workspaces=workspaces; this.leads=leads; this.deals=deals;
         this.fields=fields; this.tx=tx; this.model=model; this.enabled=enabled;
+        this.worker=worker; this.leaseSeconds=leaseSeconds; this.backoffSeconds=backoffSeconds;
     }
     private static ResponseStatusException conflict() { return new ResponseStatusException(HttpStatus.CONFLICT); }
     private static ResponseStatusException invalid() { return new ResponseStatusException(HttpStatus.BAD_REQUEST); }
@@ -81,7 +86,7 @@ public class AgentService {
     public List<AgentActivity> activity(Principal user,UUID tenant) {
         if(!workspaces.scopeWorkspace(user,tenant,false).canAccessLeads())
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        var rows=db.sql("""
+        return db.sql("""
             select r.id,coalesce(r.lead_id,r.deal_id) as record,coalesce(l.name,d.title) as title,
               r.mode,r.status,r.due_at,coalesce(l.version,d.version) as version
             from agent_runs r
@@ -90,29 +95,13 @@ public class AgentService {
             where r.tenant_id=? and r.actor=actor_id()
             order by (r.status in ('QUEUED','RUNNING')) desc,r.created_at desc limit 30
             """).param(tenant).query(AgentActivity.class).list();
-        for(var row:rows) {
-            var scope=new Scope(user,tenant,row.record,Mode.valueOf(row.mode));
-            if(row.status.equals("QUEUED")) remember(scope,find(scope,row.id));
-        }
-        return rows;
     }
 
     @Transactional
     public List<AgentRun> history(Scope s) {
         authorize(s,false);
-        var runs=db.sql(SELECT+" order by created_at desc limit 20").param(s.record).param(s.mode.name())
+        return db.sql(SELECT+" order by created_at desc limit 20").param(s.record).param(s.mode.name())
             .query(AgentRun.class).list();
-        for(var run:runs) remember(s,run);
-        return runs;
-    }
-
-    private void remember(Scope s,AgentRun run) {
-        if(enabled && run.status.equals("QUEUED"))
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() {
-                    pending.putIfAbsent(new Job(s,run.id),run.dueAt.toInstant());
-                }
-            });
     }
 
     @Transactional
@@ -126,7 +115,6 @@ public class AgentService {
         if(receipt.isPresent()) {
             var old=find(s,receipt.get().getKey());
             if(old.version!=input.version||!receipt.get().getValue().equals(input.delayMinutes)) throw conflict();
-            remember(s,old);
             return old;
         }
         facts(s,input.version);
@@ -137,14 +125,12 @@ public class AgentService {
             """).param(s.tenant).query(Boolean.class).single())
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         UUID id=db.sql("""
-            insert into agent_runs(tenant_id,request_key,mode,lead_id,deal_id,record_version,delay_minutes,due_at,model)
-            values (?,?,?,?,?,?,?,now()+make_interval(mins=>?),?) on conflict do nothing returning id
+            insert into agent_runs(tenant_id,request_key,mode,lead_id,deal_id,record_version,delay_minutes,due_at,available_at,model)
+            select ?,?,?,?,?,?,?,due.at,due.at,? from (select now()+make_interval(mins=>?) as at) due on conflict do nothing returning id
             """).param(s.tenant).param(key).param(s.mode.name()).param(s.mode.lead()?s.record:null)
             .param(s.mode.lead()?null:s.record).param(input.version).param(input.delayMinutes)
-            .param(input.delayMinutes).param(LocalModel.MODEL).query(UUID.class).optional().orElseThrow(AgentService::conflict);
-        var run=find(s,id);
-        remember(s,run);
-        return run;
+            .param(LocalModel.MODEL).param(input.delayMinutes).query(UUID.class).optional().orElseThrow(AgentService::conflict);
+        return find(s,id);
     }
 
     @Transactional
@@ -163,9 +149,10 @@ public class AgentService {
             case "CANCELLED" -> { if(!Set.of("QUEUED","RUNNING").contains(run.status)) throw conflict(); }
             default -> throw invalid();
         }
-        if(db.sql("update agent_runs set status=?,revision=?,reviewed_at=now() where tenant_id=? and id=? and status=?")
-            .param(review.decision).param(revision).param(s.tenant).param(id).param(run.status).update()!=1) throw conflict();
-        pending.remove(new Job(s,id));
+        // Cancelling clears the lease, so a worker that is still generating can no longer store its draft.
+        String from=review.decision.equals("CANCELLED")?"status in ('QUEUED','RUNNING')":"status='REVIEW'";
+        if(db.sql("update agent_runs set status=?,revision=?,reviewed_at=now(),lease_token=null,lease_until=null where tenant_id=? and id=? and "+from)
+            .param(review.decision).param(revision).param(s.tenant).param(id).update()!=1) throw conflict();
         return find(s,id);
     }
 
@@ -226,48 +213,69 @@ public class AgentService {
         return value.replaceAll("\\S+@\\S+|https?://\\S+|\\+?\\d[\\d ()-]{10,}","[redacted]").strip();
     }
 
-    // Never hold a database transaction open while the local model is running.
     @Scheduled(fixedDelay=1000)
-    public void dispatch() {
-        var next=pending.entrySet().stream().filter(e->!e.getValue().isAfter(Instant.now()))
-            .min(Map.Entry.comparingByValue());
-        if(next.isEmpty()) return;
-        var job=next.get().getKey();
-        var s=job.scope;
-        pending.remove(job);
+    void poll() {
+        if(!enabled||!worker) return;
+        try { dispatch(); }
+        catch(RuntimeException unavailable) {
+            LOG.warn("Agent worker will retry type={}",unavailable.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Runs at most one due job. The claim commits before the model starts, so no transaction stays open while it runs.
+     * A crash leaves an expiring lease that any later worker can take over.
+     */
+    public boolean dispatch() {
+        if(!enabled) return false;
+        var claimed=tx.execute(status->db.sql("select * from claim_agent_run(?)").param(leaseSeconds).query(Claim.class).optional());
+        if(claimed==null||claimed.isEmpty()) return false;
+        var job=claimed.get();
+        var s=new Scope(new Principal(job.issuer,job.subject,job.email),job.tenantId,job.recordId,Mode.valueOf(job.mode));
         try {
             var context=tx.execute(status->{
-                authorize(s,true);
-                var run=find(s,job.id);
-                if(!run.status.equals("QUEUED")) return null;
-                var facts=facts(s,run.version);
+                var facts=current(s,job);
                 db.sql(SELECT+" and status='APPROVED' order by reviewed_at desc limit 1")
                     .param(s.record).param(s.mode.name()).query(AgentRun.class).optional()
                     .ifPresent(old->facts.put("Previously approved wording only",clean(old.revision.substring(0,Math.min(old.revision.length(),450)))));
-                if(db.sql("update agent_runs set status='RUNNING',started_at=now() where tenant_id=? and id=? and status='QUEUED' and due_at<=now()")
-                    .param(s.tenant).param(job.id).update()!=1) return null;
                 return facts;
             });
-            if(context==null) return;
             var output=model.generate(s.mode.task,context);
             tx.executeWithoutResult(status->{
-                authorize(s,true);
-                var current=find(s,job.id);
-                if(!current.status.equals("RUNNING")) return;
-                facts(s,current.version);
-                db.sql("update agent_runs set status='REVIEW',draft=?,tokens=?,finished_at=now() where tenant_id=? and id=? and status='RUNNING'")
-                    .param(output.draft()).param(output.tokens()).param(s.tenant).param(job.id).update();
+                current(s,job);
+                db.sql("""
+                    update agent_runs set status='REVIEW',draft=?,tokens=?,finished_at=now(),failure='',lease_token=null,lease_until=null
+                    where tenant_id=? and actor=actor_id() and id=? and status='RUNNING' and lease_token=?
+                    """).param(output.draft()).param(output.tokens()).param(s.tenant).param(job.id).param(job.leaseToken).update();
             });
-        } catch(Exception failure) {
-            try {
-                tx.executeWithoutResult(status->{
-                    authorize(s,true);
-                    db.sql("update agent_runs set status='FAILED',finished_at=now() where tenant_id=? and id=? and status in ('QUEUED','RUNNING')")
-                        .param(s.tenant).param(job.id).update();
-                });
-            } catch(ResponseStatusException revoked) {
-                // No further access to the record, including its private history.
-            }
+        } catch(ResponseStatusException refused) {
+            // Lost access and changed records do not recover, so they are never retried.
+            fail(job,refused.getStatusCode().value()==409?"RECORD_CHANGED":"ACCESS_LOST",false);
+        } catch(IllegalArgumentException invalid) {
+            fail(job,"INVALID_OUTPUT",true);
+        } catch(InterruptedException stopping) {
+            Thread.currentThread().interrupt();
+            fail(job,"MODEL_UNAVAILABLE",true);
+        } catch(Exception unavailable) {
+            fail(job,"MODEL_UNAVAILABLE",true);
         }
+        return true;
+    }
+
+    /** Restores the actor's context and repeats membership, record, version, consent, opt-out and lease checks. */
+    private Map<String,String> current(Scope s,Claim job) {
+        authorize(s,true);
+        var run=find(s,job.id);
+        if(!db.sql("select status='RUNNING' and lease_token is not distinct from ? from agent_runs where tenant_id=? and actor=actor_id() and id=?")
+            .param(job.leaseToken).param(s.tenant).param(job.id).query(Boolean.class).single()) throw conflict();
+        return facts(s,run.version);
+    }
+
+    // The token check makes this a no-op when the job was cancelled or taken over.
+    private void fail(Claim job,String reason,boolean retry) {
+        Integer delay=retry?Integer.valueOf(backoffSeconds):null;
+        tx.executeWithoutResult(status->db.sql("select fail_agent_run(?,?,?,?,cast(? as integer))").param(job.tenantId).param(job.id)
+            .param(job.leaseToken).param(reason).param(delay).query(Boolean.class).single());
+        LOG.info("Agent run stopped reason={}",reason);
     }
 }

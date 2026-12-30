@@ -199,7 +199,8 @@ schemas['AgentAudio'] = record(wav=text)
 schemas['AgentRequest'] = record(mode=agent_mode,version=version,delayMinutes={'type':'integer','minimum':0,'maximum':10080})
 schemas['AgentReview'] = record(mode=agent_mode,decision=dict(text,enum=['APPROVED','REJECTED','CANCELLED']),draft=dict(text,maxLength=3000))
 schemas['AgentRun'] = record(id=uuid,status=dict(text,enum=['QUEUED','RUNNING','REVIEW','APPROVED','REJECTED','CANCELLED','FAILED']),
-    draft=text,revision=text,version=version,dueAt=dict(text,format='date-time'),createdAt=dict(text,format='date-time'),model=text,tokens={'type':'integer'})
+    draft=text,revision=text,version=version,dueAt=dict(text,format='date-time'),createdAt=dict(text,format='date-time'),model=text,tokens={'type':'integer'},
+    failure=dict(text,enum=['','MODEL_UNAVAILABLE','INVALID_OUTPUT','RECORD_CHANGED','ACCESS_LOST','TIMED_OUT']))
 schemas['MailStatus']=record(available={'type':'boolean'},connected={'type':'boolean'},sender=text)
 schemas['MailLink']=record(url=text)
 schemas['MailApproval']=record(draft=dict(text,maxLength=3000),recipient=email,evidence=dict(text,minLength=8,maxLength=300))

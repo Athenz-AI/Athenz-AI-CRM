@@ -29,7 +29,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"crm.agents.enabled=true","crm.gmail.sender=sender@example.test",
+@SpringBootTest(properties={"crm.agents.enabled=true","crm.agents.backoff-seconds=0","crm.gmail.sender=sender@example.test",
     "crm.gmail.id=test-client","crm.gmail.secret=test-secret",
     "crm.gmail.key=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"})
 class AgentIT {
@@ -136,8 +136,8 @@ class AgentIT {
         String response=write(owner,post(path).header("Idempotency-Key",randomUUID()),input)
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String id=JsonPath.read(response,"$.id");
-        agents.dispatch();
         for(int i=0;i<30;i++) {
+            agents.dispatch();
             var json=read(owner,path+"?mode="+mode).andReturn().getResponse().getContentAsString();
             if(expected.equals(JsonPath.read(json,"$[0].status"))) return path+"/"+id;
             Thread.sleep(50);

@@ -7194,6 +7194,17 @@
           },
           "tokens": {
             "type": "integer"
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "",
+              "MODEL_UNAVAILABLE",
+              "INVALID_OUTPUT",
+              "RECORD_CHANGED",
+              "ACCESS_LOST",
+              "TIMED_OUT"
+            ]
           }
         },
         "additionalProperties": false,
@@ -7206,7 +7217,8 @@
           "dueAt",
           "createdAt",
           "model",
-          "tokens"
+          "tokens",
+          "failure"
         ]
       },
       "MailStatus": {
