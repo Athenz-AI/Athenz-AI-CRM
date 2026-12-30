@@ -229,6 +229,15 @@ monitor() { python3 -I scripts/monitor.py "$work/monitor.json" | tail -1 | tr -d
 ok 'the monitor reads the real metrics, certificates and identity provider'
 
 base32() { python3 -c 'import base64,sys; print(base64.b32encode(sys.argv[1].encode()).decode())' "$1" | tr -d '\r'; }
+# Playwright's request client resolves names in Node, not in Chromium.
+cat > "$work/names.cjs" <<'JS'
+const dns = require("node:dns");
+const local = (host) => /\.example\.test$/.test(host) ? "127.0.0.1" : host;
+const { lookup } = dns, promised = dns.promises.lookup;
+dns.lookup = (host, ...rest) => lookup(local(host), ...rest);
+dns.promises.lookup = (host, ...rest) => promised(local(host), ...rest);
+JS
+export NODE_OPTIONS="--require=$work/names.cjs"
 export STAGING_URL=https://crm.example.test:18445 STAGING_ISSUER=https://id.example.test:18443/realms/crm STAGING_REHEARSAL=yes DRILL=$work/drill
 export OWNER_EMAIL=owner@smoke.example.test OWNER_PASSWORD=$SMOKE_PASSWORD MEMBER_EMAIL=member@smoke.example.test MEMBER_PASSWORD=$SMOKE_PASSWORD
 export OWNER_TOTP MEMBER_TOTP; OWNER_TOTP=$(base32 synthetic-owner-key-1) MEMBER_TOTP=$(base32 synthetic-member-key-1)

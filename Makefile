@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 .NOTPARALLEL:
-.PHONY: bootstrap dev lint typecheck test test-integration test-e2e test-security test-ai-eval test-load build seed-demo migrate backup restore-test verify-milestone contract
+.PHONY: bootstrap dev lint typecheck test test-integration test-e2e test-security test-ai-eval test-load build seed-demo migrate backup restore-test verify-milestone contract release security-scan staging-rehearsal
 
 bootstrap:
 	scripts/local-init.sh
@@ -51,6 +51,7 @@ contract:
 	python3 scripts/contract.py --check
 
 verify-milestone: contract lint typecheck test-security
+	python3 scripts/monitor_test.py
 	source scripts/tooling-env.sh && cd apps/web && npm test
 	CRM_PACKAGED=true scripts/app.sh test-e2e
 	python3 scripts/evidence.py
@@ -67,6 +68,9 @@ security-scan:
 
 backup:
 	scripts/backup.sh base
+
+staging-rehearsal:
+	scripts/staging-rehearsal.sh
 
 restore-test:
 	scripts/restore-test.sh
