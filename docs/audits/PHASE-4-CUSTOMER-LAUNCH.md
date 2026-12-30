@@ -47,6 +47,7 @@ The dashboard alone reached a p95 of 437 ms at 100,000 leads, from 11 samples. T
 
 - **The first version of the digest check made the lead and contact lists slow.** The load test failed with a read p95 of 407 ms. The opt-out function could not use its index, and its cached plan scanned every opt-out. Both are fixed in V25 before release.
 - The privacy ledger used one fixed file name. Off-site copies never overwrite, so later erasures would not have left the host. Each change now gets its own file, and a ledger fault no longer holds up backups. The systemd unit itself has not run.
+- An ignore rule for `reports/` hid the dashboard source, so the first hosted run failed. The rule now excepts source folders, and the fix was compiled from a clean clone.
 - Lifting an opt-out did not find one that had survived an erasure.
 - Opening a form left keyboard focus behind, and completing a task lost it.
 - The erase button's accessible name did not contain its visible text.
