@@ -84,6 +84,8 @@ export function RunPanel({
 	if (history.isError) return <RecordError error={history.error} />;
 	if (history.isPending) return <p role="status">Loading private history…</p>;
 	const busy = history.data.some(active);
+	const { ai, voice } = session.features;
+	const available = ai && (mode !== "Voice" || voice);
 	return (
 		<section className="run-history" aria-label="AI drafts">
 			<h4>AI drafts</h4>
@@ -91,7 +93,10 @@ export function RunPanel({
 				Runs on this computer using selected project fields and your last
 				approved wording for this record. Verify the details before use.
 			</p>
-			{!busy && !focus && (
+			{!available && (
+				<p>{ai ? "Live voice is" : "AI drafting is"} off on this server.</p>
+			)}
+			{available && !busy && !focus && (
 				<div className="record-actions">
 					<select
 						aria-label="Generate when"
@@ -158,6 +163,7 @@ function Run({
 	latest: boolean;
 	act: (action: Action) => void;
 }) {
+	const { voice } = useScope().session.features;
 	const [draft, setDraft] = useState<string>();
 	const value = draft ?? run.draft;
 	const stale = run.version !== version;
@@ -258,7 +264,7 @@ function Run({
 						draft={run.revision || value}
 					/>
 				)}
-			{mode === "Voice" && run.status === "APPROVED" && !stale && (
+			{mode === "Voice" && voice && run.status === "APPROVED" && !stale && (
 				<CallHost record={recordId} run={run.id} />
 			)}
 			{mode === "Voice" && ["REVIEW", "APPROVED"].includes(run.status) && (

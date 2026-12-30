@@ -46,7 +46,17 @@ const access = z.object({
 	version: z.int().positive(),
 	memberIds: z.array(z.uuid()),
 });
-const workspace = entry.extend({ name: z.string(), role });
+const workspace = entry.extend({
+	name: z.string(),
+	role,
+	timeZone: z.string(),
+	version: z.int().positive(),
+});
+const features = z.object({
+	ai: z.boolean(),
+	voice: z.boolean(),
+	gmail: z.boolean(),
+});
 const members = z.array(
 	entry.extend({
 		email: z.string(),
@@ -58,6 +68,8 @@ const session = z.object({
 	email: z.string(),
 	csrf: z.string().min(1),
 	workspaces: z.array(workspace),
+	features,
+	canCreateWorkspaces: z.boolean(),
 });
 const problem = z.object({
 	request_id: z.uuid(),
@@ -750,6 +762,11 @@ export const api = {
 			{ ...profile, version },
 			csrf,
 		),
+	configureWorkspace: (
+		id: string,
+		body: { version: number; timeZone: string },
+		csrf: string,
+	) => updateRecord(`/v1/workspaces/${id}`, workspace, "PATCH", body, csrf),
 	changePermission: (
 		id: string,
 		record: string,
@@ -909,6 +926,7 @@ export const wireSchemas = {
 	RecordAccess: access,
 	Session: session,
 	Workspace: workspace,
+	Features: features,
 	Member: members.element,
 	Created: entry,
 	Error: problem,

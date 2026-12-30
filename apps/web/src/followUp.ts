@@ -39,6 +39,18 @@ export function exclude(lead: Candidate) {
 	return null;
 }
 
+/** The current date where the workspace operates, whatever the browser's zone. */
+export function todayIn(timeZone: string, now = new Date()) {
+	const parts = new Intl.DateTimeFormat("en", {
+		timeZone,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).formatToParts(now);
+	const part = (type: string) => parts.find((p) => p.type === type)?.value;
+	return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 export function preview(
 	name: string,
 	project: string,

@@ -22,13 +22,45 @@ public class WorkspaceService {
             return new Principal(user.getIssuer().toString(),user.getSubject(),user.getEmail().toLowerCase(Locale.ROOT));
         }
     }
-    record Workspace(UUID id, String name, Role role) {}
+    record Workspace(UUID id, String name, Role role, String timeZone, long version) {}
+    record WorkspaceSettings(Long version, String timeZone) {}
     record Member(UUID id, String email, Role role, String status) {}
     record Receipt(UUID memberId, byte[] fingerprint) {}
 
     private final JdbcClient db;
-    WorkspaceService(JdbcClient db) {
+    private final Set<String> creators;
+    WorkspaceService(JdbcClient db,@org.springframework.beans.factory.annotation.Value("${crm.workspace-creators:}") Set<String> creators) {
         this.db = db;
+        this.creators = creators.stream().map(value -> value.strip().toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** Approved verified addresses only. A single * allows everyone and is meant for local development. */
+    public boolean canCreate(Principal user) {
+        return creators.contains("*") || creators.contains(user.email());
+    }
+
+    /** The current date where the workspace operates. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public java.time.LocalDate today(UUID tenant) {
+        return db.sql("select (now() at time zone time_zone)::date from workspaces where tenant_id=?")
+            .param(tenant).query(java.time.LocalDate.class).single();
+    }
+
+    public Workspace configure(Principal user, UUID tenant, WorkspaceSettings input, UUID request) {
+        UUID actor = identify(user);
+        lock(tenant);
+        authorize(tenant,actor);
+        if (input.version() == null || input.timeZone() == null || !java.time.ZoneId.getAvailableZoneIds().contains(input.timeZone())
+                || !db.sql("select exists (select from pg_timezone_names where name=?)").param(input.timeZone()).query(Boolean.class).single()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        context("crm.request",request);
+        if (db.sql("update workspaces set time_zone=?,version=version+1 where tenant_id=? and version=?")
+                .param(input.timeZone()).param(tenant).param(input.version()).update() != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        return db.sql("select w.tenant_id as id,w.name,m.role,w.time_zone,w.version from workspaces w join members m using(tenant_id) where w.tenant_id=? and m.actor=? and m.status='ACTIVE'")
+            .param(tenant).param(actor).query(Workspace.class).single();
     }
 
     private void context(String key, Object value) {
@@ -57,7 +89,7 @@ public class WorkspaceService {
         if (after != null && focus != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         UUID actor = identify(user);
         return db.sql("""
-            select w.tenant_id as id,w.name,m.role from workspaces w join members m using(tenant_id)
+            select w.tenant_id as id,w.name,m.role,w.time_zone,w.version from workspaces w join members m using(tenant_id)
             where m.actor=? and m.status='ACTIVE'
               and w.tenant_id >= ? and (? or w.tenant_id > ?)
             order by w.tenant_id limit 100
@@ -94,9 +126,10 @@ public class WorkspaceService {
     }
 
     public UUID create(Principal user, String name, UUID key, UUID request) {
+        if (!canCreate(user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         UUID actor = identify(user);
         lock(actor);
-        var prior = db.sql("select tenant_id as id,name,'OWNER' as role from workspaces where creator=? and creation_key=?")
+        var prior = db.sql("select tenant_id as id,name,'OWNER' as role,time_zone,version from workspaces where creator=? and creation_key=?")
             .param(actor).param(key).query(Workspace.class).optional();
         if (prior.isPresent()) {
             if (!prior.get().name().equals(name)) throw new ResponseStatusException(HttpStatus.CONFLICT);

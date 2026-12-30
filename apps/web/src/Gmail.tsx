@@ -7,6 +7,7 @@ function useMailbox(workspace: string, session: Session) {
 	return useQuery({
 		queryKey: ["gmail", workspace, session.email],
 		queryFn: ({ signal }) => api.mailbox(workspace, signal),
+		enabled: session.features.gmail,
 		staleTime: 15000,
 	});
 }
@@ -31,6 +32,8 @@ export function Gmail({
 			location.assign(url);
 		},
 	});
+	if (!session.features.gmail)
+		return <p className="studio-note">Gmail is off on this server.</p>;
 	if (mailbox.isError) return <RecordError error={mailbox.error} />;
 	if (mailbox.isPending) return <p>Checking Gmail…</p>;
 	const { available, connected, sender } = mailbox.data;

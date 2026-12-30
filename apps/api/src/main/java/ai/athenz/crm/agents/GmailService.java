@@ -1,5 +1,6 @@
 package ai.athenz.crm.agents;
 
+import ai.athenz.crm.tenancy.Features;
 import ai.athenz.crm.tenancy.WorkspaceService;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import ai.athenz.crm.leads.LeadService;
@@ -24,12 +25,14 @@ public class GmailService {
     private final JdbcClient db;
     private final GoogleMail google;
     private final TransactionTemplate tx;
-    GmailService(WorkspaceService workspaces,AgentService agents,LeadService leads,JdbcClient db,GoogleMail google,TransactionTemplate tx) {
-        this.workspaces=workspaces;this.agents=agents;this.leads=leads;this.db=db;this.google=google;this.tx=tx;
+    private final Features features;
+    GmailService(WorkspaceService workspaces,AgentService agents,LeadService leads,JdbcClient db,GoogleMail google,TransactionTemplate tx,Features features) {
+        this.workspaces=workspaces;this.agents=agents;this.leads=leads;this.db=db;this.google=google;this.tx=tx;this.features=features;
     }
     private boolean authorize(Principal user,UUID tenant,boolean write) {
         if(!workspaces.scopeWorkspace(user,tenant,write).canAccessLeads()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        boolean allowed=google.configured()&&google.sender().equalsIgnoreCase(user.email());
+        if(write)Features.require(features.gmail());
+        boolean allowed=features.gmail()&&google.configured()&&google.sender().equalsIgnoreCase(user.email());
         if(write&&!allowed)throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         return allowed;
     }

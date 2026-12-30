@@ -20,7 +20,7 @@ pipeline = java.parent / 'pipeline'
 controller += (pipeline / 'PipelineController.java').read_text()
 deals = java.parent / 'deals'
 controller += (deals / 'DealController.java').read_text()
-service = (java / 'WorkspaceService.java').read_text()
+service = (java / 'WorkspaceService.java').read_text() + (java / 'Features.java').read_text()
 service += (lead / 'LeadService.java').read_text() + (lead / 'LeadDraft.java').read_text()
 service += (customer / 'CustomerData.java').read_text()
 service += (customer / 'ConversionService.java').read_text()
@@ -61,8 +61,10 @@ def record(**fields):
 
 
 schemas = {
-    'Session': record(email=email, csrf=text, workspaces=collection('Workspace')),
-    'Workspace': record(id=uuid, name=name, role=role),
+    'Session': record(email=email, csrf=text, workspaces=collection('Workspace'), features={'$ref':'#/components/schemas/Features'}, canCreateWorkspaces={'type':'boolean'}),
+    'Features': record(ai={'type':'boolean'}, voice={'type':'boolean'}, gmail={'type':'boolean'}),
+    'Workspace': record(id=uuid, name=name, role=role, timeZone=text, version={'type':'integer','minimum':1}),
+    'WorkspaceSettings': record(version={'type':'integer','minimum':1}, timeZone=dict(text, description='IANA time zone, such as Asia/Kolkata')),
     'Member': record(id=uuid, email=email, role=role, status=dict(text, enum=['ACTIVE', 'INVITED', 'EXPIRED'])),
     'Create': record(name=name),
     'Created': record(id=uuid),
@@ -224,6 +226,7 @@ routes = [
     ('POST','/workspaces/{id}/agents/{record}/{run}','reviewAgent','AgentReview',ref('AgentRun')),
     ('GET', '/session', 'session', None, ref('Session')),
     ('POST', '/workspaces', 'create', 'Create', ref('Created')),
+    ('PATCH', '/workspaces/{id}', 'configureWorkspace', 'WorkspaceSettings', ref('Workspace')),
     ('GET', '/workspaces/{id}/members', 'members', None, collection('Member')),
     ('POST', '/workspaces/{id}/members', 'invite', 'Invite', ref('Created')),
     ('POST', '/workspaces/{id}/accept', 'accept', 'Accept', ref('Created')),
@@ -310,7 +313,7 @@ for verb, path, action, body, response in routes:
         args.append(parameter('X-CSRF-TOKEN', 'header', text))
     op = {'operationId': action, 'parameters': args}
     if body:
-        if action not in {'recordOptOut','restoreOutreach','changePermission','converse','approveFollowUp','reviewAgent','editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
+        if action not in {'configureWorkspace','recordOptOut','restoreOutreach','changePermission','converse','approveFollowUp','reviewAgent','editLead', 'archiveLead', 'editField', 'editPipeline', 'qualifyLead'} | customer_edit | access_edit | deal_edit:
             args.append(parameter('Idempotency-Key', 'header', uuid))
         op['requestBody'] = dict(json_body(ref(body)), required=True)
     success = {'200': dict(json_body(response), description='Success')} if response else {'204': {'description': 'Revoked'}}

@@ -1,5 +1,6 @@
 package ai.athenz.crm.agents;
 
+import ai.athenz.crm.tenancy.Features;
 import ai.athenz.crm.tenancy.WorkspaceService;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import ai.athenz.crm.leads.LeadService;
@@ -51,23 +52,29 @@ public class AgentService {
     private final FieldService fields;
     private final TransactionTemplate tx;
     private final LocalModel model;
+    private final Features features;
     private final boolean enabled;
     private final boolean worker;
     private final int leaseSeconds;
     private final int backoffSeconds;
 
     AgentService(JdbcClient db,WorkspaceService workspaces,LeadService leads,DealService deals,FieldService fields,
-                 TransactionTemplate tx,LocalModel model,@Value("${crm.agents.enabled:false}") boolean enabled,
+                 TransactionTemplate tx,LocalModel model,Features features,
                  @Value("${crm.agents.worker:true}") boolean worker,
                  // Longer than the model's two-minute request timeout, so a healthy worker keeps its lease.
                  @Value("${crm.agents.lease-seconds:180}") int leaseSeconds,
                  @Value("${crm.agents.backoff-seconds:30}") int backoffSeconds) {
         this.db=db; this.workspaces=workspaces; this.leads=leads; this.deals=deals;
-        this.fields=fields; this.tx=tx; this.model=model; this.enabled=enabled;
+        this.fields=fields; this.tx=tx; this.model=model; this.features=features; this.enabled=features.ai();
         this.worker=worker; this.leaseSeconds=leaseSeconds; this.backoffSeconds=backoffSeconds;
     }
     private static ResponseStatusException conflict() { return new ResponseStatusException(HttpStatus.CONFLICT); }
     private static ResponseStatusException invalid() { return new ResponseStatusException(HttpStatus.BAD_REQUEST); }
+
+    private void available(Scope s) {
+        Features.require(enabled);
+        if(s.mode==Mode.VOICE) Features.require(features.voice());
+    }
 
     private void authorize(Scope s,boolean write) {
         if(s.mode==null) throw invalid();
@@ -107,7 +114,7 @@ public class AgentService {
     @Transactional
     public AgentRun submit(Scope s,AgentRequest input,UUID key) {
         authorize(s,true);
-        if(!enabled) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        available(s);
         if(input.version==null||input.version<1||input.delayMinutes==null||input.delayMinutes<0||input.delayMinutes>10080)
             throw invalid();
         var receipt=db.sql("select id,delay_minutes from agent_runs where tenant_id=? and actor=actor_id() and request_key=?")
@@ -159,7 +166,7 @@ public class AgentService {
     @Transactional
     public String script(Scope s,UUID id) {
         authorize(s,false);
-        if(!enabled) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        available(s);
         var run=find(s,id);
         if(s.mode!=Mode.VOICE||!Set.of("APPROVED","REVIEW").contains(run.status)) throw conflict();
         facts(s,run.version);
@@ -169,7 +176,7 @@ public class AgentService {
     @Transactional
     public String liveProject(Scope s,UUID id) {
         authorize(s,false);
-        if(!enabled)throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        available(s);
         var run=find(s,id);
         if(s.mode!=Mode.VOICE||!run.status.equals("APPROVED"))throw conflict();
         String project=facts(s,run.version).getOrDefault("Project type","Other");
@@ -191,7 +198,7 @@ public class AgentService {
                 // The single outreach check. Drafting, scripts, live turns and sending all pass through here.
                 if(lead.optedOut()) throw conflict();
                 if(!lead.permissionBasis().equals("CONSENT_RECORDED")||lead.ownerId()==null||
-                    !facts.containsKey("Next follow-up")||facts.get("Next follow-up").compareTo(LocalDate.now().toString())>0)
+                    !facts.containsKey("Next follow-up")||facts.get("Next follow-up").compareTo(workspaces.today(s.tenant).toString())>0)
                     throw conflict();
                 if(s.mode==Mode.EMAIL&&!lead.email().matches("[^\\s@]+@[^\\s@]+[.][^\\s@]+")) throw conflict();
                 if(s.mode==Mode.VOICE&&(!lead.channel().equals("PHONE")||!lead.phone().matches("\\+[1-9][0-9]{6,14}"))) throw conflict();
@@ -205,7 +212,7 @@ public class AgentService {
                 throw conflict();
             facts.put("Stage",clean(deal.stageName()));
         }
-        facts.put("Today",LocalDate.now().toString());
+        facts.put("Today",workspaces.today(s.tenant).toString());
         return facts;
     }
 
@@ -265,6 +272,7 @@ public class AgentService {
     /** Restores the actor's context and repeats membership, record, version, consent, opt-out and lease checks. */
     private Map<String,String> current(Scope s,Claim job) {
         authorize(s,true);
+        available(s);
         var run=find(s,job.id);
         if(!db.sql("select status='RUNNING' and lease_token is not distinct from ? from agent_runs where tenant_id=? and actor=actor_id() and id=?")
             .param(job.leaseToken).param(s.tenant).param(job.id).query(Boolean.class).single()) throw conflict();

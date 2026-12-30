@@ -49,7 +49,7 @@ class JobIT {
     }
     /** A process with no memory of earlier work, as after a restart. */
     private AgentService process(int leaseSeconds) {
-        return new AgentService(db,workspaces,leads,deals,fields,tx,model,true,false,leaseSeconds,0);
+        return new AgentService(db,workspaces,leads,deals,fields,tx,model,new ai.athenz.crm.tenancy.Features(true,true,false),false,leaseSeconds,0);
     }
     private Job claim(int seconds) {
         return tx.execute(s->db.sql("select tenant_id,id,lease_token from claim_agent_run(?)").param(seconds).query(Job.class).optional()).orElse(null);
@@ -138,7 +138,7 @@ class JobIT {
 
         var delayed=lead(owner);
         submit(delayed);
-        new AgentService(db,workspaces,leads,deals,fields,tx,model,true,false,60,30).dispatch();
+        new AgentService(db,workspaces,leads,deals,fields,tx,model,new ai.athenz.crm.tenancy.Features(true,true,false),false,60,30).dispatch();
         assertThat(run(delayed).status()).isEqualTo("QUEUED");
         assertThat(process(60).dispatch()).as("Backoff has not elapsed").isFalse();
     }

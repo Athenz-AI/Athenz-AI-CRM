@@ -1167,6 +1167,62 @@
         }
       }
     },
+    "/v1/workspaces/{id}": {
+      "patch": {
+        "operationId": "configureWorkspace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request denied or failed"
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/members": {
       "get": {
         "operationId": "members",
@@ -4981,13 +5037,41 @@
             "items": {
               "$ref": "#/components/schemas/Workspace"
             }
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
+          },
+          "canCreateWorkspaces": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false,
         "required": [
           "email",
           "csrf",
-          "workspaces"
+          "workspaces",
+          "features",
+          "canCreateWorkspaces"
+        ]
+      },
+      "Features": {
+        "type": "object",
+        "properties": {
+          "ai": {
+            "type": "boolean"
+          },
+          "voice": {
+            "type": "boolean"
+          },
+          "gmail": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "ai",
+          "voice",
+          "gmail"
         ]
       },
       "Workspace": {
@@ -5012,13 +5096,40 @@
               "DELIVERY",
               "READ_ONLY"
             ]
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "additionalProperties": false,
         "required": [
           "id",
           "name",
-          "role"
+          "role",
+          "timeZone",
+          "version"
+        ]
+      },
+      "WorkspaceSettings": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA time zone, such as Asia/Kolkata"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "timeZone"
         ]
       },
       "Member": {
