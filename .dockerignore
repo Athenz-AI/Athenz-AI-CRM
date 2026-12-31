@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+.local
+.wrangler
+**/node_modules
+**/target
+**/dist
+**/test-results
+**/playwright-report
+**/.env
+**/.env.*

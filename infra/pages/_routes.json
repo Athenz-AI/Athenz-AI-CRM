@@ -1,0 +1,1 @@
+{"version":1,"include":["/actuator","/actuator/*","/v1","/v1/*","/oauth2/authorization/keycloak","/login/oauth2/code/keycloak","/logout"],"exclude":[]}
