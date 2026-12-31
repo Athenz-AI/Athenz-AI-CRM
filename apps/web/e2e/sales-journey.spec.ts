@@ -11,6 +11,8 @@ test("an imported lead is qualified, converted, moved, followed up and completed
 	if (!password)
 		throw new Error("DEMO_PASSWORD is required for local Keycloak");
 	test.setTimeout(120000);
+	// Audit settled colors without sampling opacity mid-transition.
+	await page.emulateMedia({ reducedMotion: "reduce" });
 	const accessible = async () =>
 		expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 	await page.goto("/");

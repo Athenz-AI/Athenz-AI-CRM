@@ -283,6 +283,7 @@ export function usePipelinePages(workspace: string, session: Session) {
 export function useCustomerPicker(workspace: string, session: Session) {
 	const [accountId, setAccountId] = useState("");
 	const [contactId, setContactId] = useState("");
+	const [contactSearch, setContactSearch] = useState("");
 	const accounts = useInfiniteQuery({
 		queryKey: ["accounts", workspace, session.email, "picker"],
 		initialPageParam: undefined as string | undefined,
@@ -335,6 +336,7 @@ export function useCustomerPicker(workspace: string, session: Session) {
 						onChange={(event) => {
 							setAccountId(event.target.value);
 							setContactId("");
+							setContactSearch("");
 						}}
 					>
 						<option value="">
@@ -359,26 +361,73 @@ export function useCustomerPicker(workspace: string, session: Session) {
 					</button>
 				)}
 				{!accountId && accountInputs}
-				<label>
-					Contact
-					<select
-						name="contactId"
-						required={!lead}
-						value={contactId}
-						onChange={(event) => setContactId(event.target.value)}
-					>
-						<option value="">
-							{lead
-								? `Create contact · ${lead.name}`
-								: "Choose a linked contact"}
-						</option>
-						{linked.map((c) => (
-							<option key={c.id} value={c.id}>
-								{c.name} · {c.email || c.id.slice(0, 8)}
+				{lead ? (
+					<label>
+						Contact
+						<select
+							name="contactId"
+							required={!lead}
+							value={contactId}
+							onChange={(event) => setContactId(event.target.value)}
+						>
+							<option value="">
+								{lead
+									? `Create contact · ${lead.name}`
+									: "Choose a linked contact"}
 							</option>
-						))}
-					</select>
-				</label>
+							{linked.map((c) => (
+								<option key={c.id} value={c.id}>
+									{c.name} · {c.email || c.id.slice(0, 8)}
+								</option>
+							))}
+						</select>
+					</label>
+				) : (
+					<div>
+						<label>
+							Contact
+							<input
+								type="text"
+								required
+								disabled={!accountId}
+								placeholder={
+									accountId ? "Type a name or email" : "Choose an account first"
+								}
+								value={contactSearch}
+								onChange={(event) => {
+									setContactSearch(event.target.value);
+									setContactId("");
+								}}
+							/>
+						</label>
+						{accountId && !contactId && contactSearch.trim() && (
+							<div>
+								{linked
+									.filter((contact) =>
+										`${contact.name} ${contact.email ?? ""}`
+											.toLowerCase()
+											.includes(contactSearch.trim().toLowerCase()),
+									)
+									.slice(0, 8)
+									.map((contact) => (
+										<button
+											key={contact.id}
+											type="button"
+											onClick={() => {
+												setContactSearch(contact.name);
+												setContactId(contact.id);
+											}}
+										>
+											{contact.name} · {contact.email || contact.id.slice(0, 8)}
+										</button>
+									))}
+								<small>
+									Choose a matching contact to link it to this deal.
+								</small>
+							</div>
+						)}
+					</div>
+				)}
 				{accountId && contacts.hasNextPage && (
 					<button
 						type="button"

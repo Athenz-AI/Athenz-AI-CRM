@@ -211,9 +211,19 @@ public class AgentService {
             if(s.mode==Mode.HANDOVER&&!Set.of("Testing","Handover","Support","Complete").contains(facts.getOrDefault("Delivery phase","")))
                 throw conflict();
             facts.put("Stage",clean(deal.stageName()));
+            addDealFact(facts,"Deal details",deal.details());
+            addDealFact(facts,"Client requirements",deal.requirements());
+            addDealFact(facts,"Delivery team",deal.deliveryTeam());
         }
         facts.put("Today",workspaces.today(s.tenant).toString());
         return facts;
+    }
+
+    private void addDealFact(Map<String,String> facts,String label,String value) {
+        if(value!=null && !value.isBlank()) {
+            String redacted=clean(value);
+            facts.put(label,redacted.substring(0,Math.min(redacted.length(),500)));
+        }
     }
 
     private String clean(String value) {

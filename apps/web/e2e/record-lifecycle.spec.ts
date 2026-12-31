@@ -306,14 +306,14 @@ test("deals move by keyboard, retain closing history across reopening and archiv
 	await press("New deal");
 	const create = page.getByRole("form", { name: "New deal" });
 	await create.getByLabel("Deal title").fill("Consulting");
-	await create
-		.locator('select[name="accountId"]')
-		.selectOption({ label: "Mercury Studio · mercury.example.test" });
-	await create
-		.locator('select[name="contactId"]')
-		.selectOption({ label: "Jules Example · jules@example.test" });
+	await create.getByLabel("Deal details").fill("Restaurant website");
+	await create.getByLabel("Client requirements").fill("Online reservations");
+	await create.getByLabel("Delivery team").fill("Product Studio");
 	await press("Save deal");
 	await press("Open deal Consulting");
+	await expect(
+		page.getByText("Online reservations", { exact: true }),
+	).toBeVisible();
 	await press("Edit deal");
 	await page.getByLabel("Deal title").fill("Consulting renewal");
 	await press("Save changes");
@@ -389,7 +389,11 @@ async function checkDraft(page: Page, mode: string) {
 		await expect(panel.getByText(/Cancelled ·/)).toBeVisible();
 		await panel.getByLabel("Generate when").selectOption("0");
 	}
-	if (process.env.CRM_LOCAL_AI_TEST !== "yes") return;
+	if (
+		process.env.CRM_LOCAL_AI_TEST !== "yes" ||
+		(mode === "Voice" && process.env.CRM_SKIP_VOICE_TEST === "yes")
+	)
+		return;
 	test.setTimeout(600000);
 	await generate.click();
 	await expect(

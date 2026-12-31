@@ -62,7 +62,8 @@ export function plan(
 	const service = services.has(project) ? project : "Other";
 	const [ask = "", scope = "", test = "", transfer = ""] =
 		services.get(service) ?? [];
-	const brief = f["Project brief"],
+	const brief =
+			f["Project brief"] || ("title" in record ? record.details : undefined),
 		budget = f["Budget with currency"],
 		launch = f["Target launch"],
 		due = f["Next follow-up"] ?? "";
@@ -71,7 +72,7 @@ export function plan(
 		"Project brief",
 		"Budget with currency",
 		"Target launch",
-	].filter((key) => !f[key]);
+	].filter((key) => (key === "Project brief" ? !brief : !f[key]));
 	if (record.archivedAt) return { status: "Archived" };
 	if ("email" in record) {
 		if (record.merged || record.converted)
@@ -134,6 +135,12 @@ export function plan(
 		}
 		return { status: due ? `Scheduled for ${due}` : "No follow-up date" };
 	}
+	const clientRequirements = record.requirements
+		? `Client requirements · ${record.requirements}`
+		: "";
+	const team = record.deliveryTeam
+		? `Delivery team · ${record.deliveryTeam}`
+		: "";
 	if (mode === "Proposal" && record.outcome === "OPEN") {
 		return {
 			status: missing.length
@@ -142,6 +149,8 @@ export function plan(
 			body: [
 				`${record.title} · Scope for discussion`,
 				brief || "Client goal to confirm",
+				clientRequirements,
+				team,
 				`Suggested deliverables\n${scope}.`,
 				`Acceptance\n${test}.`,
 				"Client budget · " +
@@ -149,7 +158,9 @@ export function plan(
 					"\nTarget launch · " +
 					(launch || "To confirm"),
 				"Confirm pricing, dependencies, exclusions and delivery dates before sharing.",
-			].join("\n\n"),
+			]
+				.filter(Boolean)
+				.join("\n\n"),
 		};
 	}
 	if (record.outcome !== "WON") return { status: "Requires a won deal" };
@@ -177,6 +188,7 @@ export function plan(
 						: "Upcoming",
 			body: [
 				`${record.title} · ${phase}`,
+				team,
 				next || "Define the next milestone",
 				date || "Date pending",
 				actions[phase] || "Review current progress",
@@ -195,12 +207,16 @@ export function plan(
 			status: `${phase} · acceptance checklist`,
 			body: [
 				record.title,
+				clientRequirements,
+				team,
 				`□ ${test}`,
 				`□ ${transfer}`,
 				"□ Confirm ownership and transfer access securely",
 				"□ Record client sign-off and any outstanding issues",
 				"□ Agree support contact, coverage and review date",
-			].join("\n\n"),
+			]
+				.filter(Boolean)
+				.join("\n\n"),
 		};
 	}
 	return { status: "Not applicable" };

@@ -16,7 +16,11 @@ class LocalModel {
     private final ObjectMapper json=new ObjectMapper();
 
     Output generate(String task,Map<String,String> facts) throws Exception {
-        return request(task,facts,false,MODEL);
+        try {
+            return request(task,facts,false,MODEL);
+        } catch(tools.jackson.core.JacksonException invalidJson) {
+            throw new IllegalArgumentException("Invalid model response",invalidJson);
+        }
     }
 
     Output reply(String task,Map<String,String> facts) throws Exception {

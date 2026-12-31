@@ -123,9 +123,9 @@ closing = dict(amount={'type':['string','null'], 'pattern':r'^(0|[1-9][0-9]{0,14
                closeDate={'type':['string','null'],'format':'date'},
                lostReason={'type':['string','null'],'minLength':1,'maxLength':500})
 schemas['DealDraft'] = record(title=deal_title, accountId=uuid, contactId=uuid, pipelineId=uuid,
-                              customFields=custom_values, unassigned={'type':'boolean'})
-schemas['DealDraft']['required'] = ['title','accountId','contactId','pipelineId']
-schemas['DealDraft']['description'] = 'Use an active account and its active contact. Only administrators and owners may create unassigned deals.'
+                              customFields=custom_values, unassigned={'type':'boolean'}, details=dict(text,maxLength=2000), requirements=dict(text,maxLength=2000), deliveryTeam=dict(text,maxLength=200))
+schemas['DealDraft']['required'] = ['title','pipelineId']
+schemas['DealDraft']['description'] = 'Provide both active customer links or provide deal details, client requirements, and delivery team. Only administrators and owners may create unassigned deals.'
 schemas['DealEdit'] = record(version=version, title=deal_title, customFields=custom_values)
 schemas['DealEdit']['required'] = ['version','title']
 schemas['DealArchive'] = record(version=version)
@@ -137,7 +137,7 @@ schemas['DealMove']['description'] = (
 schemas['DealView'] = record(id=uuid, title=deal_title, accountId=nullable_uuid, contactId=nullable_uuid,
                              ownerId=nullable_uuid, pipelineId=uuid, stageId=uuid, stageName=name,
                              outcome=stage_fields['outcome'], **closing, createdAt=dict(text,format='date-time'),
-                             archivedAt=nullable_timestamp, version=version)
+                             archivedAt=nullable_timestamp, version=version, details={'type':['string','null']}, requirements={'type':['string','null']}, deliveryTeam={'type':['string','null']})
 schemas['DealHistory'] = record(version=version, fromStageId=nullable_uuid,
                                 fromStageName={'anyOf':[name,{'type':'null'}]}, toStageId=uuid, toStageName=name,
                                 outcome=stage_fields['outcome'], **closing, createdAt=dict(text,format='date-time'))

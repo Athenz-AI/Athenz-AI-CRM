@@ -16,6 +16,7 @@ import java.util.Currency;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,14 +29,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class DealService {
     enum State { ACTIVE, ARCHIVED, ALL }
     enum Ownership { ALL, UNASSIGNED }
-    record DealDraft(String title,UUID accountId,UUID contactId,UUID pipelineId,List<FieldValue> customFields,Boolean unassigned) {}
+    record DealDraft(String title,UUID accountId,UUID contactId,UUID pipelineId,List<FieldValue> customFields,Boolean unassigned, String details, String requirements, String deliveryTeam) {}
     record DealEdit(Long version,String title,List<FieldValue> customFields) {}
     record DealArchive(Long version) {}
     // Preserve the JSON token type for amount. Jackson otherwise coerces numbers into strings.
     record DealMove(Long version,UUID stageId,Object amount,String currency,String closeDate,String lostReason) {}
     public record DealView(UUID id,String title,UUID accountId,UUID contactId,UUID ownerId,UUID pipelineId,
                     UUID stageId,String stageName,String outcome,String amount,String currency,LocalDate closeDate,
-                    String lostReason,OffsetDateTime createdAt,OffsetDateTime archivedAt,long version) {}
+                    String lostReason,OffsetDateTime createdAt,OffsetDateTime archivedAt,long version, String details, String requirements, String deliveryTeam) {}
     record DealHistory(long version,UUID fromStageId,String fromStageName,UUID toStageId,String toStageName,
                        String outcome,String amount,String currency,LocalDate closeDate,String lostReason,OffsetDateTime createdAt) {}
     private record Receipt(UUID id,byte[] fingerprint) {}
@@ -45,7 +46,7 @@ public class DealService {
     private static final String SELECT = """
         select d.id,d.title,a.id as account_id,c.id as contact_id,d.owner_id,d.pipeline_id,
                d.stage_id,s.name as stage_name,d.outcome,cast(trim_scale(d.amount) as text) as amount,
-               d.currency,d.close_date,d.lost_reason,d.created_at,d.archived_at,d.version
+               d.currency,d.close_date,d.lost_reason,d.created_at,d.archived_at,d.version,d.details,d.requirements,d.delivery_team
         from deals d
         join pipelines p on p.tenant_id=d.tenant_id and p.id=d.pipeline_id
         join pipeline_stages s on s.tenant_id=p.tenant_id and s.pipeline_id=p.id and s.version=p.version and s.id=d.stage_id
@@ -149,7 +150,11 @@ public class DealService {
         boolean unassigned = Boolean.TRUE.equals(input.unassigned());
         authorize(user,tenant,requestId,unassigned);
         String title = plain(input.title(),160);
-        if (input.accountId()==null || input.contactId()==null || input.pipelineId()==null) throw invalid();
+        if ((input.accountId()==null)!=(input.contactId()==null) || input.pipelineId()==null) throw invalid();
+        boolean briefOnly = input.accountId()==null;
+        String details = briefText(input.details(),2000,briefOnly);
+        String requirements = briefText(input.requirements(),2000,briefOnly);
+        String team = briefText(input.deliveryTeam(),200,briefOnly);
         byte[] digest = fingerprint(input,title,unassigned);
         var prior = db.sql("select id,fingerprint from deals where tenant_id=? and created_by=actor_id() and request_key=?")
             .param(tenant).param(key).query(Receipt.class).optional();
@@ -157,7 +162,7 @@ public class DealService {
             if (!MessageDigest.isEqual(digest,prior.get().fingerprint())) throw conflict();
             return find(tenant,prior.get().id());
         }
-        boolean linked = db.sql("""
+        boolean linked = briefOnly || db.sql("""
             select a.archived_at is null and c.archived_at is null and c.account_id is not distinct from a.id
             from accounts a join contacts c on c.tenant_id=a.tenant_id
             where a.tenant_id=? and a.id=? and c.id=?
@@ -167,13 +172,14 @@ public class DealService {
         Stage first = stage(tenant,input.pipelineId(),null);
         UUID id = db.sql("""
             insert into deals(tenant_id,owner_id,created_by,title,account_id,contact_id,pipeline_id,pipeline_version,
-                              stage_id,request_key,fingerprint)
+                              stage_id,request_key,fingerprint,details,requirements,delivery_team)
             values (:tenant,case when :unassigned then null else
                     (select id from members where tenant_id=:tenant and actor=actor_id() and status='ACTIVE') end,
-                    actor_id(),:title,:account,:contact,:pipeline,:revision,:stage,:key,:digest) returning id
+                    actor_id(),:title,:account,:contact,:pipeline,:revision,:stage,:key,:digest,:details,:requirements,:team) returning id
             """).param("tenant",tenant).param("unassigned",unassigned).param("title",title)
             .param("account",input.accountId()).param("contact",input.contactId()).param("pipeline",input.pipelineId())
             .param("revision",first.version()).param("stage",first.id()).param("key",key).param("digest",digest)
+            .param("details",details).param("requirements",requirements).param("team",team)
             .query(UUID.class).single();
         fields.save(tenant,"deals",id,input.customFields());
         return find(tenant,id);
@@ -256,9 +262,18 @@ public class DealService {
         return text.strip();
     }
 
+    private static String briefText(String value,int limit,boolean required) {
+        if (value==null && !required) return null;
+        if (value==null || value.isBlank() || value.length()>limit ||
+            value.codePoints().anyMatch(c -> Character.isISOControl(c) && c!='\n' && c!='\r' && c!='\t')) throw invalid();
+        return value.strip();
+    }
+
     private static byte[] fingerprint(DealDraft input,String title,boolean unassigned) {
-        String material = String.join("\u0000",title,input.accountId().toString(),input.contactId().toString(),
+        String material = String.join("\u0000",title,Objects.toString(input.accountId(),""),Objects.toString(input.contactId(),""),
             input.pipelineId().toString(),Boolean.toString(unassigned))+FieldService.fingerprintSuffix(input.customFields());
+        if(input.details()!=null || input.requirements()!=null || input.deliveryTeam()!=null)
+            material += String.join("\u0000","", Objects.toString(input.details(),""), Objects.toString(input.requirements(),""), Objects.toString(input.deliveryTeam(),""));
         try {
             return MessageDigest.getInstance("SHA-256").digest(material.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException failure) {

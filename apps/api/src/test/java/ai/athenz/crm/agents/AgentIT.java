@@ -1,12 +1,14 @@
 package ai.athenz.crm.agents;
 import ai.athenz.crm.tenancy.WorkspaceService;
 import ai.athenz.crm.tenancy.Role;
+import ai.athenz.crm.agents.AgentService.Mode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.mockito.Mockito.*;
 
 import ai.athenz.crm.HttpBoundary;
 import ai.athenz.crm.tenancy.WorkspaceService.Principal;
 import com.jayway.jsonpath.JsonPath;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -262,8 +264,6 @@ class AgentIT {
     }
 
     @Test void dealScopeFollowsCommercialAndDeliveryStage() throws Exception {
-        UUID account=create(owner,"accounts","{\"name\":\"Studio\"}");
-        UUID contact=create(owner,"contacts","{\"name\":\"Sam\",\"provenance\":\"Test\",\"accountId\":\""+account+"\"}");
         String pipelines=read(owner,root+"/pipelines").andReturn().getResponse().getContentAsString();
         String pipeline=JsonPath.read(pipelines,"$[0].id");
         String won=JsonPath.read(pipelines,"$[0].stages[6].id");
@@ -271,9 +271,10 @@ class AgentIT {
             {"name":"Delivery phase","type":"TEXT","required":false,"options":[]}
             """);
         UUID deal=create(owner,"deals","""
-            {"title":"Pilot","accountId":"%s","contactId":"%s","pipelineId":"%s",
-             "customFields":[{"fieldId":"%s","version":1,"value":"Testing"}]}
-            """.formatted(account,contact,pipeline,phase));
+            {"title":"Pilot","pipelineId":"%s","details":"Sensor bench prototype",
+             "requirements":"Send offline alerts. Contact person@example.test if needed.",
+             "deliveryTeam":"Embedded team", "customFields":[{"fieldId":"%s","version":1,"value":"Testing"}]}
+            """.formatted(pipeline,phase));
         String path=root+"/agents/"+deal;
         when(model.generate(anyString(),anyMap())).thenReturn(new LocalModel.Output("Review scope",20));
         var proposal=run(path,"PROPOSAL",1,"REVIEW");
@@ -285,6 +286,12 @@ class AgentIT {
         write(owner,post(proposal),"{\"mode\":\"PROPOSAL\",\"decision\":\"APPROVED\",\"draft\":\"Old\"}").andExpect(status().isConflict());
         run(path,"PROJECT",2,"REVIEW");
         run(path,"HANDOVER",2,"REVIEW");
+        for(String instruction:List.of(Mode.PROPOSAL.task,Mode.PROJECT.task,Mode.HANDOVER.task)) {
+            verify(model).generate(eq(instruction),argThat(context ->
+                "Sensor bench prototype".equals(context.get("Deal details")) &&
+                "Embedded team".equals(context.get("Delivery team")) &&
+                "Send offline alerts. Contact [redacted] if needed.".equals(context.get("Client requirements"))));
+        }
     }
     @MockitoBean GoogleTransport gmail;
     @Autowired GoogleMail google;

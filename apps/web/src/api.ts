@@ -94,6 +94,9 @@ const closing = z.object({
 	lostReason: z.string().nullable(),
 });
 const deal = recordMeta.omit({ name: true }).extend({
+	details: z.string().nullable(),
+	requirements: z.string().nullable(),
+	deliveryTeam: z.string().nullable(),
 	title: z.string(),
 	accountId: z.uuid().nullable(),
 	contactId: z.uuid().nullable(),
@@ -121,8 +124,11 @@ export type DealMove = {
 };
 export type DealDraft = {
 	title: string;
-	accountId: string;
-	contactId: string;
+	accountId?: string;
+	contactId?: string;
+	details?: string;
+	requirements?: string;
+	deliveryTeam?: string;
 	pipelineId: string;
 	customFields?: FieldValue[];
 	unassigned?: boolean;

@@ -7615,16 +7615,26 @@
           },
           "unassigned": {
             "type": "boolean"
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "requirements": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "deliveryTeam": {
+            "type": "string",
+            "maxLength": 200
           }
         },
         "additionalProperties": false,
         "required": [
           "title",
-          "accountId",
-          "contactId",
           "pipelineId"
         ],
-        "description": "Use an active account and its active contact. Only administrators and owners may create unassigned deals."
+        "description": "Provide both active customer links or provide deal details, client requirements, and delivery team. Only administrators and owners may create unassigned deals."
       },
       "DealEdit": {
         "type": "object",
@@ -7826,6 +7836,24 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          },
+          "details": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requirements": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryTeam": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "additionalProperties": false,
@@ -7845,7 +7873,10 @@
           "lostReason",
           "createdAt",
           "archivedAt",
-          "version"
+          "version",
+          "details",
+          "requirements",
+          "deliveryTeam"
         ]
       },
       "DealHistory": {

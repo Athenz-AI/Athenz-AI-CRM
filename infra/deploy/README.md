@@ -28,6 +28,14 @@ Keycloak needs its own PostgreSQL database and database role, HTTPS, and the `at
 
 Upgrade Keycloak by reading its migration notes, taking a verified backup, upgrading staging, running the check and the smoke test, then repeating on production. Its database migrates on first start and cannot be downgraded, so going back means restoring the backup.
 
+## Verify the drafting agents on staging
+
+- Run Ollama on the CRM host with its listener on loopback port 11434. Install the pinned application model, `qwen2.5:7b`, and check that it can generate a structured reply with synthetic input before enabling the worker. Staging needs enough CPU and memory for the model to finish within the two-minute request deadline.
+- Set `CRM_AGENTS_ENABLED=true` in the staging runtime environment and restart the API. Keep `CRM_VOICE_ENABLED=false` for a drafting-only rollout. Verify new jobs progress from Scheduled through Generating to Ready for review. Reopen the record and confirm edited approvals persist.
+- Use an active enquiry for Enquiry, a due and consented lead for Email, an open deal for Proposal, and a won deal for Project Manager. For Handover, set the won deal's delivery phase to Testing or later. Confirm drafts use the deal brief and requirements and review the generated details before sharing.
+- Gmail delivery requires `CRM_GMAIL_ENABLED=true`, the separate Gmail OAuth web client, the exact HTTPS callback `/v1/gmail/callback` on the CRM origin, a designated sender, and the token encryption key. Configure these through the protected runtime environment. Confirm the mailbox connects and use an authorized, controlled inbox for a delivery rehearsal before sending to clients. A Gmail acceptance response confirms provider submission and the recipient mailbox confirms delivery.
+- Review the agent queue age and failures in monitoring. Turn off drafting again if jobs cannot complete within the configured deadline. For an uncertain mail submission, reconcile Gmail Sent before trying again.
+
 ## Deploy and roll back
 
 |Command|What it does|

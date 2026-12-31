@@ -87,7 +87,7 @@ public class GmailService {
         String access=google.access(token,binding(user,tenant));
         String recipient=tx.execute(status->{
             authorize(user,tenant,true);
-            if(!credential(tenant).filter(token::equals).isPresent()) throw conflict();
+            if(credential(tenant).filter(token::equals).isEmpty()) throw conflict();
             var current=agents.find(scope,run);
             var context=agents.facts(scope,current.version());
             String email=leads.detail(user,tenant,record).email();
@@ -111,6 +111,7 @@ public class GmailService {
         try {
             tx.executeWithoutResult(status->{
                 authorize(user,tenant,true);
+                if(credential(tenant).filter(token::equals).isEmpty()) throw conflict();
                 var current=agents.find(scope,run);
                 agents.facts(scope,current.version());
                 if(!current.status().equals("APPROVED")||!leads.detail(user,tenant,record).email().equals(recipient)||

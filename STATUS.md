@@ -1,5 +1,7 @@
 # Engineering handoff · 30 December 2026
 
+**NON-VOICE AGENTS · Locally verified.** All five generated and saved edited approvals with Qwen on synthetic records. Live Gmail delivery and staging remain unverified. See the [agent audit](docs/audits/LOCAL-AI.md).
+
 **PHASE 4 · CODE READY. Customer launch: NO-GO.** Workspace export, erasure, retention, closure, privacy replay after a restore, dashboard, limits, support documents and the security review pack. Staging, legal review and an independent security review are outstanding. See the [Phase 4 audit](docs/audits/PHASE-4-CUSTOMER-LAUNCH.md) and [ADR 0023](docs/architecture/ADR/0023-customer-launch.md).
 
 **PHASE 3 · CODE READY.** Timeline, tasks, CSV import and export, search, audit view, signed paging and contact duplicates. All 18 M1 tasks are built. M1 still needs an independent audit. See the [Phase 3 audit](docs/audits/PHASE-3-CORE-CRM.md).

@@ -16,7 +16,7 @@ import {
 	type Session,
 	type Workspace,
 } from "./api";
-import { useCustomerPicker, usePipelinePages } from "./Conversion";
+import { usePipelinePages } from "./Conversion";
 import { ExportButton } from "./DataTools";
 import {
 	FieldDetails,
@@ -389,7 +389,6 @@ function Board({
 }
 
 function NewDeal({ workspace, session, pipeline, admin, changed }: Context) {
-	const picker = useCustomerPicker(workspace.id, session);
 	const fields = useFieldInputs();
 	const request = useRef<{ key: string; body: string } | null>(null);
 	const save = useMutation({
@@ -412,12 +411,14 @@ function NewDeal({ workspace, session, pipeline, admin, changed }: Context) {
 			aria-label="New deal"
 			onSubmit={(e) => {
 				e.preventDefault();
+
 				const data = new FormData(e.currentTarget);
 				save.mutate({
 					title: String(data.get("title")).trim(),
 					pipelineId: pipeline.id,
-					accountId: picker.accountId,
-					contactId: picker.contactId,
+					details: String(data.get("details")).trim(),
+					requirements: String(data.get("requirements")).trim(),
+					deliveryTeam: String(data.get("deliveryTeam")).trim(),
 					customFields: fields.extract(data),
 					unassigned: data.has("unassigned"),
 				});
@@ -429,7 +430,23 @@ function NewDeal({ workspace, session, pipeline, admin, changed }: Context) {
 					Deal title
 					<input required name="title" maxLength={160} />
 				</label>
-				{picker.inputs()}
+				<label>
+					Deal details
+					<textarea required name="details" maxLength={2000} rows={4} />
+				</label>
+				<label>
+					Client requirements
+					<textarea required name="requirements" maxLength={2000} rows={4} />
+				</label>
+				<label>
+					Delivery team
+					<input
+						required
+						name="deliveryTeam"
+						maxLength={200}
+						placeholder="Team or people working on this deal"
+					/>
+				</label>
 				{fields.inputs}
 				{admin && (
 					<label className="record-checkbox">
@@ -438,24 +455,12 @@ function NewDeal({ workspace, session, pipeline, admin, changed }: Context) {
 					</label>
 				)}
 				<div className="record-actions">
-					<button
-						className="primary"
-						type="submit"
-						disabled={
-							fields.pending ||
-							picker.pending ||
-							!!picker.error ||
-							picker.missingSelection
-						}
-					>
+					<button className="primary" type="submit" disabled={fields.pending}>
 						Save deal
 					</button>
 				</div>
 			</fieldset>
-			<RecordError error={picker.error ?? save.error} />
-			{picker.missingSelection && (
-				<p role="alert">Select an available account and contact.</p>
-			)}
+			<RecordError error={save.error} />
 		</form>
 	);
 }
@@ -516,6 +521,9 @@ function DealPanel({
 							["Owner", d.ownerId ?? "Unassigned"],
 							["Account ID", d.accountId],
 							["Contact ID", d.contactId],
+							["Deal details", d.details],
+							["Client requirements", d.requirements],
+							["Delivery team", d.deliveryTeam],
 						].map(
 							([name, value]) =>
 								value && (
